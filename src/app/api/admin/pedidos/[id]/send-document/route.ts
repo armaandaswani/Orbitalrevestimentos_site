@@ -392,7 +392,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   const { id } = await params;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  const channel = body?.channel === "whatsapp" ? "whatsapp" : body?.channel === "email" ? "email" : null;
+  // "pdf": devolve só o arquivo, para o celular compartilhar (o window.print()
+  // não faz nada no iPhone fora do Safari: app na tela de início ou navegador de outro app).
+  const channel = body?.channel === "whatsapp" ? "whatsapp" : body?.channel === "email" ? "email" : body?.channel === "pdf" ? "pdf" : null;
   if (!channel) return NextResponse.json({ error: "Canal inválido." }, { status: 400 });
 
   const docType = cleanDocType(body?.tipo);
@@ -410,6 +412,18 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       0,
       (Number(pedido.total) || 0) - (Number(pedido.discount_amount) || 0) + (Number(pedido.freight_amount) || 0)
     );
+
+    if (channel === "pdf") {
+      const pdf = await generatePedidoPdf({ pedido, items, docType, includeImages, includeDescriptions });
+      const nome = pdfFilename(docType, number, String(pedido.client_name ?? "Cliente"));
+      return new NextResponse(new Uint8Array(pdf), {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="${nome}"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
 
     if (channel === "email") {
       const to = typeof pedido.client_email === "string" ? pedido.client_email : "";

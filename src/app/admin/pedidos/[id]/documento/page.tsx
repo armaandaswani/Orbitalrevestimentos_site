@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { pedidoItemUnitInfo as itemUnitInfo } from "@/lib/pedido-item-unit";
 import { expectedDeliveryLabel } from "@/lib/pedido-delivery";
 import { groupPedidoItems } from "@/lib/pedido-ambientes";
 import { CLAUSULAS_PADRAO } from "@/lib/clausulas-pedido";
 import { datasDoDocumento, fmtDia } from "@/lib/documento-datas";
 import { mensagemDocumento } from "@/lib/mensagem-documento";
+import { abrirPdf, buscarPdf, celularCompartilhaPdf, compartilharPdf } from "@/lib/documento-pdf-celular";
 
 type DocumentType = "orcamento" | "pedido" | "nota" | "recibo" | "termo";
+
+/** O suporte do aparelho não muda: lido uma vez no navegador, sem assinatura. */
+const semAssinatura = () => () => {};
 
 interface PedidoItem {
   space?: string | null;
@@ -134,10 +138,45 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
   const [mensagemEditada, setMensagemEditada] = useState<{ tipo: DocumentType; texto: string } | null>(null);
   /** Texto copiado por último: o aviso "Copiada!" só aparece enquanto é o texto da tela. */
   const [mensagemCopiada, setMensagemCopiada] = useState<string | null>(null);
+  // Celular: "Imprimir / PDF" compartilha o PDF do servidor (lib/documento-pdf-celular),
+  // buscado antes do toque e refeito quando muda o que vai no documento.
+  const celularPdf = useSyncExternalStore(semAssinatura, celularCompartilhaPdf, () => false);
+  const [pdfPronto, setPdfPronto] = useState<{ chave: string; arquivo: File } | null>(null);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+  const usaPdfPronto = celularPdf && !readOnly && docType !== "termo" && !!pedido && !!id;
+  const pdfChave = pedido
+    ? [id, docType, includeImages, includeDescriptions, pedido.document_notes ?? "", pedido.show_legal_terms !== false].join("|")
+    : "";
 
   useEffect(() => {
     params.then((p) => setId(p.id));
   }, [params]);
+
+  useEffect(() => {
+    if (!usaPdfPronto || !id || pdfPronto?.chave === pdfChave) return;
+    const parar = new AbortController();
+    const espera = window.setTimeout(() => {
+      void buscarPdf(id, { tipo: docType, includeImages, includeDescriptions }, parar.signal).then((arquivo) => {
+        if (arquivo) setPdfPronto({ chave: pdfChave, arquivo });
+      });
+    }, 400);
+    return () => { window.clearTimeout(espera); parar.abort(); };
+  }, [usaPdfPronto, id, pdfChave, pdfPronto?.chave, docType, includeImages, includeDescriptions]);
+
+  async function imprimirOuPdf() {
+    if (!usaPdfPronto || !id) { window.print(); return; }
+    let arquivo = pdfPronto?.chave === pdfChave ? pdfPronto.arquivo : null;
+    if (!arquivo) {
+      setGerandoPdf(true);
+      arquivo = await buscarPdf(id, { tipo: docType, includeImages, includeDescriptions });
+      setGerandoPdf(false);
+      if (!arquivo) { setSendStatus("Não deu para gerar o PDF agora. Tente de novo."); return; }
+      setPdfPronto({ chave: pdfChave, arquivo });
+    }
+    const r = await compartilharPdf(arquivo);
+    if (r === "toque") setSendStatus("PDF pronto: toque de novo em Imprimir / PDF.");
+    else if (r === "falhou") abrirPdf(arquivo);
+  }
 
   // This page has no admin/route layout of its own, so it inherits the public
   // site's <Navbar>/<Footer> from the root layout. The earlier @media print
@@ -385,7 +424,9 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
               <a href="/admin" className="border border-[#d8d5cf] bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-[#0B1F45]">Voltar</a>
             </>
           )}
-          <button onClick={() => window.print()} className="bg-[#0B1F45] text-white px-5 py-2 text-xs font-bold uppercase tracking-[0.1em]">Imprimir / PDF</button>
+          <button onClick={() => void imprimirOuPdf()} disabled={gerandoPdf} data-teste="imprimir-pdf" className="bg-[#0B1F45] text-white disabled:opacity-60 px-5 py-2 text-xs font-bold uppercase tracking-[0.1em]">
+            {gerandoPdf ? "Gerando PDF..." : "Imprimir / PDF"}
+          </button>
           {!readOnly && documentUrl && (
             <button
               onClick={() => { void navigator.clipboard?.writeText(documentUrl); setSendStatus("Link copiado: é só colar no WhatsApp do cliente."); }}
