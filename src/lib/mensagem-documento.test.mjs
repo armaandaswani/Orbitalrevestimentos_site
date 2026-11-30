@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mensagemDocumento, fraseDisponibilidade } from "./mensagem-documento.ts";
+import { mensagemDocumento, fraseDisponibilidade, artigoDe } from "./mensagem-documento.ts";
 
 const agora = new Date("2026-11-13T15:00:00Z");
 const estoque = [{ product_name: "Freijó", expected_delivery_month: null }];
@@ -10,7 +10,7 @@ test("orçamento para o arquiteto cita o cliente, o fornecimento e a validade", 
     tipo: "orcamento", clienteNome: "Rafaella Santa'ana", arquitetoNome: "Lívia Lima",
     itens: estoque, validade: "22/11/2026",
   }, agora);
-  assert.match(m, /^Lívia, segue o orçamento de Rafaella Santa'ana para aprovação!/);
+  assert.match(m, /^Lívia, segue o orçamento da Rafaella Santa'ana para aprovação!/);
   assert.match(m, /apenas o fornecimento do material/);
   assert.match(m, /pronta-entrega em Manaus/);
   assert.match(m, /valem até 22\/11\.$/);
@@ -75,4 +75,17 @@ test("nenhuma mensagem diz que a Orbital instala, mede ou acompanha obra", () =>
       assert.ok(m.length > 20);
     }
   }
+});
+
+test("da/do antes do cliente pelo primeiro nome; sem certeza fica de (dono, 30/11/2026)", () => {
+  const m = mensagemDocumento({ tipo: "orcamento", clienteNome: "Lucia Helena Coronel", arquitetoNome: "Thaísa Sabino Donadio", itens: estoque }, agora);
+  assert.match(m, /^Thaísa, segue o orçamento da Lucia Helena Coronel para aprovação!/);
+  const casos = {
+    "Lúcia": "da", "Maria José": "da", "Adriane Souza": "da", "Beatriz": "da", "Raquel": "da", "Thaís": "da", "Leonor": "da", "Construtora Alfa": "da",
+    "José Maria": "do", "Otaniel Gomes": "do", "Luiz": "do", "Henrique": "do", "Jorge": "do", "Vitor": "do", "Felipe": "do", "Luca": "do", "Condomínio Solar": "do",
+    "Darci": "de", "Andrea": "de", "": "de", "Lucas": "do", "Yuki": "de", "Kauã": "do", "Renan": "do", "Joaquim": "do", "Lilian": "da", "Davi": "do",
+  };
+  for (const [nome, artigo] of Object.entries(casos)) assert.equal(artigoDe(nome), artigo, nome);
+  const pv = mensagemDocumento({ tipo: "pedido", clienteNome: "Otaniel Gomes", arquitetoNome: "Achilles", itens: estoque }, agora);
+  assert.match(pv, /pedido de venda do Otaniel Gomes para assinatura/);
 });

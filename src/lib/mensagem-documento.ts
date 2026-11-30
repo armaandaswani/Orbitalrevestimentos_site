@@ -28,6 +28,36 @@ function primeiroNome(nome: string | null | undefined): string {
   return String(nome ?? "").trim().split(/\s+/)[0] ?? "";
 }
 
+// Primeiros nomes que fogem da terminação (dono, 30/11/2026: "orçamento da
+// Lucia", não "de Lucia"). Sem acento e em minúsculas.
+const FEMININOS = new Set([
+  "beatriz", "raquel", "isabel", "ester", "esther", "ruth", "rute", "carmen", "liz", "lis", "luz",
+  "ingrid", "miriam", "mirian", "lilian", "vivian", "evelyn", "jaqueline", "jacqueline", "simone",
+  "aline", "alice", "denise", "elaine", "eliane", "gisele", "giselle", "michele", "michelle", "daniele",
+  "danielle", "adriane", "rosane", "rosilene", "marlene", "irene", "ivone", "yvone", "cleide", "neide",
+  "clarice", "beatrice", "joyce", "janice", "suelen", "ellen", "helen", "karen", "carolaine", "kelly",
+  "nathaly", "nataly", "emily", "sueli", "deise", "solange", "jane", "rose", "aurea", "rachel", "leonor",
+  "nicole", "thais", "tais", "lais", "ines", "lourdes", "mercedes", "dolores", "gladys", "doris",
+]);
+const MASCULINOS = new Set(["luca", "joshua", "nicola", "kaua", "jose", "andre", "rene", "noe", "moises", "davi", "levi", "elias", "jonas", "tomas", "matias", "lucas", "marcos", "mateus", "matheus"]);
+// Nomes que servem aos dois: fica "de".
+const NEUTROS = new Set(["darci", "juraci", "ariel", "alex", "cris", "dani", "gabi", "rafa", "jo", "sasha", "andrea", "dominique", "valdeci"]);
+
+/**
+ * "da", "do" ou "de" antes do nome: pelo primeiro nome (vale para empresa:
+ * "da Construtora", "do Condomínio"). Sem certeza, fica "de", que é correto
+ * para todos; a mensagem continua editável antes de mandar.
+ */
+export function artigoDe(nome: string | null | undefined): "da" | "do" | "de" {
+  const n = primeiroNome(nome).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z]/g, "");
+  if (!n || NEUTROS.has(n)) return "de";
+  if (FEMININOS.has(n)) return "da";
+  if (MASCULINOS.has(n)) return "do";
+  if (n.endsWith("a")) return "da";
+  if (/(o|os|son|ton|el|il|ar|er|or|ur|iz|ul|an|im|ique|ipe|rge|dre|ente|arte)$/.test(n)) return "do";
+  return "de";
+}
+
 function mesAtual(agora: Date): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit" }).format(agora).slice(0, 7);
 }
@@ -87,7 +117,7 @@ export function mensagemDocumento(d: DadosMensagem, agora: Date = new Date()): s
   const paraArquiteto = !!arquiteto;
   const destinatario = paraArquiteto ? arquiteto : primeiroNome(cliente);
   const ola = destinatario ? `${destinatario}, segue` : "Segue";
-  const deCliente = paraArquiteto && cliente ? ` de ${cliente}` : "";
+  const deCliente = paraArquiteto && cliente ? ` ${artigoDe(cliente)} ${cliente}` : "";
   const disponibilidade = fraseDisponibilidade(d.itens, agora);
   const entregue = d.status === "entregue";
   const validade = d.validade?.slice(0, 5);
