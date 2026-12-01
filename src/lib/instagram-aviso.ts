@@ -1,5 +1,6 @@
 import { OWNER_PERSONAL_WHATSAPP, normalizePhone, sendText, smclickConfigured } from "@/lib/smclick";
 import { enviarPelaSte, steConfigurada } from "@/lib/whatsapp-ste";
+import { getResend } from "@/lib/resend";
 
 /**
  * Avisos dos Stories de aniversário ao dono, pelo WhatsApp da Ste, sempre para o
@@ -117,4 +118,51 @@ export async function avisarSemDirect(pessoas: SemDirect[]): Promise<{ ok: boole
     out.push(`@${p.handle}: ${b.detalhe}`);
   }
   return { ok, detalhe: out.join("; ") };
+}
+
+/**
+ * 5. Aviso de texto livre das tarefas automáticas do Mac (Stories institucionais e outras). Dono,
+ *    01/12/2026: "tem que mandar no whatsapp e no email orbitalrevestimentos@gmail.com". O título e
+ *    o texto vêm do Mac; os destinos são fixos aqui (número pessoal do dono e o e-mail abaixo),
+ *    nunca da requisição. As duas vias saem em paralelo e uma não derruba a outra.
+ */
+const EMAIL_DONO = "orbitalrevestimentos@gmail.com";
+const EMAIL_DE = "Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>";
+
+type Via = { ok: boolean; detalhe: string };
+
+function esc(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+/** Texto puro → HTML simples: escapa primeiro, depois a quebra de linha vira <br>. */
+export function htmlAvisoTexto(titulo: string, texto: string): string {
+  return `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#1f2937">`
+    + `<p style="margin:0 0 16px 0;font-size:18px;font-weight:bold">${esc(titulo)}</p>`
+    + `<p style="margin:0;line-height:1.6">${esc(texto).replace(/\r?\n/g, "<br>")}</p></div>`;
+}
+
+async function enviarEmailDono(titulo: string, texto: string): Promise<Via> {
+  try {
+    const { error } = await getResend().emails.send({
+      from: EMAIL_DE,
+      to: EMAIL_DONO,
+      subject: titulo,
+      text: texto,
+      html: htmlAvisoTexto(titulo, texto),
+    });
+    return error ? { ok: false, detalhe: `Resend recusou: ${error.message}` } : { ok: true, detalhe: `enviado para ${EMAIL_DONO}` };
+  } catch (e) {
+    return { ok: false, detalhe: `e-mail falhou: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+export async function avisarTexto(titulo: string, texto: string): Promise<{ ok: boolean; whatsapp: Via; email: Via }> {
+  const [whatsapp, email] = await Promise.all([
+    enviarAoDono(`${titulo}\n\n${texto}`, "orbital-aviso-texto").catch(
+      (e): Via => ({ ok: false, detalhe: `WhatsApp falhou: ${e instanceof Error ? e.message : String(e)}` }),
+    ),
+    enviarEmailDono(titulo, texto),
+  ]);
+  return { ok: whatsapp.ok || email.ok, whatsapp, email };
 }
