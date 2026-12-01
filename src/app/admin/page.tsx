@@ -6628,7 +6628,7 @@ export default function AdminPage() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label className="flex items-center gap-2 cursor-pointer text-sm text-[#43474e]">
                           <input type="checkbox" checked={photoForm.is_featured} onChange={(e) => setPhotoForm({...photoForm, is_featured: e.target.checked})} className="w-4 h-4" />
-                          Destacar na página de Projetos
+                          Na animação do topo de Projetos
                         </label>
                         <label className="flex items-center gap-2 cursor-pointer text-sm text-[#43474e]">
                           <input type="checkbox" checked={photoForm.show_on_home} onChange={(e) => setPhotoForm({...photoForm, show_on_home: e.target.checked})} className="w-4 h-4" />

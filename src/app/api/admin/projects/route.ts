@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { isAdminRequest } from "@/lib/admin-auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { isMissingColumn, isMissingTable } from "@/lib/db-compat";
@@ -67,6 +68,8 @@ export async function GET(req: NextRequest) {
       cover_focus_y: p.cover_focus_y ?? 0.5,
       cover_zoom: p.cover_zoom ?? 1,
       is_active: p.is_active !== false,
+      is_featured: p.is_featured === true,
+      feature_order: Number(p.feature_order ?? 0) || 0,
       primary_category: primary,
       category_label: primary ? catLabel.get(primary) ?? primary : null,
       showroom_id: p.showroom_id ?? null,
@@ -132,15 +135,19 @@ export async function POST(req: NextRequest) {
 // PATCH /api/admin/projects — publicar/despublicar em lote ou individual.
 export async function PATCH(req: NextRequest) {
   if (!isAdminRequest(req)) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const body = (await req.json().catch(() => null)) as { id?: string; is_active?: boolean } | null;
+  const body = (await req.json().catch(() => null)) as { id?: string; is_active?: boolean; is_featured?: boolean } | null;
   if (!body?.id) return NextResponse.json({ error: "id é obrigatório." }, { status: 400 });
 
   const db = supabaseAdmin();
   const patch: Record<string, unknown> = {};
   if ("is_active" in body) patch.is_active = body.is_active !== false;
+  // Entra ou sai da animação do topo de /projetos (dono, 01/12/2026).
+  if ("is_featured" in body) patch.is_featured = body.is_featured === true;
 
   let { data, error } = await db.from("project_photos").update(patch).eq("id", body.id).select().single();
   if (isMissingColumn(error)) ({ data, error } = await db.from("project_photos").update({}).eq("id", body.id).select().single());
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  // A página de Projetos é gerada a cada 5 min: refaz já, para a troca aparecer na hora.
+  revalidatePath("/projetos", "layout");
   return NextResponse.json(data);
 }

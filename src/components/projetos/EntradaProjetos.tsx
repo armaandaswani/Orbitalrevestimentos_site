@@ -4,8 +4,21 @@ import { useEffect, useRef, useState, type TouchEvent } from "react";
 import Image from "next/image";
 import type { Projeto } from "@/lib/projetos-tipos";
 
-/** Quanto cada destaque fica na tela antes de passar ao próximo. */
-const DURACAO_MS = 6000;
+/** Quanto cada destaque fica na tela (dono, 01/12/2026): 3 s; o primeiro, ao chegar, 1,5 s. */
+const DURACAO_MS = 3000;
+const PRIMEIRO_MS = 1500;
+/**
+ * Corte máximo da foto: se encher o quadro cortaria mais que isto da largura
+ * ou da altura, a foto aparece inteira sobre ela mesma desfocada (dono: no
+ * celular a foto deitada ficava "extremamente zoomed in").
+ */
+const CORTE_MAX = 0.22;
+
+/** Quanto do lado mais comprido some quando a foto (proporção `foto`) enche o quadro (`quadro`). */
+export function corteAoEncher(foto: number, quadro: number): number {
+  if (!(foto > 0) || !(quadro > 0)) return 0;
+  return 1 - Math.min(foto / quadro, quadro / foto);
+}
 
 /**
  * Entrada de /projetos (dono, 01/12/2026: os destaques em quatro telas cheias
@@ -13,14 +26,16 @@ const DURACAO_MS = 6000;
  * um palco só, menor que a tela, que passa sozinho pelos destaques do painel
  * como um filme curto; logo abaixo já aparece o começo de "Todos os projetos".
  *
- * Celular: a foto cobre o palco; em cima, uma barrinha por destaque (a que
- * está tocando enche); embaixo, o nome, a linha e "Ver projeto". Deslizar
- * troca, tocar na foto abre o projeto, segurar o dedo pausa.
+ * Celular: a foto num quadro 4:5, com uma barrinha por destaque no alto (a
+ * que está tocando enche); embaixo dela, o nome, a linha e "Ver projeto".
+ * Deslizar troca, tocar na foto abre o projeto, segurar o dedo pausa.
  *
- * Computador: as fotos são em pé ou quadradas, com 1080 px de lado: ficam à
- * direita, na altura do palco. À esquerda, o destaque que está tocando e a
- * lista de todos, cada um com a sua barra; clicar num deles leva a ele.
- * Passar o mouse no palco pausa.
+ * Computador: a foto à direita, na altura do palco. À esquerda, o destaque
+ * que está tocando e a lista de todos, cada um com a sua barra; clicar num
+ * deles leva a ele. Passar o mouse no palco pausa.
+ *
+ * Em qualquer tela, a foto enche o quadro só se isso cortar pouco dela
+ * (CORTE_MAX); senão aparece inteira sobre ela mesma desfocada.
  *
  * Um botão pausa e retoma (conteúdo que anda sozinho precisa de pausa). Fora
  * da tela ou com a aba escondida, para. Com movimento reduzido, não anda nem
@@ -48,11 +63,35 @@ export default function EntradaProjetos({
   const [segurando, setSegurando] = useState(false);
   const [fora, setFora] = useState(false);
   const palco = useRef<HTMLElement>(null);
+  const moldura = useRef<HTMLDivElement>(null);
   const toque = useRef<{ x: number; y: number; moveu: boolean } | null>(null);
   const pausado = pausadoPelaPessoa || segurando || fora;
+  // Proporção (largura/altura) do quadro e de cada foto, para decidir entre encher e mostrar inteira.
+  const [quadro, setQuadro] = useState(0);
+  const [proporcao, setProporcao] = useState<Record<string, number>>({});
 
   const ir = (i: number) => { setAtual(((i % n) + n) % n); setVolta((v) => v + 1); };
   const proximo = () => ir(atual + 1);
+  // O primeiro, na chegada, passa mais rápido; dali em diante todos ficam o mesmo tempo.
+  const duracao = atual === 0 && volta === 0 ? PRIMEIRO_MS : DURACAO_MS;
+
+  useEffect(() => {
+    const el = moldura.current;
+    if (!el) return;
+    const medir = () => { if (el.clientHeight > 0) setQuadro(el.clientWidth / el.clientHeight); };
+    medir();
+    // Foto que carregou antes do React (cache): o onLoad não chega; lê a proporção no próximo quadro.
+    const quadroLer = requestAnimationFrame(() => {
+      const prontas: Record<string, number> = {};
+      el.querySelectorAll<HTMLImageElement>("img.pj-img[data-id]").forEach((img) => {
+        if (img.complete && img.naturalHeight > 0) prontas[img.dataset.id!] = img.naturalWidth / img.naturalHeight;
+      });
+      if (Object.keys(prontas).length) setProporcao((m) => ({ ...prontas, ...m }));
+    });
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => { cancelAnimationFrame(quadroLer); ro.disconnect(); };
+  }, []);
 
   // Fora da tela (menos de um terço à vista) ou aba escondida: para.
   useEffect(() => {
@@ -101,7 +140,7 @@ export default function EntradaProjetos({
         className="pj-barra absolute inset-0 bg-current"
         data-ativa={i === atual ? "" : undefined}
         data-feita={i < atual ? "" : undefined}
-        style={{ "--pj-dur": `${DURACAO_MS}ms` } as React.CSSProperties}
+        style={{ "--pj-dur": `${duracao}ms` } as React.CSSProperties}
         onAnimationEnd={i === atual ? proximo : undefined}
       />
     </span>
@@ -127,24 +166,43 @@ export default function EntradaProjetos({
       className="relative bg-white pt-20">
       <h1 id="projetos-titulo" className="sr-only">Projetos</h1>
 
-      <div className="relative h-[clamp(26rem,calc(100svh-5rem-8.5rem),46rem)] lg:h-[clamp(30rem,calc(100svh-5rem-7.5rem),50rem)] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        {/* ── Fotos: todas empilhadas, só a atual aparece (troca por esmaecer). ── */}
-        <div className="absolute inset-0 overflow-hidden bg-[#07122A] lg:relative lg:inset-auto lg:col-start-2 lg:row-start-1 lg:h-full"
+      <div className="relative lg:h-[clamp(30rem,calc(100svh-5rem-7.5rem),50rem)] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        {/* ── Fotos: todas empilhadas, só a atual aparece (troca por esmaecer). No celular o
+            quadro é 4:5 (as fotos são em pé ou quadradas), sem passar da altura que deixa o
+            texto e o começo da grade na primeira tela. ── */}
+        <div ref={moldura} className="relative w-full aspect-[4/5] max-h-[calc(100svh-5rem-15rem)] min-h-[18rem] overflow-hidden bg-[#07122A]
+          lg:aspect-auto lg:max-h-none lg:min-h-0 lg:col-start-2 lg:row-start-1 lg:h-full"
           onTouchStart={aoTocar} onTouchMove={aoMover} onTouchEnd={aoSoltar}
           onTouchCancel={() => { toque.current = null; setSegurando(false); }}>
-          {destaques.map((d, i) => (
-            <a key={d.id} href={hrefProjeto(d)} tabIndex={-1} aria-hidden={i !== atual}
-              onClick={(e) => { if (toque.current?.moveu) { e.preventDefault(); return; } abrir(e, d); }}
-              className="pj-foto absolute inset-0 block" data-ativa={i === atual ? "" : undefined} data-destaque={d.slug}>
-              <Image src={d.image_after} alt={i === atual ? d.title : ""} fill priority={i === 0}
-                sizes="(max-width: 1023px) 100vw, 60vw"
-                className="object-cover"
-                style={{ objectPosition: `${Number(d.cover_focus_x ?? 0.5) * 100}% ${Number(d.cover_focus_y ?? 0.5) * 100}%` }} />
-            </a>
-          ))}
-          {/* Véu só no celular, sob o texto. */}
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-[58%] bg-gradient-to-t from-[#07122A]/90 via-[#07122A]/45 to-transparent lg:hidden" />
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-[#07122A]/45 to-transparent lg:hidden" />
+          {destaques.map((d, i) => {
+            const prop = proporcao[d.id];
+            // Antes de saber a proporção, a foto fica invisível (não pula de "cheia" para "inteira").
+            const inteira = prop ? corteAoEncher(prop, quadro) > CORTE_MAX : false;
+            return (
+              <a key={d.id} href={hrefProjeto(d)} tabIndex={-1} aria-hidden={i !== atual}
+                onClick={(e) => { if (toque.current?.moveu) { e.preventDefault(); return; } abrir(e, d); }}
+                className="pj-foto absolute inset-0 block" data-ativa={i === atual ? "" : undefined} data-destaque={d.slug}
+                data-cheia={prop && !inteira ? "" : undefined} data-inteira={inteira ? "" : undefined}>
+                {/* Foto que cortaria demais: aparece inteira, sobre ela mesma desfocada e escurecida. */}
+                {inteira && (
+                  <span aria-hidden className="absolute inset-0">
+                    <Image src={d.image_after} alt="" fill sizes="16vw" className="object-cover scale-110 blur-2xl opacity-80" />
+                    <span className="absolute inset-0 bg-[#07122A]/40" />
+                  </span>
+                )}
+                <Image src={d.image_after} alt={i === atual ? d.title : ""} fill priority={i === 0} data-id={d.id}
+                  sizes="(max-width: 1023px) 100vw, 60vw"
+                  onLoad={(e) => {
+                    const img = e.currentTarget;
+                    if (img.naturalHeight > 0) setProporcao((m) => (m[d.id] ? m : { ...m, [d.id]: img.naturalWidth / img.naturalHeight }));
+                  }}
+                  className={`pj-img ${inteira ? "object-contain" : "object-cover"} ${prop ? "opacity-100" : "opacity-0"}`}
+                  style={inteira ? undefined : { objectPosition: `${Number(d.cover_focus_x ?? 0.5) * 100}% ${Number(d.cover_focus_y ?? 0.5) * 100}%` }} />
+              </a>
+            );
+          })}
+          {/* Véu só atrás das barrinhas do celular. */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#07122A]/45 to-transparent lg:hidden" />
 
           {/* Celular: barrinhas no alto e a pausa. */}
           {n > 1 && (
@@ -157,23 +215,23 @@ export default function EntradaProjetos({
           )}
         </div>
 
-        {/* ── Texto: sobre a foto no celular, ao lado no computador. ── */}
+        {/* ── Texto: embaixo da foto no celular, ao lado no computador. ── */}
         {/* Margem esquerda igual à do ds-wrap (a da grade logo abaixo): o texto começa na mesma linha. */}
-        <div className="absolute inset-x-0 bottom-0 px-[clamp(1rem,4.2vw,4rem)] pb-7 text-white
-          lg:static lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:justify-center lg:pb-0 lg:pl-[calc(max(0px,(100vw-80rem)/2)+clamp(1rem,4.2vw,4rem))] lg:pr-12 lg:text-primary">
+        <div className="px-[clamp(1rem,4.2vw,4rem)] pt-5 text-primary
+          lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:justify-center lg:pt-0 lg:pl-[calc(max(0px,(100vw-80rem)/2)+clamp(1rem,4.2vw,4rem))] lg:pr-12">
           <div aria-live={pausado ? "polite" : "off"}>
-            <h2 className="font-serif font-normal leading-[1.04] tracking-[-0.02em] text-balance text-[clamp(1.75rem,1.2rem+2.6vw,3.75rem)] max-w-[24ch] lg:max-w-[15ch]">
+            <h2 className="font-serif font-normal leading-[1.06] tracking-[-0.02em] text-balance text-[clamp(1.625rem,1.15rem+2.6vw,3.75rem)] max-w-[24ch] lg:max-w-[15ch]">
               <a href={hrefProjeto(p)} onClick={(e) => abrir(e, p)} className="outline-none focus-visible:underline">{p.title}</a>
             </h2>
-            {detalhe && <p className="mt-2 lg:mt-3 text-white/80 lg:text-on-surface-variant text-corpo">{detalhe}</p>}
+            {detalhe && <p className="mt-1.5 lg:mt-3 text-on-surface-variant text-corpo">{detalhe}</p>}
           </div>
-          <div className="mt-5 lg:mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="mt-4 lg:mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href={hrefProjeto(p)} data-ver-projeto onClick={(e) => abrir(e, p)}
-              className="ds-botao ds-botao-claro lg:bg-primary lg:text-white lg:hover:bg-[#13285a] min-h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:focus-visible:outline-primary">
+              className="ds-botao bg-primary text-white hover:bg-[#13285a] min-h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               Ver projeto
             </a>
             <a href="#obras" data-todos-projetos onClick={(e) => { if (!onTodos) return; e.preventDefault(); onTodos(); }}
-              className="inline-flex items-center gap-2 min-h-11 text-legenda underline decoration-1 underline-offset-4 text-white/90 decoration-white/40 hover:decoration-white lg:text-primary lg:decoration-primary/30 lg:hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+              className="inline-flex items-center gap-2 min-h-11 text-legenda underline decoration-1 underline-offset-4 text-primary decoration-primary/30 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
               Ver as {total} obras
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12l7 7 7-7" /></svg>
             </a>

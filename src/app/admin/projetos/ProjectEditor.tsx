@@ -529,7 +529,7 @@ export default function ProjectEditor({ id }: { id: string }) {
               <div className="pt-1 space-y-2 border-t border-[#f0f0f0]">
                 <label className="flex items-center gap-2 text-[13px] text-[#43474e] cursor-pointer pt-3">
                   <input type="checkbox" checked={!!p.is_featured} onChange={(e) => set({ is_featured: e.target.checked })} />
-                  Destacar na página de Projetos
+                  Na animação do topo de Projetos
                 </label>
                 <label className="flex items-center gap-2 text-[13px] text-[#43474e] cursor-pointer">
                   <input type="checkbox" checked={!!p.show_on_home} onChange={(e) => set({ show_on_home: e.target.checked })} />

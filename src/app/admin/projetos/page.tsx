@@ -19,13 +19,18 @@ interface Row {
   extra_product_codes?: string[] | null; projeto_de?: string | null;
   image_after: string; cover_focus_x: number; cover_focus_y: number;
   is_active: boolean;
+  /** Na animação do topo de /projetos (o site mostra até MAX_ANIMACAO, pela ordem do destaque). */
+  is_featured: boolean; feature_order: number;
   primary_category: string | null; category_label: string | null;
   showroom_id: string | null; showroom_name: string | null;
   tags: string[]; needs_review: boolean; review_reason: string | null;
   media_count: number; site_path: string; categories: string[];
 }
 
-type StatusFilter = "todos" | "publicado" | "rascunho" | "revisao";
+type StatusFilter = "todos" | "publicado" | "rascunho" | "revisao" | "animacao";
+
+/** O mesmo teto do site (ProjetosVitrine › MAX_DESTAQUES). */
+const MAX_ANIMACAO = 5;
 
 export default function ProjetosListPage() {
   const [rows, setRows] = useState<Row[]>([]);
@@ -76,6 +81,7 @@ export default function ProjetosListPage() {
     if (status === "publicado" && !r.is_active) return false;
     if (status === "rascunho" && r.is_active) return false;
     if (status === "revisao" && !r.needs_review) return false;
+    if (status === "animacao" && !r.is_featured) return false;
     if (cat && r.primary_category !== cat) return false;
     if (showroom && r.showroom_id !== showroom) return false;
     if (produto && !modelosDoProjeto(r).includes(produto)) return false;
@@ -91,6 +97,29 @@ export default function ProjetosListPage() {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id: r.id, is_active: !r.is_active }),
     }).catch(() => {});
+    setBusy(null);
+  }
+
+  // Animação do topo de /projetos: entra e sai daqui, sem abrir o projeto. Só
+  // projeto publicado aparece no site, então só ele conta para o teto.
+  const naAnimacao = rows.filter((r) => r.is_featured && r.is_active).length;
+  const [avisoAnimacao, setAvisoAnimacao] = useState("");
+  async function toggleAnimacao(r: Row) {
+    if (!r.is_featured && r.is_active && naAnimacao >= MAX_ANIMACAO) {
+      setAvisoAnimacao(`A animação já tem ${MAX_ANIMACAO}. Tire um antes de pôr outro.`);
+      return;
+    }
+    setAvisoAnimacao("");
+    setBusy(r.id);
+    setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, is_featured: !x.is_featured } : x)));
+    const ok = await fetch("/api/admin/projects", {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: r.id, is_featured: !r.is_featured }),
+    }).then((x) => x.ok).catch(() => false);
+    if (!ok) {
+      setRows((prev) => prev.map((x) => (x.id === r.id ? { ...x, is_featured: r.is_featured } : x)));
+      setAvisoAnimacao("Não deu para salvar agora. Tente de novo.");
+    }
     setBusy(null);
   }
 
@@ -154,6 +183,7 @@ export default function ProjetosListPage() {
           <option value="publicado">Publicados</option>
           <option value="rascunho">Rascunhos</option>
           {reviewCount > 0 && <option value="revisao">Revisão necessária</option>}
+          <option value="animacao">Na animação do topo</option>
         </select>
         <select value={cat} onChange={(e) => setCat(e.target.value)} className={selCls}>
           <option value="">Todas as categorias</option>
@@ -171,7 +201,13 @@ export default function ProjetosListPage() {
 
       <p className="text-[#74777f] text-xs mb-3">
         {loading ? "Carregando…" : `${filtered.length} de ${rows.length} projeto(s)`}
+        {!loading && (
+          <> · <button type="button" onClick={() => setStatus(status === "animacao" ? "todos" : "animacao")} className="underline hover:text-[#0B1F45]" data-animacao-conta>
+            {naAnimacao} de {MAX_ANIMACAO} na animação do topo de Projetos
+          </button></>
+        )}
       </p>
+      {avisoAnimacao && <p className="text-amber-800 text-xs mb-3" role="status">{avisoAnimacao}</p>}
 
       {/* ── Lista ───────────────────────────────────────────────────────────── */}
       {!loading && filtered.length === 0 ? (
@@ -205,6 +241,11 @@ export default function ProjetosListPage() {
                   {r.needs_review && (
                     <span className="text-[9px] tracking-[0.1em] uppercase font-bold px-1.5 py-0.5 bg-amber-100 text-amber-900">Revisão necessária</span>
                   )}
+                  {r.is_featured && (
+                    <span className="text-[9px] tracking-[0.1em] uppercase font-bold px-1.5 py-0.5 bg-[#0B1F45] text-white">
+                      Na animação{r.is_active ? "" : " (rascunho, não aparece)"}
+                    </span>
+                  )}
                 </div>
 
                 <p className="text-[#74777f] text-[11px] mt-1 break-words">{r.site_path}</p>
@@ -224,6 +265,12 @@ export default function ProjetosListPage() {
                 <button onClick={() => togglePublish(r)} disabled={busy === r.id}
                   className="flex-1 border border-[#e2e2e2] text-[#43474e] text-[10px] tracking-[0.08em] uppercase font-bold px-2 py-1.5 hover:border-[#0B1F45] hover:text-[#0B1F45] transition-colors disabled:opacity-50">
                   {r.is_active ? "Despublicar" : "Publicar"}
+                </button>
+                <button onClick={() => toggleAnimacao(r)} disabled={busy === r.id} aria-pressed={r.is_featured} data-animacao={r.slug}
+                  className={`flex-1 border text-[10px] tracking-[0.08em] uppercase font-bold px-2 py-1.5 transition-colors disabled:opacity-50 ${
+                    r.is_featured ? "border-[#0B1F45] bg-[#0B1F45] text-white hover:bg-white hover:text-[#0B1F45]" : "border-[#e2e2e2] text-[#43474e] hover:border-[#0B1F45] hover:text-[#0B1F45]"
+                  }`}>
+                  {r.is_featured ? "Tirar da animação" : "Pôr na animação"}
                 </button>
                 <button onClick={() => duplicate(r)} disabled={busy === r.id}
                   className="flex-1 border border-[#e2e2e2] text-[#43474e] text-[10px] tracking-[0.08em] uppercase font-bold px-2 py-1.5 hover:border-[#0B1F45] hover:text-[#0B1F45] transition-colors disabled:opacity-50">

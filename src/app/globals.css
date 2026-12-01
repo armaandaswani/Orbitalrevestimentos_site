@@ -2815,17 +2815,18 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
    tocando enche em --pj-dur; o fim dessa animação passa ao próximo. Pausar a
    barra (data-pausado) pausa a troca e o zoom lento da foto. */
 @keyframes pj-encher { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes pj-zoom { from { transform: scale(1.07); } to { transform: scale(1); } }
+@keyframes pj-zoom { from { transform: scale(1.035); } to { transform: scale(1); } }
 .pj-barra { transform-origin: left center; transform: scaleX(0); }
 .pj-barra[data-feita] { transform: scaleX(1); }
 .pj-barra[data-ativa] { animation: pj-encher var(--pj-dur, 6s) linear forwards; }
-.pj-foto { opacity: 0; transition: opacity 900ms cubic-bezier(0.2, 0.7, 0.2, 1); }
+.pj-foto { opacity: 0; transition: opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 .pj-foto[data-ativa] { opacity: 1; }
-.pj-foto[data-ativa] img { animation: pj-zoom 7s cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
-[data-pausado] .pj-barra[data-ativa], [data-pausado] .pj-foto[data-ativa] img { animation-play-state: paused; }
+.pj-foto[data-ativa][data-cheia] .pj-img { animation: pj-zoom 4s cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
+.pj-img { transition: opacity 300ms ease; }
+[data-pausado] .pj-barra[data-ativa], [data-pausado] .pj-foto[data-ativa] .pj-img { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .pj-barra[data-ativa] { animation: none; transform: scaleX(1); }
   .pj-foto { transition: none; }
-  .pj-foto[data-ativa] img { animation: none; }
+  .pj-foto[data-ativa][data-cheia] .pj-img { animation: none; }
   .pj-pausa { display: none; }
 }
