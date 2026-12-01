@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type TouchEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type TouchEvent } from "react";
 import Image from "next/image";
+import { TRAVA_SEGURANCA } from "@/lib/movimento/introTempo";
 import type { Projeto } from "@/lib/projetos-tipos";
 
 /** Quanto cada destaque fica na tela (dono, 01/12/2026): 3 s; o primeiro, ao chegar, 1,5 s. */
@@ -13,6 +14,19 @@ const PRIMEIRO_MS = 1500;
  * celular a foto deitada ficava "extremamente zoomed in").
  */
 const CORTE_MAX = 0.22;
+
+// Intro da órbita na tela: o atributo some quando ela acaba (e o fim avisa com orbital:intro-fim).
+// Reserva: passada a trava de segurança da intro, não espera mais.
+let introLiberada = false;
+const semAssinatura = () => () => {};
+const lerIntro = () => !introLiberada && document.documentElement.dataset.intro === "1";
+function assinarIntro(avisar: () => void) {
+  const mo = new MutationObserver(avisar);
+  mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-intro"] });
+  window.addEventListener("orbital:intro-fim", avisar);
+  const trava = window.setTimeout(() => { introLiberada = true; avisar(); }, TRAVA_SEGURANCA + 250);
+  return () => { mo.disconnect(); window.removeEventListener("orbital:intro-fim", avisar); window.clearTimeout(trava); };
+}
 
 /** Quanto do lado mais comprido some quando a foto (proporção `foto`) enche o quadro (`quadro`). */
 export function corteAoEncher(foto: number, quadro: number): number {
@@ -65,7 +79,13 @@ export default function EntradaProjetos({
   const palco = useRef<HTMLElement>(null);
   const moldura = useRef<HTMLDivElement>(null);
   const toque = useRef<{ x: number; y: number; moveu: boolean } | null>(null);
-  const pausado = pausadoPelaPessoa || segurando || fora;
+  // Na primeira visita a intro da órbita cobre a página (html[data-intro="1"]): o primeiro
+  // destaque espera ela sair, senão os 1,5 s dele passariam escondidos.
+  const naIntro = useSyncExternalStore(assinarIntro, lerIntro, () => false);
+  // A barra só anda com a página viva: no HTML do servidor ela poderia acabar antes do
+  // React chegar, e o fim dela (que passa ao próximo) se perderia.
+  const vivo = useSyncExternalStore(semAssinatura, () => true, () => false);
+  const pausado = pausadoPelaPessoa || segurando || fora || naIntro;
   // Proporção (largura/altura) do quadro e de cada foto, para decidir entre encher e mostrar inteira.
   const [quadro, setQuadro] = useState(0);
   const [proporcao, setProporcao] = useState<Record<string, number>>({});
@@ -107,7 +127,6 @@ export default function EntradaProjetos({
 
   if (n === 0) return null;
   const p = destaques[atual];
-  const detalhe = linha(p);
 
   const abrir = (e: React.MouseEvent, alvo: Projeto) => {
     if (!onAbrir || e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -160,7 +179,7 @@ export default function EntradaProjetos({
 
   return (
     <section ref={palco} aria-labelledby="projetos-titulo" aria-roledescription="carrossel" data-entrada-projetos
-      data-pausado={pausado ? "" : undefined}
+      data-pausado={pausado ? "" : undefined} data-vivo={vivo ? "" : undefined}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") setSegurando(true); }}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") setSegurando(false); }}
       className="relative bg-white pt-20">
@@ -170,7 +189,7 @@ export default function EntradaProjetos({
         {/* ── Fotos: todas empilhadas, só a atual aparece (troca por esmaecer). No celular o
             quadro é 4:5 (as fotos são em pé ou quadradas), sem passar da altura que deixa o
             texto e o começo da grade na primeira tela. ── */}
-        <div ref={moldura} className="relative w-full aspect-[4/5] max-h-[calc(100svh-5rem-15rem)] min-h-[18rem] overflow-hidden bg-[#07122A]
+        <div ref={moldura} className="relative w-full aspect-[4/5] max-h-[calc(100svh-5rem-18rem)] min-h-[18rem] overflow-hidden bg-[#07122A]
           lg:aspect-auto lg:max-h-none lg:min-h-0 lg:col-start-2 lg:row-start-1 lg:h-full"
           onTouchStart={aoTocar} onTouchMove={aoMover} onTouchEnd={aoSoltar}
           onTouchCancel={() => { toque.current = null; setSegurando(false); }}>
@@ -219,11 +238,20 @@ export default function EntradaProjetos({
         {/* Margem esquerda igual à do ds-wrap (a da grade logo abaixo): o texto começa na mesma linha. */}
         <div className="px-[clamp(1rem,4.2vw,4rem)] pt-5 text-primary
           lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:justify-center lg:pt-0 lg:pl-[calc(max(0px,(100vw-80rem)/2)+clamp(1rem,4.2vw,4rem))] lg:pr-12">
-          <div aria-live={pausado ? "polite" : "off"}>
-            <h2 className="font-serif font-normal leading-[1.06] tracking-[-0.02em] text-balance text-[clamp(1.625rem,1.15rem+2.6vw,3.75rem)] max-w-[24ch] lg:max-w-[15ch]">
-              <a href={hrefProjeto(p)} onClick={(e) => abrir(e, p)} className="outline-none focus-visible:underline">{p.title}</a>
-            </h2>
-            {detalhe && <p className="mt-1.5 lg:mt-3 text-on-surface-variant text-corpo">{detalhe}</p>}
+          {/* Todos os nomes na mesma célula, só o atual visível: a altura é a do nome mais
+              comprido e nada embaixo pula quando um nome de duas linhas entra. */}
+          <div className="grid" aria-live={pausado ? "polite" : "off"}>
+            {destaques.map((d, i) => {
+              const linhaD = linha(d);
+              return (
+                <div key={d.id} className={`[grid-area:1/1] ${i === atual ? "" : "invisible"}`} aria-hidden={i !== atual}>
+                  <h2 className="font-serif font-normal leading-[1.06] tracking-[-0.02em] text-balance text-[clamp(1.625rem,1.15rem+2.6vw,3.75rem)] max-w-[24ch] lg:max-w-[15ch]">
+                    <a href={hrefProjeto(d)} onClick={(e) => abrir(e, d)} tabIndex={i === atual ? undefined : -1} className="outline-none focus-visible:underline">{d.title}</a>
+                  </h2>
+                  {linhaD && <p className="mt-1.5 lg:mt-3 text-on-surface-variant text-corpo">{linhaD}</p>}
+                </div>
+              );
+            })}
           </div>
           <div className="mt-4 lg:mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href={hrefProjeto(p)} data-ver-projeto onClick={(e) => abrir(e, p)}
