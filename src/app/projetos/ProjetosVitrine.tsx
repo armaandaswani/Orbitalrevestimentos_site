@@ -7,8 +7,7 @@ import LugarCard from "@/components/projetos/LugarCard";
 import RenderCard from "@/components/projetos/RenderCard";
 import ChamadaProjeto from "@/components/projetos/ChamadaProjeto";
 import Revelar from "@/components/projetos/Revelar";
-import Destaques from "@/components/projetos/Destaques";
-import Encaixe from "@/components/techstone/Encaixe";
+import EntradaProjetos from "@/components/projetos/EntradaProjetos";
 import ContatoCta from "@/components/ContatoCta";
 import VisorProjetos, { useVisor } from "@/components/projetos/VisorProjetos";
 import { modelosTxt } from "@/lib/projeto-modelos";
@@ -186,30 +185,14 @@ function Conteudo({
     return () => { ro.disconnect(); cancelAnimationFrame(quadro); window.removeEventListener("scroll", rolou); };
   }, [semDados]);
 
-  // Dos destaques para a grade: o começo dela no topo da tela (o cabeçalho se recolhe ao
+  // Da entrada para a grade: o começo dela no topo da tela (o cabeçalho se recolhe ao
   // descer; o respiro do título fica por baixo dele quando volta). O foco vai junto.
-  // No toque o Safari cancela a rolagem por código e devolve a página ao destaque
-  // (scroll-snap obrigatório do html.ts-encaixe): o encaixe sai durante a viagem,
-  // com o estilo já recalculado antes de rolar, e volta quando a página para.
   const irParaGrade = useCallback((suave: boolean) => {
     const s = secao.current;
     if (!s) return;
     const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const html = document.documentElement;
-    html.style.scrollSnapType = "none";
-    void getComputedStyle(html).scrollSnapType;
     window.scrollTo({ top: window.scrollY + s.getBoundingClientRect().top, behavior: suave && !reduzido ? "smooth" : "instant" });
     document.getElementById("todos-titulo")?.focus({ preventScroll: true });
-    // Parada = 8 quadros seguidos sem mudar o scrollY (ou 2 s, se algo prender a rolagem).
-    let ultimo = -1, parados = 0;
-    const inicio = performance.now();
-    const conferir = () => {
-      parados = window.scrollY === ultimo ? parados + 1 : 0;
-      ultimo = window.scrollY;
-      if (parados >= 8 || performance.now() - inicio > 2000) html.style.scrollSnapType = "";
-      else requestAnimationFrame(conferir);
-    };
-    requestAnimationFrame(conferir);
   }, []);
 
   // Link com ?categoria=<slug>&ver=<n>: abre já filtrado. Slug que não existe = Todos;
@@ -294,7 +277,7 @@ function Conteudo({
     <>
       {/* ── Projetos: título, barra presa e grade ─────────────────────────── */}
       <section ref={secao} id="obras" aria-labelledby="todos-titulo" className="scroll-mt-20 bg-white pb-[clamp(3.5rem,2rem+4.5vw,6rem)]">
-        <div className={`ds-wrap pb-5 lg:pb-7 ${comDestaques ? "pt-[clamp(3rem,2rem+3vw,5rem)]" : "pt-[clamp(2rem,1.25rem+2.5vw,3.75rem)]"}`}>
+        <div className={`ds-wrap pb-5 lg:pb-7 ${comDestaques ? "pt-[clamp(2.25rem,1.75rem+1.5vw,3.5rem)]" : "pt-[clamp(2rem,1.25rem+2.5vw,3.75rem)]"}`}>
           <TituloGrade id="todos-titulo" tabIndex={-1} className="outline-none font-serif text-primary text-t1 font-normal tracking-[-0.02em]">Todos os projetos</TituloGrade>
           <p className="text-on-surface-variant text-lead mt-3 max-w-2xl text-pretty">
             Obras entregues em Manaus com o Painel Flexível em Fibra de Bambu (PFB).
@@ -449,13 +432,9 @@ function Conteudo({
   if (!comDestaques) return <div className="pt-20">{resto}</div>;
   return (
     <div>
-      <Encaixe />
-      <Destaques destaques={destaques} linha={(p) => fichas.get(p.id)?.detalhe ?? modelosTxt(p)}
+      <EntradaProjetos destaques={destaques} linha={(p) => fichas.get(p.id)?.detalhe ?? modelosTxt(p)} total={obras.length}
         hrefProjeto={(p) => visor?.hrefProjeto(p) ?? `/projetos?projeto=${p.slug}`} onAbrir={abrirDestaque} onTodos={() => irParaGrade(true)} />
-      {/* Tudo depois dos destaques é um ponto de encaixe só, mais alto que a tela: no toque o
-          scroll-snap obrigatório deixa rolar livre por dentro dele (sem isto puxaria de volta ao
-          último destaque); com mouse ele é "solto" e nunca puxa o encaixe. */}
-      <div className="ts-encaixe-ponto" data-encaixe="solto">{resto}</div>
+      {resto}
     </div>
   );
 }
