@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   // O modelo do layout raiz completa com " | Orbital Revestimentos".
-  title: "Catálogo do Painel Flexível em Fibra de Bambu (PFB)",
+  title: "Catálogo PFB Prime: Painel Flexível em Fibra de Bambu",
   description:
     "Modelos do Painel Flexível em Fibra de Bambu (PFB): Classic, mármore fosco; Brilliance, mármore polido; Elegance, madeira texturizada. Pronta-entrega em Manaus.",
   keywords: [
@@ -21,12 +21,12 @@ export const metadata: Metadata = {
     "loja de revestimentos Manaus",
   ],
   // Os endereços com ?modelo= e ?linha= apontam para este.
-  alternates: { canonical: "https://orbitalrevestimentos.com.br/produtos/pfb/catalogo" },
+  alternates: { canonical: "https://orbitalrevestimentos.com.br/catalogo/prime" },
   openGraph: {
-    title: "Catálogo do Painel Flexível em Fibra de Bambu (PFB) | Orbital Revestimentos",
+    title: "Catálogo PFB Prime: Painel Flexível em Fibra de Bambu | Orbital Revestimentos",
     description:
       "Modelos do Painel Flexível em Fibra de Bambu (PFB): Classic, mármore fosco; Brilliance, mármore polido; Elegance, madeira texturizada. Pronta-entrega em Manaus.",
-    url: "https://orbitalrevestimentos.com.br/produtos/pfb/catalogo",
+    url: "https://orbitalrevestimentos.com.br/catalogo/prime",
     // Sem images, o openGraph do segmento trocaria o do pai por inteiro e o catálogo ficaria sem og:image.
     images: [
       {
@@ -47,7 +47,8 @@ const breadcrumbSchema = {
     { "@type": "ListItem", position: 1, name: "Home", item: "https://orbitalrevestimentos.com.br" },
     { "@type": "ListItem", position: 2, name: "Produtos", item: "https://orbitalrevestimentos.com.br/produtos" },
     { "@type": "ListItem", position: 3, name: "Painel Flexível em Fibra de Bambu", item: "https://orbitalrevestimentos.com.br/produtos/pfb" },
-    { "@type": "ListItem", position: 4, name: "Catálogo", item: "https://orbitalrevestimentos.com.br/produtos/pfb/catalogo" },
+    { "@type": "ListItem", position: 4, name: "PFB Prime", item: "https://orbitalrevestimentos.com.br/produtos/pfb/prime" },
+    { "@type": "ListItem", position: 5, name: "Catálogo", item: "https://orbitalrevestimentos.com.br/catalogo/prime" },
   ],
 };
 

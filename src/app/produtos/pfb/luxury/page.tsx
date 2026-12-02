@@ -2,23 +2,23 @@ import type { Metadata } from "next";
 import PfbCarbon from "@/components/pfb-carbon/PfbCarbon";
 
 export const metadata: Metadata = {
-  title: "PFB Carbon: a linha de luxo do Painel Flexível em Fibra de Bambu",
+  title: "PFB Luxury: a variante de luxo do Painel Flexível em Fibra de Bambu",
   description:
-    "PFB Carbon, a Luxury Line da Orbital: Painel Flexível em Fibra de Bambu com substrato em fibra de bambu carbonizado e SPC dos dois lados, feito para o clima da Amazônia. Para paredes e tetos internos, em placas de 2,80 × 1,20 m. Entre na lista de espera.",
+    "PFB Luxury, a variante de luxo da Orbital: Painel Flexível em Fibra de Bambu com substrato em fibra de bambu carbonizado e SPC dos dois lados, feito para o clima da Amazônia. Para paredes e tetos internos, em placas de 2,80 × 1,20 m. Entre na lista de espera.",
   keywords: [
-    "PFB Carbon",
+    "PFB Luxury",
     "painel de bambu carbonizado",
     "revestimento de parede Manaus",
     "revestimento de teto Manaus",
     "painel flexível em fibra de bambu",
     "revestimento amadeirado Manaus",
   ],
-  alternates: { canonical: "https://orbitalrevestimentos.com.br/pfb-carbon" },
+  alternates: { canonical: "https://orbitalrevestimentos.com.br/produtos/pfb/luxury" },
   openGraph: {
-    title: "PFB Carbon: bambu carbonizado, feito para o clima da Amazônia",
-    description: "A linha de luxo do Painel Flexível em Fibra de Bambu. Chega em breve a Manaus: entre na lista de espera.",
-    url: "https://orbitalrevestimentos.com.br/pfb-carbon",
-    images: [{ url: "/images/og/pfb-carbon.jpg", width: 1200, height: 630, alt: "Placa do PFB Carbon vista pela borda, com o miolo de fibra de bambu carbonizado" }],
+    title: "PFB Luxury: bambu carbonizado, feito para o clima da Amazônia",
+    description: "A variante de luxo do Painel Flexível em Fibra de Bambu. Chega em breve a Manaus: entre na lista de espera.",
+    url: "https://orbitalrevestimentos.com.br/produtos/pfb/luxury",
+    images: [{ url: "/images/og/pfb-carbon.jpg", width: 1200, height: 630, alt: "Placa do PFB Luxury vista pela borda, com o miolo de fibra de bambu carbonizado" }],
   },
 };
 
@@ -28,7 +28,7 @@ const breadcrumbSchema = {
   itemListElement: [
     { "@type": "ListItem", position: 1, name: "Home", item: "https://orbitalrevestimentos.com.br" },
     { "@type": "ListItem", position: 2, name: "Produtos", item: "https://orbitalrevestimentos.com.br/produtos" },
-    { "@type": "ListItem", position: 3, name: "PFB Carbon", item: "https://orbitalrevestimentos.com.br/pfb-carbon" },
+    { "@type": "ListItem", position: 3, name: "PFB Luxury", item: "https://orbitalrevestimentos.com.br/produtos/pfb/luxury" },
   ],
 };
 

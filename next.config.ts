@@ -72,12 +72,20 @@ const nextConfig: NextConfig = {
     return [
       { source: "/guias/mdf-manaus", destination: "/produtos/pfb", permanent: true },
       { source: "/guias/:slug*", destination: "/produtos", permanent: true },
-      // /produtos/pfb é a página do produto e o catálogo mora em
-      // /produtos/pfb/catalogo. QR Codes já impressos e links compartilhados
-      // apontam para /produtos?modelo=orb-003 e /produtos/pfb?modelo=orb-003:
-      // os dois vão para /produtos/pfb/catalogo guardando a query, e o modelo abre.
-      { source: "/produtos", has: [{ type: "query", key: "modelo" }], destination: "/produtos/pfb/catalogo", permanent: false },
-      { source: "/produtos/pfb", has: [{ type: "query", key: "modelo" }], destination: "/produtos/pfb/catalogo", permanent: true },
+      // Dois produtos (dono, 02/12/2026): o catálogo do PFB Prime mora em
+      // /catalogo/prime. QR Codes já impressos e links compartilhados apontam para
+      // /produtos?modelo=orb-003 e /produtos/pfb?modelo=orb-003: os dois vão direto
+      // para /catalogo/prime guardando a query, e o modelo abre. O de /produtos
+      // fica temporário (307): /produtos sem query é a vitrine.
+      { source: "/produtos", has: [{ type: "query", key: "modelo" }], destination: "/catalogo/prime", permanent: false },
+      { source: "/produtos/pfb", has: [{ type: "query", key: "modelo" }], destination: "/catalogo/prime", permanent: true },
+      // Endereços de antes dos 2 produtos. A query (?linha=, ?modelo=, ?tamanho=) segue junto.
+      { source: "/produtos/pfb/catalogo", destination: "/catalogo/prime", permanent: true },
+      { source: "/pfb-carbon", destination: "/produtos/pfb/luxury", permanent: true },
+      { source: "/pfb-carbon/catalogo", destination: "/catalogo/luxury", permanent: true },
+      { source: "/techstone", destination: "/produtos/techstone", permanent: true },
+      { source: "/techstone/catalogo", destination: "/catalogo/techstone", permanent: true },
+      { source: "/catalogo", destination: "/catalogo/prime", permanent: true },
       // A página antiga de tecnologia virou a página do produto.
       { source: "/tecnologia", destination: "/produtos/pfb", statusCode: 301 },
       // "Revenda" no menu é a página das lojas (/onde-comprar); /revenda é o atalho.
