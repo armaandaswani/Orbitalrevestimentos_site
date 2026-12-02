@@ -25,8 +25,10 @@ const PASSO = 0.18;
  * marcas embaixo levam a uma madeira e pausam ali. Cada placa abre o catálogo
  * naquele modelo.
  *
- * Com movimento reduzido, sem JavaScript ou em tela baixa, a fila vira uma
- * faixa que rola de lado com o dedo (globals.css).
+ * Com movimento reduzido toca igual, só em fusões: em tela estreita a fila não
+ * corre, as placas ficam empilhadas no centro e trocam em fusão (--k é a
+ * posição de cada uma; dono, 02/12/2026). Sem JavaScript ou em tela baixa, a
+ * fila vira uma faixa que rola de lado com o dedo (globals.css).
  */
 export default function Modelos() {
   const { ref, estado, alternar, ir } = useToque<HTMLElement>(DURACAO);
@@ -43,7 +45,7 @@ export default function Modelos() {
         <div className="cbn-mod-trilho mt-8 lg:mt-10">
           <ul className="cbn-mod-fila">
             {MODELOS_CARBON.map((m, k) => (
-              <li key={m.slug} className="cbn-mod-placa" style={{ "--a": k === 0 ? -1 : k * PASSO, "--b": (k + 1) * PASSO } as Vars}>
+              <li key={m.slug} className="cbn-mod-placa" style={{ "--a": k === 0 ? -1 : k * PASSO, "--b": (k + 1) * PASSO, "--k": k } as Vars}>
                 <Link href={`${CATALOGO_CARBON}#${m.slug}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B08D57]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={textura(m)} alt={`Placa do PFB Carbon no modelo ${m.nome}`} width={600} height={1400} loading="lazy" decoding="async" className="cbn-mod-img block w-full object-cover" />

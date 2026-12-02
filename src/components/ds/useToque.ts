@@ -12,7 +12,10 @@ import { criarToque, type EstadoToque, type Toque } from "@/lib/movimento/toque"
  *
  * Toca quando pelo menos `limiar` da seção está na tela e a rolagem parou (o
  * encaixe da página terminou). Volta ao começo quando a seção sai inteira da tela, para
- * tocar de novo na próxima chegada. Com movimento reduzido, fica no fim, parada.
+ * tocar de novo na próxima chegada. Com movimento reduzido toca igual, no mesmo
+ * tempo: quem troca o movimento por fusões de opacidade é o CSS de cada seção
+ * (dono, 02/12/2026: com "Efeitos de animação" desligado no Windows a seção
+ * abria no último quadro e o visitante perdia a história).
  * `data-ativo` chega uma tela antes (margem de 100%), como no useProgresso com
  * margem, para o CSS ligar will-change e a seção decodificar imagens fora da vista.
  */
@@ -36,7 +39,6 @@ export function useToque<T extends HTMLElement>(
     if (!el) return;
     const toque = criarToque(duracaoMs);
     toqueRef.current = toque;
-    const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)");
     let fracao = 0;
     let rolando = false;
     let parada = 0;
@@ -67,21 +69,10 @@ export function useToque<T extends HTMLElement>(
     const fimDaEspera = window.setTimeout(() => { esperaIntro = false; talvezTocar(); }, TRAVA_SEGURANCA + 250);
     const naIntro = () => esperaIntro && document.documentElement.dataset.intro === "1";
     const talvezTocar = () => {
-      if (reduzir.matches || rolando || naIntro() || toque.estado !== "parado" || fracao < limiar) return;
+      if (rolando || naIntro() || toque.estado !== "parado" || fracao < limiar) return;
       toque.tocar();
       escrever(toque.p);
       relogio.acordar();
-    };
-
-    const aplicarReduzido = () => {
-      if (reduzir.matches) {
-        toque.terminar();
-        escrever(1);
-      } else {
-        toque.zerar();
-        escrever(0);
-        talvezTocar();
-      }
     };
 
     const io = new IntersectionObserver((entradas) => {
@@ -90,7 +81,7 @@ export function useToque<T extends HTMLElement>(
       // Só zera com a seção praticamente fora da tela (menos de 2%): com um pedaço à
       // vista, a volta ao primeiro quadro apareceria na saída. Não dá para esperar o
       // isIntersecting falso: seção encostada na borda da tela ainda conta como dentro.
-      if (fracao < 0.02 && !reduzir.matches && toque.estado !== "parado") {
+      if (fracao < 0.02 && toque.estado !== "parado") {
         toque.zerar();
         escrever(0);
       }
@@ -120,8 +111,10 @@ export function useToque<T extends HTMLElement>(
     window.addEventListener("scrollend", parou);
     window.addEventListener("orbital:intro-fim", talvezTocar);
     document.addEventListener("visibilitychange", voltou);
-    reduzir.addEventListener("change", aplicarReduzido);
-    aplicarReduzido();
+    // Primeira escrita: põe o data-toque (as varreduras procuram por ele) e o --p no começo.
+    toque.zerar();
+    escrever(0);
+    talvezTocar();
 
     return () => {
       sair();
@@ -133,7 +126,6 @@ export function useToque<T extends HTMLElement>(
       window.removeEventListener("scrollend", parou);
       window.removeEventListener("orbital:intro-fim", talvezTocar);
       document.removeEventListener("visibilitychange", voltou);
-      reduzir.removeEventListener("change", aplicarReduzido);
       delete el.dataset.ativo;
       toqueRef.current = null;
     };

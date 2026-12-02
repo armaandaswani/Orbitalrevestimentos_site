@@ -935,7 +935,10 @@ html[data-mv-nivel="leve"] .mv-camada { --mv-fe: calc((var(--mv-f) + 1) / 2); }
    Cada seção ocupa uma tela e recebe --p (0 → 1) do useToque, pelo tempo,
    quando encaixa; tudo aqui é calc() em cima dele e só mexe em transform e
    opacity (o compositor desenha sem repintar a página). Com movimento
-   reduzido o --p fica em 1: só o quadro final, sem escala nem deslocamento. */
+   reduzido a seção toca igual, no mesmo tempo, mas só com fusões de
+   opacidade: sem escala, deslocamento, parallax nem luz que passa (dono,
+   02/12/2026; antes o --p ficava em 1 e o visitante via só o último quadro).
+   A pausa fica à vista nos dois modos. */
 
 /* Encaixe firme entre as telas (.ts-encaixe-ponto; components/techstone/Encaixe
    põe a classe no html só nesta página). No toque é o scroll-snap do navegador:
@@ -947,9 +950,6 @@ html[data-mv-nivel="leve"] .mv-camada { --mv-fe: calc((var(--mv-f) + 1) / 2); }
   html.ts-encaixe { scroll-snap-type: y mandatory; scroll-padding-top: 0; }
   html.ts-encaixe .ts-encaixe-ponto { scroll-snap-align: start; scroll-snap-stop: always; }
   html.ts-encaixe footer { scroll-snap-align: start; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ts-botao-toque { display: none; }
 }
 @media (scripting: none) {
   .ts-botao-toque { display: none; }
@@ -1249,7 +1249,7 @@ html[data-mv-nivel="leve"] .mv-camada { --mv-fe: calc((var(--mv-f) + 1) / 2); }
 .ts-tam[data-ativo]:not([data-placa]) .ts-tam-veu { will-change: opacity; }
 .ts-tam[data-ativo]:not([data-placa]) .ts-tam-a { will-change: opacity, transform; }
 
-/* Estático (movimento reduzido, tela baixa, sem JavaScript): as duas placas
+/* Estático (tela baixa, sem JavaScript): as duas placas
    lado a lado em escala exata ao lado da pessoa, cada uma com tamanho e m²
    embaixo, sobre um chão contínuo. --ue: px por mm, o menor entre metade da
    altura para a placa grande e o que cabe na largura (com a legenda da placa
@@ -1270,7 +1270,33 @@ html[data-mv-nivel="leve"] .mv-camada { --mv-fe: calc((var(--mv-f) + 1) / 2); }
 .ts-tam-est-legenda { align-self: start; padding: 0.875rem var(--gap) 0 0; border-top: 1px solid rgb(255 255 255 / .22); white-space: nowrap; }
 @media (max-width: 639.98px) { .ts-tam-est-legenda .text-t3 { font-size: 0.9375rem; } }
 
-@media (prefers-reduced-motion: reduce), (max-height: 480px) {
+/* Movimento reduzido (dono, 02/12/2026): a mesma história, no mesmo tempo, só
+   em fusões. Sem o zoom da câmera: a pedra em tela cheia se apaga (0.15 →
+   0.25) e a placa pequena acende já no tamanho dela (0.26 → 0.33), com a
+   pessoa e o chão. Na troca a placa se apaga (0.566 → 0.596), passa à grande
+   apagada (degrau do --m2 em 0.606; a textura troca em 0.614, Tamanhos.tsx) e
+   acende de novo (0.62 → 0.67). O tamanho vem de width/height, não de scale.
+   [data-toque]: só com JavaScript, que é quem anda o --p; sem ele vale o
+   layout parado abaixo. */
+@media (prefers-reduced-motion: reduce) and (height > 480px) {
+  .ts-tam[data-toque] { --m2: clamp(0, (var(--p, 0) - 0.606) * 10000, 1); }
+  .ts-tam[data-toque] .ts-tam-pedra { opacity: calc(1 - clamp(0, (var(--p, 0) - 0.15) / 0.1, 1)); }
+  .ts-tam[data-toque] .ts-tam-pedra > *,
+  .ts-tam[data-toque] .ts-tam-entra { transform: none; }
+  .ts-tam[data-toque] .ts-tam-placa {
+    --ep: calc(0.5 + 0.5 * var(--m2));
+    top: calc(var(--fy, 90%) - 2400 * var(--u, 0.3px) * var(--ep));
+    width: calc(1200 * var(--u, 0.3px) * var(--ep)); height: calc(2400 * var(--u, 0.3px) * var(--ep));
+    transform: none;
+    opacity: min(clamp(0, (var(--p, 0) - 0.26) / 0.07, 1),
+      max(clamp(0, (0.596 - var(--p, 0)) / 0.03, 1), clamp(0, (var(--p, 0) - 0.62) / 0.05, 1)));
+  }
+  .ts-tam[data-toque] .ts-tam-chao { transform: none; opacity: calc(0.2 / (1 - var(--veu)) * clamp(0, (var(--p, 0) - 0.184) / 0.15, 1)); }
+}
+
+/* Layout parado: tela baixa e sem JavaScript (com movimento reduzido a seção
+   toca, em fusões, no bloco acima). */
+@media (max-height: 480px) {
   .ts-tam { height: auto; }
   .ts-tam-quadro { position: relative; height: auto; padding-block: clamp(3.5rem, 2rem + 4.5vw, 7rem); }
   .ts-tam-pedra { left: 0; top: 0; width: 100%; height: 100%; margin: 0; aspect-ratio: auto; }
@@ -1501,13 +1527,31 @@ html[data-mv-nivel="leve"] .mv-camada { --mv-fe: calc((var(--mv-f) + 1) / 2); }
 /* Nível leve: sem a névoa (três camadas grandes em movimento). */
 html[data-mv-nivel="leve"] .ts-clima-nevoa { display: none; }
 
-/* Movimento reduzido: a seção volta ao fluxo normal. Pedra parada e
-   escurecida ao fundo; título, texto, a linha inteira (deitada a partir de
-   768px, em pé no celular) e as quatro preocupações em grade (1 coluna no
-   celular, 2 a partir de 640px, 4 a partir de 1024px, com os nós só aí, onde
-   caem nas colunas). A mesma disposição vale em telas baixas (altura até
-   600px), onde o quadro preso cortaria a lista. */
-@media (prefers-reduced-motion: reduce), (max-height: 600px) {
+/* Movimento reduzido (dono, 02/12/2026): o quadro preso toca igual, no mesmo
+   tempo, só em fusões. O título fica no alto desde o começo (sem a subida), a
+   linha já vem inteira e os nós parados; as preocupações e as atmosferas
+   entram e saem só por opacidade, sem deslizar nem crescer. Sem a transformação,
+   o <li> deixa de ser o bloco de referência do <p> no celular e a cabeça deixa
+   de isolar a sombra do letreiro: position e isolation fazem esse papel.
+   [data-toque]: só com JavaScript; sem ele vale o layout parado abaixo. */
+@media (prefers-reduced-motion: reduce) and (height > 600px) {
+  .ts-clima[data-toque] .ts-clima-pedra,
+  .ts-clima[data-toque] .ts-clima-sol-luz,
+  .ts-clima[data-toque] .ts-clima-sol-sombra,
+  .ts-clima[data-toque] .ts-clima-veu,
+  .ts-clima[data-toque] .ts-clima-brilho { transform: none; }
+  .ts-clima[data-toque] .ts-clima-cabeca { transform: none; isolation: isolate; }
+  .ts-clima[data-toque] .ts-clima-item { transform: none; position: relative; }
+  .ts-clima[data-toque] .ts-clima-traco { stroke-dashoffset: 0; }
+  .ts-clima[data-toque] .ts-clima-no { transform: translate3d(-50%, -50%, 0); }
+}
+
+/* Tela baixa (altura até 600px), onde o quadro preso cortaria a lista: a
+   seção volta ao fluxo normal. Pedra parada e escurecida ao fundo; título,
+   texto, a linha inteira (deitada a partir de 768px, em pé no celular) e as
+   quatro preocupações em grade (1 coluna no celular, 2 a partir de 640px, 4 a
+   partir de 1024px, com os nós só aí, onde caem nas colunas). */
+@media (max-height: 600px) {
   .ts-clima { height: auto; }
   .ts-clima-quadro { position: static; height: auto; }
   .ts-clima-pedra { transform: none; }
@@ -1519,27 +1563,27 @@ html[data-mv-nivel="leve"] .ts-clima-nevoa { display: none; }
   .ts-clima-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 2rem; row-gap: 2.5rem; text-align: left; }
   .ts-clima-item { padding-inline: 0; }
 }
-@media (prefers-reduced-motion: reduce) and (min-width: 1024px), (max-height: 600px) and (min-width: 1024px) {
+@media (max-height: 600px) and (min-width: 1024px) {
   .ts-clima-lista { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 0; text-align: center; }
   .ts-clima-item { padding-inline: var(--vao); }
 }
-@media (prefers-reduced-motion: reduce) and (min-width: 768px) and (max-width: 1023.98px), (max-height: 600px) and (min-width: 768px) and (max-width: 1023.98px) {
+@media (max-height: 600px) and (min-width: 768px) and (max-width: 1023.98px) {
   .ts-clima-no { display: none; }
 }
-@media (prefers-reduced-motion: reduce) and (max-width: 767.98px), (max-height: 600px) and (max-width: 767.98px) {
+@media (max-height: 600px) and (max-width: 767.98px) {
   .ts-clima-cabeca { padding-bottom: 0; }
   .ts-clima-linha { display: none; }
   .ts-clima-lista { margin-top: 2rem; padding-left: 1.25rem; border-left: 1px solid rgb(255 255 255 / .6); }
   .ts-clima-item { height: auto; display: block; }
   .ts-clima-item > p { position: static; margin-top: .75rem; padding-right: 0; }
 }
-@media (prefers-reduced-motion: reduce) and (max-width: 639.98px), (max-height: 600px) and (max-width: 639.98px) {
+@media (max-height: 600px) and (max-width: 639.98px) {
   .ts-clima-lista { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Sem JavaScript: nada de quadro preso nem de rolagem que revele o texto,
    porque --p nunca anda e as preocupações ficariam em opacidade 0. Mesma
-   disposição do movimento reduzido. O padrão é o quadro preso (quem tem JS
+   disposição da tela baixa. O padrão é o quadro preso (quem tem JS
    não vê o layout trocar na hidratação); `scripting: none` (Chrome 120+,
    Safari 17+, Firefox 113+) liga o estático, e o <noscript><style> do Clima
    (components/techstone/Clima.tsx, CSS_SEM_JS) leva as mesmas regras aos
@@ -2565,10 +2609,11 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
    useToque, pelo tempo, quando encaixa; tudo aqui é calc() em cima dele e só
    mexe em transform e opacity. O visual é próprio: fundo carvão (#131211),
    texto marfim (#F2EEE6) e fios de latão (#B08D57), sem sombras.
-   O quadro final (--p: 1) de cada tela traz todo o texto: é o que aparece com
-   movimento reduzido (o useToque para no fim) e sem JavaScript (bloco abaixo e
-   o <noscript> de app/pfb-carbon/page.tsx). O encaixe e o botão de pausa são
-   os da TechStone (.ts-encaixe-ponto, .ts-botao-toque). */
+   O quadro final (--p: 1) de cada tela traz todo o texto: é o que aparece
+   sem JavaScript (bloco abaixo e o <noscript> de app/pfb-carbon/page.tsx).
+   Com movimento reduzido as telas tocam igual, só em fusões (bloco "PFB
+   Carbon: movimento reduzido", dono, 02/12/2026). O encaixe e o botão de
+   pausa são os da TechStone (.ts-encaixe-ponto, .ts-botao-toque). */
 .cbn { background: #131211; color: #F2EEE6; }
 @media (scripting: none) { .cbn-toca { --p: 1; } }
 
@@ -2786,14 +2831,54 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
   /* As camadas ficam mais altas que a tela e podem não tocar: os nomes já aparecem. */
   .cbn-cam-nome { opacity: 1; }
 }
-/* Sem movimento a abertura já abre no convite: a primeira frase, com o nome
+/* PFB Carbon: movimento reduzido (dono, 02/12/2026). As telas tocam como no
+   modo normal, no mesmo tempo, mas só com fusões de opacidade: sem a parede
+   que recua, sem o reflexo que atravessa, sem título que sobe, sem frase que
+   desliza nem fila que corre. Onde o título subia para dar lugar às frases,
+   ele sai em fusão antes da primeira (como na abertura da TechStone).
+   [data-toque]: só com JavaScript, que é quem anda o --p; sem ele valem os
+   quadros finais e o layout parado abaixo. */
+@media (prefers-reduced-motion: reduce) {
+  .cbn-abertura[data-toque] .cbn-ab-parede,
+  .cbn-abertura[data-toque] .cbn-ab-titulo .cbn-rotulo { transform: none; }
+  .cbn-abertura[data-toque] .cbn-ab-luz { display: none; }
+  .cbn-abertura[data-toque] .cbn-ab-titulo { transform: translate3d(0, -50%, 0); opacity: clamp(0, 1 - (var(--p, 0) - 0.12) / 0.06, 1); }
+  .cbn-abertura[data-toque] .cbn-ab-frase,
+  .cbn-abertura[data-toque] .cbn-ab-cta { transform: translate3d(0, -50%, 0); }
+  /* Camadas: a placa já aberta, parada; os nomes acendem um por vez e o fio
+     do computador acende junto, sem crescer. */
+  .cbn-camadas[data-toque] { --abre: 1; }
+  .cbn-camadas[data-toque] .cbn-cam-fio { transform: none; opacity: var(--lit); }
+}
+/* Clima e madeiras só onde o palco é fixo (acima de 600px de altura). */
+@media (prefers-reduced-motion: reduce) and (height > 600px) {
+  .cbn-clima[data-toque] .cbn-cl-titulo { transform: translate3d(0, -50%, 0); opacity: clamp(0, 1 - (var(--p, 0) - 0.1) / 0.06, 1); }
+  .cbn-clima[data-toque] .cbn-cl-palco > .cbn-cl-frase { transform: translate3d(0, -50%, 0); }
+  .cbn-clima[data-toque] .cbn-cl-final > .cbn-cl-frase,
+  .cbn-clima[data-toque] .cbn-cl-bruma { transform: none; }
+}
+/* Fila estreita (abaixo de 1280px): em vez de correr, as cinco placas ficam
+   empilhadas no centro e trocam em fusão. --d é a distância da placa até a
+   da vez (--i); a fusão ocupa o meio da passagem. O z-index (inteiro, o calc
+   arredonda) põe a visível por cima, para o toque abrir a madeira que se vê. */
+@media (prefers-reduced-motion: reduce) and (height > 600px) and (max-width: 1279.98px) {
+  .cbn-modelos[data-toque] .cbn-mod-fila { display: grid; width: var(--w); transform: none; }
+  .cbn-modelos[data-toque] .cbn-mod-placa {
+    grid-area: 1 / 1;
+    --d: max(var(--i) - var(--k), var(--k) - var(--i));
+    --vis: clamp(0, 1.5 - 2 * var(--d), 1);
+    opacity: var(--vis); z-index: calc(var(--vis) * 2);
+  }
+}
+
+/* Sem JavaScript a abertura já abre no convite: a primeira frase, com o nome
    por extenso, fica parada entre o título e o convite. */
-@media (prefers-reduced-motion: reduce), (scripting: none) {
+@media (scripting: none) {
   .cbn-ab-frase.cbn-ab-primeira { opacity: 0.85; font-size: var(--text-lead); transform: translate3d(0, calc(-50% - 19svh), 0); }
 }
-/* Movimento reduzido, tela baixa ou sem JavaScript: o clima empilha as frases,
-   todas visíveis, e a fila de madeiras rola de lado com o dedo. */
-@media (prefers-reduced-motion: reduce), (max-height: 600px), (scripting: none) {
+/* Tela baixa ou sem JavaScript: o clima empilha as frases, todas visíveis, e
+   a fila de madeiras rola de lado com o dedo. */
+@media (max-height: 600px), (scripting: none) {
   .cbn-clima, .cbn-cl-quadro { height: auto; min-height: 100svh; }
   .cbn-cl-palco { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 1.5rem; min-height: 100svh; padding-block: 6rem 5rem; }
   .cbn-cl-titulo, .cbn-cl-palco > .cbn-cl-frase, .cbn-cl-final { position: static; transform: none; }
@@ -2824,9 +2909,10 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
 .pj-foto[data-ativa][data-cheia] .pj-img { animation: pj-zoom 4s cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
 .pj-img { transition: opacity 300ms ease; }
 [data-pausado] .pj-barra[data-ativa], [data-pausado] .pj-foto[data-ativa] .pj-img { animation-play-state: paused; }
+/* Movimento reduzido (dono, 02/12/2026): os destaques passam sozinhos no mesmo
+   tempo (a barra, que é o relógio e o indicador de progresso, continua enchendo)
+   e trocam pela mesma fusão de opacidade; só o zoom lento da foto sai. A pausa
+   fica à vista. */
 @media (prefers-reduced-motion: reduce) {
-  [data-vivo] .pj-barra[data-ativa], .pj-barra[data-ativa] { animation: none; transform: scaleX(1); }
-  .pj-foto { transition: none; }
   .pj-foto[data-ativa][data-cheia] .pj-img { animation: none; }
-  .pj-pausa { display: none; }
 }

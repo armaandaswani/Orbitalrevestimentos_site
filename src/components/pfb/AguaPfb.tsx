@@ -25,7 +25,8 @@ const PASSO = 100;
  * Toca sozinho ao chegar (dono, 24/11/2026): o controle anda de 0h a 48h,
  * parando um pouco em cada hora (lib/pfb-agua), e volta ao começo quando a seção
  * sai da tela. Mexer no controle ou num rótulo para o toque ali; a pessoa segue
- * no comando. Com movimento reduzido, a seção abre parada em 48h.
+ * no comando. Com movimento reduzido toca igual (dono, 02/12/2026): as fotos já
+ * trocam só por opacidade, e o controle que anda é o indicador do teste.
  *
  * Sem JavaScript, a foto de 0h fica visível. Sem "Imagens ilustrativas." (pedido
  * do dono, 08/11/2026); o `alt` de cada foto continua dizendo que é gerada por IA.

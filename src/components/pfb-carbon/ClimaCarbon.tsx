@@ -26,7 +26,8 @@ const FECHO = 0.8;
  * PFB Carbon, com a madeira aparecendo ao fundo. O CSS está em globals.css ›
  * PFB Carbon: clima.
  *
- * Com movimento reduzido, sem JavaScript ou em tela baixa, as frases ficam
+ * Com movimento reduzido toca igual, só em fusões: o título sai em fusão em vez
+ * de subir (dono, 02/12/2026). Sem JavaScript ou em tela baixa, as frases ficam
  * empilhadas, todas visíveis (mesmo bloco do CSS). As luzes são aria-hidden.
  */
 export default function ClimaCarbon() {

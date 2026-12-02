@@ -4,8 +4,9 @@ import type { EstadoToque } from "@/lib/movimento/toque";
 
 /**
  * Pausa das seções que tocam sozinhas: pausar, continuar ou, no fim, ver de
- * novo. Canto inferior esquerdo (o direito é do chat). Some com movimento
- * reduzido, quando a seção já fica parada no fim (globals.css › TechStone).
+ * novo. Canto inferior esquerdo (o direito é do chat). Fica também com
+ * movimento reduzido: a seção toca sozinha (só em fusões) e precisa de pausa
+ * (dono, 02/12/2026). Some sem JavaScript e onde a seção vira layout parado.
  */
 export default function BotaoToque({ estado, alternar, nome }: {
   estado: EstadoToque;

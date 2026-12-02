@@ -199,7 +199,7 @@ const TEXTO_C = (
     </div>
   </>
 );
-/* Movimento reduzido, tela baixa e sem JavaScript: as duas placas lado a lado, paradas. */
+/* Tela baixa e sem JavaScript: as duas placas lado a lado, paradas. */
 const ESTATICO = (
   <div className="ts-tam-estatico ds-wrap">
     <div className="ts-tam-est-grade">
@@ -295,8 +295,9 @@ const Revelacao = memo(function Revelacao({ escolhidos, escolherModelo }: {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    // Lido pelo evento change, não a cada quadro.
-    const consulta = window.matchMedia("(prefers-reduced-motion: reduce), (max-height: 480px)");
+    // Lido pelo evento change, não a cada quadro. Só a tela baixa fica parada: com
+    // movimento reduzido a placa também troca de tamanho, em fusão (dono, 02/12/2026).
+    const consulta = window.matchMedia("(max-height: 480px)");
     let estatico = consulta.matches;
     let grupo: FormatoTechStone | null = null;
     let faixaAntes = -1;

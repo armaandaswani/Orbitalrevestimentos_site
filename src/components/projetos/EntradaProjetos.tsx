@@ -52,9 +52,10 @@ export function corteAoEncher(foto: number, quadro: number): number {
  * (CORTE_MAX); senão aparece inteira sobre ela mesma desfocada.
  *
  * Um botão pausa e retoma (conteúdo que anda sozinho precisa de pausa). Fora
- * da tela ou com a aba escondida, para. Com movimento reduzido, não anda nem
- * dá zoom: troca só quando a pessoa pede. O tempo é a própria animação da
- * barra (globals.css › /projetos entrada): pausar a barra pausa tudo.
+ * da tela ou com a aba escondida, para. Com movimento reduzido anda igual, no
+ * mesmo tempo e com a mesma fusão, só sem o zoom da foto (dono, 02/12/2026).
+ * O tempo é a própria animação da barra (globals.css › /projetos entrada):
+ * pausar a barra pausa tudo.
  */
 export default function EntradaProjetos({
   destaques, linha, hrefProjeto, onAbrir, onTodos, total,
