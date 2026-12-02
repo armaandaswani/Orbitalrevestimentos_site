@@ -2916,3 +2916,8 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
   .pj-foto[data-ativa][data-cheia] .pj-img { animation: none; }
 }
+
+/* Catálogo único (dono, 02/12/2026): a barra PFB Prime | PFB Luxury | TechStone fica entre
+   o cabeçalho e as barras presas da página (as linhas do catálogo do Prime). */
+html:has([data-barra-catalogo]) .ds-sob-cabecalho { top: 8.5rem; }
+html:has([data-barra-catalogo]):has(header[data-site][data-oculto="1"]) .ds-sob-cabecalho { top: 3.5rem; }

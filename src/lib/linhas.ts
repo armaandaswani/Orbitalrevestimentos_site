@@ -58,12 +58,12 @@ export const PRODUTOS: ProdutoOrbital[] = [
     artigo: "o",
     curto: "PFB",
     situacao: "pronta-entrega",
-    resumo: "Paredes e forros internos com acabamento de mármore e madeira, em pronta-entrega.",
+    // Vale para as duas variantes (dono, 02/12/2026): pronta-entrega e área úmida são só do PFB Prime.
+    resumo: "Paredes e forros internos com acabamento de mármore e madeira, em duas variantes: PFB Prime e PFB Luxury.",
     // Fotos de obras reais.
     usos: [
       { rotulo: "Paredes internas", imagem: { src: "/images/academia/escadaria-residencial.jpg", alt: "Escadaria residencial com paredes em Painel Flexível em Fibra de Bambu" } },
       { rotulo: "Forros", imagem: { src: "/images/projetos/forro-marmore-pfb.webp", alt: "Forro em Painel Flexível em Fibra de Bambu com acabamento de mármore, ao lado de ripas douradas e de um lustre", posicao: "50% 8%" } },
-      { rotulo: "Áreas úmidas", imagem: { src: "/images/projetos/lavabo-areas-umidas-pfb.webp", alt: "Lavabo com paredes em Painel Flexível em Fibra de Bambu com acabamento de mármore", posicao: "50% 65%" } },
     ],
     href: ROTAS.pfb,
     variantes: [

@@ -9,4 +9,6 @@ export function revalidarLugares(): void {
   revalidatePath("/");
   revalidatePath("/projetos");
   revalidatePath("/produtos/pfb");
+  // A lista de showrooms do PFB mora na página do PFB Prime (dono, 02/12/2026).
+  revalidatePath("/produtos/pfb/prime");
 }

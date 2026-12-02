@@ -40,3 +40,9 @@ test("o link de modelo (QR Code) usa o catálogo do Prime", async () => {
   const L = await import("./product-link.ts");
   assert.equal(L.CATALOGO_PATH, R.CATALOGOS.prime);
 });
+
+test("editar showroom atualiza a página do Prime, onde a lista mora", async () => {
+  const fs = await import("node:fs");
+  const fonte = fs.readFileSync(new URL("./revalidar-lugares.ts", import.meta.url), "utf8");
+  assert.match(fonte, /revalidatePath\("\/produtos\/pfb\/prime"\)/);
+});
