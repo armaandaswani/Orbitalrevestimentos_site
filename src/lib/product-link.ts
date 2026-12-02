@@ -1,7 +1,7 @@
 /**
  * Link permanente de um modelo do catálogo.
  *
- * O modelo vive no catálogo (/produtos/pfb/catalogo?modelo=orb-003) e o endereço
+ * O modelo vive no catálogo (/catalogo/prime?modelo=orb-003) e o endereço
  * é montado a partir do CÓDIGO do produto (ORB-003), não do nome nem do id do
  * banco. É essa escolha que faz um QR Code já impresso continuar funcionando
  * depois de renomear o modelo, mudar o preço, trocar as fotos ou reescrever a
@@ -29,7 +29,7 @@ export const LINHA_SLUG: Record<"Classic" | "Brilliance" | "Elegance", string> =
   Elegance: "elegance",
 };
 
-export const CATALOGO_PATH = "/produtos/pfb/catalogo";
+export const CATALOGO_PATH = "/catalogo/prime";
 
 /** Linha pedida na URL (?linha=), sem diferenciar maiúsculas; o resto vira "todos". */
 export function linhaDaUrl(search: string): LinhaCatalogo {

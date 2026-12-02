@@ -1,5 +1,5 @@
 /**
- * PFB Carbon (Luxury Line): a linha de luxo do Painel Flexível em Fibra de
+ * PFB Luxury (o antigo Carbon, renomeado pelo dono em 02/12/2026): a variante de luxo do Painel Flexível em Fibra de
  * Bambu, em chegada. Fonte única da página (/pfb-carbon), do catálogo e da
  * lista de espera.
  *
@@ -42,8 +42,8 @@ export const CAMADAS_CARBON = [
   "SPC",
 ] as const;
 
-export const PAGINA_CARBON = "/pfb-carbon";
-export const CATALOGO_CARBON = "/pfb-carbon/catalogo";
+export const PAGINA_CARBON = "/produtos/pfb/luxury";
+export const CATALOGO_CARBON = "/catalogo/luxury";
 
 /** Textura na proporção da placa (600 × 1400), para a tela. */
 export function textura(m: ModeloCarbon): string {
@@ -79,8 +79,8 @@ export const CATALOGO_ESPERA_CARBON: { nome: string; imagem: string; detalhe?: s
  * humanizer; o teste (pfb-carbon.test.mjs) barra os termos vetados.
  */
 export const TEXTOS = {
-  rotulo: "Luxury Line",
-  nome: "PFB Carbon",
+  rotulo: "Core Carbon",
+  nome: "PFB Luxury",
   abertura: {
     frases: [
       "Painel Flexível em Fibra de Bambu.",
@@ -96,7 +96,7 @@ export const TEXTOS = {
     titulo: "Esta é a placa por dentro.",
     texto: "O miolo escuro é fibra de bambu carbonizado. É ele que deixa a placa mais estável quando a temperatura sobe.",
     legenda: "Foto real da placa em corte.",
-    alt: "Placa do PFB Carbon em corte: miolo escuro de fibra de bambu carbonizado entre duas camadas claras de SPC",
+    alt: "Placa do PFB Luxury em corte: miolo escuro de fibra de bambu carbonizado entre duas camadas claras de SPC",
   },
   camadas: {
     titulo: "Cinco camadas em 5 mm.",
@@ -109,7 +109,7 @@ export const TEXTOS = {
       "O calor também.",
       "Por isso a Orbital muda a composição dos materiais, para ficarem cada vez mais resistentes ao clima amazônico.",
     ],
-    fecho: "No PFB Carbon, isso virou bambu carbonizado e SPC dos dois lados.",
+    fecho: "No PFB Luxury, isso virou bambu carbonizado e SPC dos dois lados.",
   },
   numeros: {
     titulo: "A placa em números.",
@@ -120,7 +120,7 @@ export const TEXTOS = {
       { valor: DENSIDADE_PLACA, prefixo: "cerca de", rotulo: "Densidade da placa com o filme PET" },
     ],
     uso: "Para paredes e tetos, em ambientes internos.",
-    alt: "Canto de uma placa do PFB Carbon sobre fundo escuro, com a madeira Jatobá em cima e, na face cortada, o miolo escuro de fibra de bambu carbonizado entre duas camadas claras de SPC",
+    alt: "Canto de uma placa do PFB Luxury sobre fundo escuro, com a madeira Jatobá em cima e, na face cortada, o miolo escuro de fibra de bambu carbonizado entre duas camadas claras de SPC",
     nota: "Imagem ilustrativa feita com a foto real do miolo.",
   },
   modelos: {
@@ -129,12 +129,12 @@ export const TEXTOS = {
   },
   lista: {
     titulo: "Quer saber quando chegar?",
-    texto: "Deixe seu contato e o modelo de que gostou. A Orbital avisa pelo WhatsApp e pelo e-mail assim que o PFB Carbon estiver em Manaus.",
+    texto: "Deixe seu contato e o modelo de que gostou. A Orbital avisa pelo WhatsApp e pelo e-mail assim que o PFB Luxury estiver em Manaus.",
     botao: "Entrar na lista de espera",
   },
   perguntas: [
     {
-      q: "Quando o PFB Carbon chega?",
+      q: "Quando o PFB Luxury chega?",
       a: "Está a caminho. Quem está na lista de espera é avisado antes, pelo WhatsApp e pelo e-mail, assim que o material estiver em pronta-entrega em Manaus.",
     },
     {
@@ -143,7 +143,7 @@ export const TEXTOS = {
     },
     {
       q: "O que muda em relação ao PFB?",
-      a: "O PFB Carbon é a linha de luxo do Painel Flexível em Fibra de Bambu. O substrato é de fibra de bambu carbonizado e a placa leva SPC dos dois lados, o que a deixa mais estável em temperaturas altas. O PFB continua em pronta-entrega em Manaus.",
+      a: "O PFB Luxury é a variante de luxo do Painel Flexível em Fibra de Bambu. O substrato é de fibra de bambu carbonizado e a placa leva SPC dos dois lados, o que a deixa mais estável em temperaturas altas. O PFB continua em pronta-entrega em Manaus.",
     },
     {
       q: "Como é instalado?",
@@ -159,9 +159,9 @@ export const TEXTOS = {
     },
   ],
   catalogo: {
-    titulo: "Catálogo PFB Carbon",
+    titulo: "Catálogo PFB Luxury",
     lead: "Cinco madeiras em placas de 2,80 × 1,20 m. Baixe a textura e veja o modelo no seu projeto.",
-    voltar: "Voltar para o PFB Carbon",
+    voltar: "Voltar para o PFB Luxury",
     baixar: "Baixar textura",
     interesse: "Tenho interesse",
     aviso: "A cor real pode variar um pouco em relação à tela.",

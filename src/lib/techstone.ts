@@ -54,7 +54,7 @@ export const CATALOGO_ESPERA: { nome: string; imagem: string; detalhe?: string }
 }));
 
 /** Catálogo dos modelos; `?tamanho=` abre num dos formatos. */
-export const CATALOGO_TECHSTONE = "/techstone/catalogo";
+export const CATALOGO_TECHSTONE = "/catalogo/techstone";
 export function catalogoTechStone(tamanho?: FormatoTechStone): string {
   return tamanho ? `${CATALOGO_TECHSTONE}?tamanho=${tamanho}` : CATALOGO_TECHSTONE;
 }

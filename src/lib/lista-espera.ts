@@ -1,5 +1,5 @@
 /**
- * Lista de espera das linhas que ainda estão chegando (TechStone, PFB Carbon).
+ * Lista de espera das linhas que ainda estão chegando (TechStone, PFB Luxury).
  *
  * A pessoa deixa nome, WhatsApp, e-mail, perfil e o prazo da obra. Quando o
  * material chega, a Orbital avisa quem está na lista que ele está em
@@ -10,13 +10,13 @@
  */
 
 /**
- * `artigo` é o artigo do nome (a TechStone, o PFB Carbon: PFB é masculino) e
+ * `artigo` é o artigo do nome (a TechStone, o PFB Luxury: PFB é masculino) e
  * `aposto` o que a mensagem de chegada acrescenta ao nome. As frases saem de
  * `fraseLinha` e `mensagemChegada`, nunca montadas à mão com "A {nome}".
  */
 export const LINHAS_ESPERA = [
   { value: "techstone", label: "TechStone", artigo: "a" },
-  { value: "carbon", label: "PFB Carbon", artigo: "o", aposto: "a linha de luxo do Painel Flexível em Fibra de Bambu" },
+  { value: "carbon", label: "PFB Luxury", artigo: "o", aposto: "a variante de luxo do Painel Flexível em Fibra de Bambu" },
 ] as const;
 
 export const PERFIS_ESPERA = [
@@ -93,12 +93,12 @@ export function rotuloLinha(v: string): string {
   return LINHAS_ESPERA.find((o) => o.value === v)?.label ?? v;
 }
 
-/** Artigo da linha: "a" (TechStone) ou "o" (PFB Carbon). */
+/** Artigo da linha: "a" (TechStone) ou "o" (PFB Luxury). */
 export function artigoLinha(v: string): "a" | "o" {
   return LINHAS_ESPERA.find((o) => o.value === v)?.artigo ?? "a";
 }
 
-/** "a TechStone", "o PFB Carbon": o nome com o artigo, para o meio da frase. */
+/** "a TechStone", "o PFB Luxury": o nome com o artigo, para o meio da frase. */
 export function fraseLinha(v: string): string {
   return `${artigoLinha(v)} ${rotuloLinha(v)}`;
 }

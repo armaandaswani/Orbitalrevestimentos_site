@@ -7,36 +7,36 @@ delete process.env.NEXT_PUBLIC_SITE_URL;
 const L = await import("./product-link.ts");
 
 test("catalogoPath sem nada vai para o catálogo", () => {
-  assert.equal(L.catalogoPath({}), "/produtos/pfb/catalogo");
+  assert.equal(L.catalogoPath({}), "/catalogo/prime");
 });
 
 test("catalogoPath com modelo normaliza o código", () => {
-  assert.equal(L.catalogoPath({ modelo: "ORB-003" }), "/produtos/pfb/catalogo?modelo=orb-003");
+  assert.equal(L.catalogoPath({ modelo: "ORB-003" }), "/catalogo/prime?modelo=orb-003");
 });
 
 test("catalogoPath com linha usa o slug", () => {
-  assert.equal(L.catalogoPath({ linha: "Classic" }), "/produtos/pfb/catalogo?linha=classic");
+  assert.equal(L.catalogoPath({ linha: "Classic" }), "/catalogo/prime?linha=classic");
 });
 
 test("catalogoPath com linha e modelo põe a linha primeiro", () => {
   assert.equal(
     L.catalogoPath({ linha: "Classic", modelo: "ORB-003" }),
-    "/produtos/pfb/catalogo?linha=classic&modelo=orb-003",
+    "/catalogo/prime?linha=classic&modelo=orb-003",
   );
 });
 
 test("catalogoPath deixa 'todos' e modelo vazio fora da query", () => {
-  assert.equal(L.catalogoPath({ linha: "todos", modelo: "" }), "/produtos/pfb/catalogo");
+  assert.equal(L.catalogoPath({ linha: "todos", modelo: "" }), "/catalogo/prime");
 });
 
 test("productPath aponta para o catálogo e apara espaços", () => {
-  assert.equal(L.productPath(" ORB-012 "), "/produtos/pfb/catalogo?modelo=orb-012");
+  assert.equal(L.productPath(" ORB-012 "), "/catalogo/prime?modelo=orb-012");
 });
 
 test("productUrl usa o domínio padrão sem NEXT_PUBLIC_SITE_URL", () => {
   assert.equal(
     L.productUrl("ORB-003"),
-    "https://orbitalrevestimentos.com.br/produtos/pfb/catalogo?modelo=orb-003",
+    "https://orbitalrevestimentos.com.br/catalogo/prime?modelo=orb-003",
   );
 });
 
