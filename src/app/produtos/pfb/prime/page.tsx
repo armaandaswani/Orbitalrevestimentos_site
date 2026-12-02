@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SCRIPT_NIVEL } from "@/lib/movimento/nivel";
 import { carregarLugares } from "@/lib/projetos-dados";
+import AtalhosVariante from "@/components/pfb/AtalhosVariante";
 import AberturaPfb from "@/components/pfb/AberturaPfb";
 import OQueEPfb from "@/components/pfb/OQueEPfb";
 import CamadasPfb from "@/components/pfb/CamadasPfb";
@@ -109,7 +110,10 @@ export default async function PfbPage() {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(dados).replace(/</g, "\\u003c") }}
         />
       ))}
-      <AberturaPfb />
+      <div className="relative">
+        <AtalhosVariante atual="prime" />
+        <AberturaPfb />
+      </div>
       <OQueEPfb />
       <CamadasPfb />
       <FichaPfb />

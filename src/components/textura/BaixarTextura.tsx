@@ -5,7 +5,7 @@ import Folha from "@/components/visualizador/Folha";
 import { baixarArquivo, mandarParaGaleria, prepararTextura, temGaleria } from "./salvarTextura";
 
 /**
- * "Baixar textura" dos catálogos (TechStone, PFB, PFB Carbon). No celular abre
+ * "Baixar textura" dos catálogos (TechStone, PFB, PFB Luxury). No celular abre
  * uma folha com duas saídas: "Salvar na galeria" e "Baixar JPG". No computador
  * baixa o JPG direto. O arquivo começa a ser buscado quando a folha abre, para
  * a galeria abrir dentro do toque (salvarTextura).

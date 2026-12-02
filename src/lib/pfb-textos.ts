@@ -28,6 +28,8 @@
 export const ABERTURA = {
   // fonte: [PFB], [Nome]
   titulo: "Painel Flexível em Fibra de Bambu (PFB)",
+  // Dono, 02/12/2026: esta página é a da variante PFB Prime.
+  variante: "PFB Prime",
   // fonte: [PFB]; v2: encurtado (a frase inteira da v1 tinha 107 caracteres)
   lead: "Mármore e madeira para paredes e tetos, sem quebradeira.",
   // fonte: [PFB]

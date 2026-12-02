@@ -44,6 +44,7 @@ export default function AberturaPfb() {
         </div>
       </div>
       <div className="relative shrink-0 ds-wrap pt-6 pb-5 flex flex-col items-start bg-[#0B1F45] lg:absolute lg:inset-y-0 lg:left-0 lg:w-[36%] lg:max-w-none lg:justify-center lg:py-24 lg:px-14">
+        <p className="pfb-legenda font-semibold uppercase tracking-[0.18em] text-[#7FD19B] mb-2 lg:mb-4">{ABERTURA.variante}</p>
         <h1 id="pfb-titulo" className="font-serif pfb-h1 text-white">
           {ABERTURA.titulo}
         </h1>

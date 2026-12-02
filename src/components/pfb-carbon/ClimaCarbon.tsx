@@ -23,8 +23,8 @@ const FECHO = 0.8;
  * Toca sozinha (useToque). O título abre grande e sobe; a umidade e o calor
  * passam uma frase por vez, cada uma com a sua luz no fundo (uma bruma fria,
  * depois um âmbar quente); a frase da composição fica, e o fecho liga isso ao
- * PFB Carbon, com a madeira aparecendo ao fundo. O CSS está em globals.css ›
- * PFB Carbon: clima.
+ * PFB Luxury, com a madeira aparecendo ao fundo. O CSS está em globals.css ›
+ * PFB Luxury: clima.
  *
  * Com movimento reduzido toca igual, só em fusões: o título sai em fusão em vez
  * de subir (dono, 02/12/2026). Sem JavaScript ou em tela baixa, as frases ficam

@@ -31,7 +31,7 @@ test("chaves", () => {
     "LINHAS", "MANAUS", "O_QUE_E", "PEDIR", "SELOS", "SERVE",
   ]);
   const chaves = (o) => Object.keys(o);
-  assert.deepEqual(chaves(T.ABERTURA), ["titulo", "lead", "estoque", "botaoModelos", "botaoConsultor", "alt"]);
+  assert.deepEqual(chaves(T.ABERTURA), ["titulo", "variante", "lead", "estoque", "botaoModelos", "botaoConsultor", "alt"]);
   assert.deepEqual(chaves(T.FICHA), ["titulo", "numeros", "ressalva", "rotuloTrilho"]);
   for (const n of T.FICHA.numeros) assert.deepEqual(chaves(n), ["valor", "rotulo"]);
   assert.deepEqual(chaves(T.ART), ["rotulo", "titulo", "oQueE", "linhas", "porQue"]);

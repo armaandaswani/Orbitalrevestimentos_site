@@ -10,7 +10,7 @@ import {
 } from "@/lib/pfb-carbon";
 
 /**
- * Catálogo do PFB Carbon: as cinco madeiras em grade, cada placa em pé na
+ * Catálogo do PFB Luxury: as cinco madeiras em grade, cada placa em pé na
  * proporção real, com a textura para baixar e o "Tenho interesse", que abre a
  * lista de espera com o modelo marcado. Cada cartão tem o slug como id: a
  * página da linha abre o catálogo direto num modelo (#louro-freijo). A Lupa
@@ -45,7 +45,7 @@ export default function CatalogoCarbon() {
               <Lupa fonte={texturaDownload(m)}>
                 <span className="relative block aspect-[3/7] overflow-hidden bg-[#1F1D1B]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={textura(m)} alt={`Textura do PFB Carbon no modelo ${m.nome}`} loading={i < 3 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async"
+                  <img src={textura(m)} alt={`Textura do PFB Luxury no modelo ${m.nome}`} loading={i < 3 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async"
                     className="absolute inset-0 w-full h-full object-cover" />
                 </span>
               </Lupa>
@@ -70,7 +70,7 @@ export default function CatalogoCarbon() {
         aberto={espera.aberto}
         fechar={fecharEspera}
         linha="carbon"
-        nomeLinha="PFB Carbon"
+        nomeLinha="PFB Luxury"
         catalogo={CATALOGO_ESPERA_CARBON}
         modelosIniciais={espera.modelos}
       />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import AtalhosVariante from "@/components/pfb/AtalhosVariante";
 import Abertura from "./Abertura";
 import Camadas from "./Camadas";
 import ClimaCarbon from "./ClimaCarbon";
@@ -11,7 +12,7 @@ import ListaEsperaSheet from "@/components/ListaEsperaSheet";
 import { CATALOGO_ESPERA_CARBON, FOTO_MIOLO, TEXTOS } from "@/lib/pfb-carbon";
 
 /**
- * Página do PFB Carbon (Luxury Line, pré-lançamento), montada como
+ * Página do PFB Luxury (Luxury Line, pré-lançamento), montada como
  * apresentação: cada seção encaixa na tela (Encaixe) e as de quadro tocam
  * sozinhas (useToque). Ordem: abertura → o miolo (foto real) → as camadas →
  * o clima da Amazônia → a placa em números → as madeiras → lista de espera →
@@ -29,7 +30,10 @@ export default function PfbCarbon() {
   return (
     <div className="cbn escala-contida">
       <Encaixe />
-      <Abertura entrarNaLista={abrirEspera} />
+      <div className="relative">
+        <AtalhosVariante atual="luxury" />
+        <Abertura entrarNaLista={abrirEspera} />
+      </div>
 
       {/* Foto real do corte (não gerada): a faixa flutua no escuro, de ponta a ponta no celular. */}
       <section aria-labelledby="cbn-miolo-titulo" className="ts-encaixe-ponto flex min-h-[100svh] flex-col justify-center bg-[#131211] pt-28 pb-16 lg:pt-24">
@@ -110,7 +114,7 @@ export default function PfbCarbon() {
         aberto={aberto}
         fechar={fecharEspera}
         linha="carbon"
-        nomeLinha="PFB Carbon"
+        nomeLinha="PFB Luxury"
         catalogo={CATALOGO_ESPERA_CARBON}
         modelosIniciais={[]}
       />

@@ -8,7 +8,8 @@ import { BAMBU } from "@/lib/pfb-textos";
  * degrau menor) e a frase; a frase fica dentro de `pr-[88px]` no celular, fora
  * do canto do botão do chat. A foto é decorativa (`alt=""`).
  */
-export default function BambuPfb() {
+/** `comFrase={false}`: sem a frase "Sem formaldeído…", que vem da ficha do PFB Prime (página da tecnologia, 02/12/2026). */
+export default function BambuPfb({ comFrase = true }: { comFrase?: boolean }) {
   return (
     <CapituloFoto
       id="bambu"
@@ -19,9 +20,9 @@ export default function BambuPfb() {
         <span className="block">{BAMBU.titulo[0]}</span>
         <span className="block italic pfb-t2">{BAMBU.titulo[1]}</span>
       </h2>
-      <div className="pr-[88px] lg:pr-0">
+      {comFrase && <div className="pr-[88px] lg:pr-0">
         <p className="mt-4 lg:mt-8 pfb-corpo text-[#43474e]">{BAMBU.frase}</p>
-      </div>
+      </div>}
     </CapituloFoto>
   );
 }

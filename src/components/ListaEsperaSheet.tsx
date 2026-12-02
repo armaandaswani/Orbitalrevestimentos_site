@@ -228,7 +228,7 @@ export default function ListaEsperaSheet({ aberto, fechar, linha, nomeLinha, cat
     }
   }
 
-  // "a TechStone", "o PFB Carbon": o artigo vem da linha, não do texto.
+  // "a TechStone", "o PFB Luxury": o artigo vem da linha, não do texto.
   const art = artigoLinha(linha);
   const titulos: Record<Passo, { t: string; s?: string }> = {
     modelos: { t: "Quais modelos chamaram sua atenção?", s: "Escolha quantos quiser. Se ainda não sabe, pode pular." },

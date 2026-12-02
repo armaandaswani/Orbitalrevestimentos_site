@@ -28,7 +28,7 @@ const BASE = ESPESSURA.map((_, k) => ESPESSURA.slice(k + 1).reduce((s, t) => s +
  * nomes acendem um por vez, de cima para baixo, junto com a lâmina de cada um;
  * no fim ficam todos acesos. As lâminas são caixas em 3D sem perspectiva
  * (vista isométrica), só com transform; o --p vira tudo isso no CSS
- * (globals.css › PFB Carbon: camadas).
+ * (globals.css › PFB Luxury: camadas).
  *
  * A face de cima do filme é a textura real do Louro Freijó e as faces do
  * substrato são o grão da foto real do corte. O resto é cor chapada: desenho,
@@ -71,7 +71,7 @@ export default function Camadas() {
 
         <p className="mt-6 text-right text-sobre text-[#F2EEE6]/45 lg:mt-10 lg:text-left">{TEXTOS.camadas.nota}</p>
       </div>
-      <BotaoToque estado={estado} alternar={alternar} nome="as camadas do PFB Carbon" />
+      <BotaoToque estado={estado} alternar={alternar} nome="as camadas do PFB Luxury" />
     </section>
   );
 }

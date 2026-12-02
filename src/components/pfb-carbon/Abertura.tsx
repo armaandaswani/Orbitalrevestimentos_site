@@ -18,11 +18,11 @@ const JANELAS: [number, number][] = [[0.2, 0.4], [0.4, 0.58], [0.58, 0.76]];
 const PLACAS = ["", "", "hidden sm:block", "hidden sm:block", "hidden lg:block", "hidden lg:block"];
 
 /**
- * Abertura do PFB Carbon. A primeira tela é só o nome, com o rótulo da linha,
+ * Abertura do PFB Luxury. A primeira tela é só o nome, com o rótulo da linha,
  * sobre o escuro. Sozinha (useToque), uma parede de placas Louro Freijó acende
  * por trás, o nome sobe e três frases passam uma de cada vez. No fim ficam o
  * convite para a lista de espera e o caminho para os modelos. O CSS está em
- * globals.css › PFB Carbon.
+ * globals.css › PFB Luxury.
  *
  * A parede é a textura real do modelo repetida em placas, espelhadas duas a
  * duas para o veio não se repetir igual. É fundo: aria-hidden.
@@ -72,7 +72,7 @@ export default function Abertura({ entrarNaLista }: { entrarNaLista: () => void 
           </div>
         </div>
 
-        <BotaoToque estado={estado} alternar={alternar} nome="abertura do PFB Carbon" />
+        <BotaoToque estado={estado} alternar={alternar} nome="abertura do PFB Luxury" />
       </div>
     </section>
   );

@@ -13,7 +13,7 @@ type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
 /**
  * Fração do --p que cada madeira ocupa. As frações fixas de --i em
- * globals.css (PFB Carbon: modelos) saem daqui: se mudar, mude lá também.
+ * globals.css (PFB Luxury: modelos) saem daqui: se mudar, mude lá também.
  */
 const PASSO = 0.18;
 
@@ -48,7 +48,7 @@ export default function Modelos() {
               <li key={m.slug} className="cbn-mod-placa" style={{ "--a": k === 0 ? -1 : k * PASSO, "--b": (k + 1) * PASSO, "--k": k } as Vars}>
                 <Link href={`${CATALOGO_CARBON}#${m.slug}`} className="group block focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#B08D57]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={textura(m)} alt={`Placa do PFB Carbon no modelo ${m.nome}`} width={600} height={1400} loading="lazy" decoding="async" className="cbn-mod-img block w-full object-cover" />
+                  <img src={textura(m)} alt={`Placa do PFB Luxury no modelo ${m.nome}`} width={600} height={1400} loading="lazy" decoding="async" className="cbn-mod-img block w-full object-cover" />
                   <span className="cbn-mod-nome mt-4 block font-serif text-[1.0625rem] leading-snug text-[#F2EEE6] lg:text-t3">{m.nome}</span>
                 </Link>
               </li>
@@ -67,7 +67,7 @@ export default function Modelos() {
           ))}
         </ol>
       </div>
-      <BotaoToque estado={estado} alternar={alternar} nome="as madeiras do PFB Carbon" />
+      <BotaoToque estado={estado} alternar={alternar} nome="as madeiras do PFB Luxury" />
     </section>
   );
 }
