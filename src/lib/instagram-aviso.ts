@@ -80,8 +80,13 @@ export function avisarSemana(s: SemanaAviso) {
   return enviarAoDono(textoSemana(s), "instagram-story-semana");
 }
 
-/** 3. Lembrete no dia: aniversário de alguém que ficou sem Story porque falta foto ou @. */
+/**
+ * 3. Lembrete no dia: aniversário de alguém que ficou sem Story porque falta foto ou @, ou sem Direct
+ *    (vigia do Mac). O de Direct já diz o que falhou ("o Story saiu, mas o Direct de parabéns não …"):
+ *    em 02/12/2026 saiu "e o Story não saiu: o Story saiu, mas o Direct não", que se contradiz.
+ */
 export function textoLembrete(nome: string, motivo: string): string {
+  if (/\bDirect\b/.test(motivo)) return `🎂 Hoje é aniversário de ${nome}: ${motivo}.`;
   return [
     `🎂 Hoje é aniversário de ${nome}, e o Story não saiu: ${motivo}.`,
     "Você pediu para lembrar no dia. Se achar a foto (e o @), mande na conversa do Claude que o Story sai hoje; se não, pode deixar passar.",
