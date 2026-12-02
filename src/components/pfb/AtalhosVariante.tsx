@@ -20,7 +20,8 @@ export default function AtalhosVariante({ atual }: { atual: "prime" | "luxury" }
   }`;
   return (
     <nav aria-label="PFB: tecnologia e variantes" className={`absolute inset-x-0 z-20 pointer-events-none ${luxury ? "top-20" : "top-0"}`}>
-      <div className="ds-wrap flex justify-between gap-2 pt-3 lg:pt-5">
+      {/* No computador a abertura do Prime tem o painel azul à esquerda (com o título): os atalhos vão para cima da foto, à direita. */}
+      <div className={`ds-wrap flex justify-between gap-2 pt-3 lg:pt-5 ${luxury ? "" : "lg:justify-end"}`}>
         <Link href={ROTAS.pfb} data-atalho="tecnologia" className={pilula}>
           <span aria-hidden="true" className="mr-1.5">←</span>
           <span className="sm:hidden">Tecnologia</span><span className="hidden sm:inline">Tecnologia PFB</span>
