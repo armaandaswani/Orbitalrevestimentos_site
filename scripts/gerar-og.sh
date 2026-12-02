@@ -38,3 +38,4 @@ gerar() {
 gerar public/images/catalogue/hero-cover.png        src/app/opengraph-image.jpg                ""
 gerar public/images/techstone/cenas/curva-v3-desktop.webp public/images/og/techstone.jpg      ""
 gerar public/images/pfb-carbon/miolo-estudio-v1.webp public/images/og/pfb-carbon.jpg           ""
+gerar public/images/academia/escadaria-residencial.jpg  public/images/og/pfb-tecnologia.jpg      ""
