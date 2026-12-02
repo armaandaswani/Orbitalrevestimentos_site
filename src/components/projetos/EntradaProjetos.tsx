@@ -185,12 +185,12 @@ export default function EntradaProjetos({
       className="relative bg-white pt-20">
       <h1 id="projetos-titulo" className="sr-only">Projetos</h1>
 
-      <div className="relative lg:h-[clamp(30rem,calc(100svh-5rem-7.5rem),50rem)] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="relative lg:min-h-[clamp(24rem,calc(100svh-5rem-7.5rem),50rem)] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* ── Fotos: todas empilhadas, só a atual aparece (troca por esmaecer). No celular o
             quadro é 4:5 (as fotos são em pé ou quadradas), sem passar da altura que deixa o
             texto e o começo da grade na primeira tela. ── */}
         <div ref={moldura} className="relative w-full aspect-[4/5] max-h-[calc(100svh-5rem-18rem)] min-h-[18rem] overflow-hidden bg-[#07122A]
-          lg:aspect-auto lg:max-h-none lg:min-h-0 lg:col-start-2 lg:row-start-1 lg:h-full"
+          lg:aspect-auto lg:max-h-none lg:min-h-0 lg:col-start-2 lg:row-start-1 lg:h-auto"
           onTouchStart={aoTocar} onTouchMove={aoMover} onTouchEnd={aoSoltar}
           onTouchCancel={() => { toque.current = null; setSegurando(false); }}>
           {destaques.map((d, i) => {
@@ -237,7 +237,7 @@ export default function EntradaProjetos({
         {/* ── Texto: embaixo da foto no celular, ao lado no computador. ── */}
         {/* Margem esquerda igual à do ds-wrap (a da grade logo abaixo): o texto começa na mesma linha. */}
         <div className="px-[clamp(1rem,4.2vw,4rem)] pt-5 text-primary
-          lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:justify-center lg:pt-0 lg:pl-[calc(max(0px,(100vw-80rem)/2)+clamp(1rem,4.2vw,4rem))] lg:pr-12">
+          lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:justify-center lg:py-10 lg:pl-[calc(max(0px,(100vw-80rem)/2)+clamp(1rem,4.2vw,4rem))] lg:pr-12">
           {/* Todos os nomes na mesma célula, só o atual visível: a altura é a do nome mais
               comprido e nada embaixo pula quando um nome de duas linhas entra. */}
           <div className="grid" aria-live={pausado ? "polite" : "off"}>
@@ -245,7 +245,7 @@ export default function EntradaProjetos({
               const linhaD = linha(d);
               return (
                 <div key={d.id} className={`[grid-area:1/1] ${i === atual ? "" : "invisible"}`} aria-hidden={i !== atual}>
-                  <h2 className="font-serif font-normal leading-[1.06] tracking-[-0.02em] text-balance text-[clamp(1.625rem,1.15rem+2.6vw,3.75rem)] max-w-[24ch] lg:max-w-[15ch]">
+                  <h2 className="font-serif font-normal leading-[1.06] tracking-[-0.02em] text-balance text-[clamp(1.625rem,1.15rem+2.6vw,3.75rem)] max-w-[24ch] lg:max-w-none lg:[@media(max-height:760px)]:text-[2.5rem]">
                     <a href={hrefProjeto(d)} onClick={(e) => abrir(e, d)} tabIndex={i === atual ? undefined : -1} className="outline-none focus-visible:underline">{d.title}</a>
                   </h2>
                   {linhaD && <p className="mt-1.5 lg:mt-3 text-on-surface-variant text-corpo">{linhaD}</p>}
@@ -253,7 +253,7 @@ export default function EntradaProjetos({
               );
             })}
           </div>
-          <div className="mt-4 lg:mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="mt-4 lg:mt-8 lg:[@media(max-height:760px)]:mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href={hrefProjeto(p)} data-ver-projeto onClick={(e) => abrir(e, p)}
               className="ds-botao bg-primary text-white hover:bg-[#13285a] min-h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               Ver projeto
@@ -267,12 +267,12 @@ export default function EntradaProjetos({
 
           {/* Computador: a lista dos destaques, cada um com a sua barra. */}
           {n > 1 && (
-            <div className="hidden lg:block mt-12">
+            <div className="hidden lg:block mt-12 [@media(max-height:760px)]:mt-6">
               <ol className="grid gap-1" aria-label="Destaques">
                 {destaques.map((d, i) => (
                   <li key={d.id}>
                     <button type="button" onClick={() => ir(i)} aria-current={i === atual ? "true" : undefined} data-capitulo={d.slug}
-                      className={`group w-full text-left py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${i === atual ? "text-primary" : "text-on-surface-variant hover:text-primary"}`}>
+                      className={`group w-full text-left py-2.5 lg:[@media(max-height:760px)]:py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${i === atual ? "text-primary" : "text-on-surface-variant hover:text-primary"}`}>
                       <span className="block text-legenda font-medium truncate">{d.title}</span>
                       {barra(i, "mt-2 h-[3px] bg-[#e8e6e1] text-primary")}
                     </button>
