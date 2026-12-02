@@ -52,7 +52,7 @@ export default function CatalogoTechStone({ inicial }: { inicial: FiltroCatalogo
   return (
     <div className="bg-[#EFEBE4] min-h-[100svh] pt-28 sm:pt-32 pb-20">
       <div className="ds-wrap">
-        <Link href="/techstone"
+        <Link href="/produtos/techstone"
           className="inline-flex items-center min-h-11 text-legenda text-[#4A4540] underline underline-offset-4 decoration-[#22201C]/30 hover:decoration-[#22201C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22201C]">
           Voltar para a TechStone
         </Link>

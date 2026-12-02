@@ -10,7 +10,7 @@ import { MODELOS_CARBON } from "@/lib/pfb-carbon";
 
 /**
  * POST /api/lista-espera — inscreve alguém na lista de espera de uma linha em
- * chegada (TechStone, PFB Carbon). Grava em site_lista_espera (migração 075).
+ * chegada (TechStone, PFB Luxury). Grava em site_lista_espera (migração 075).
  *
  * Reenviar com o mesmo WhatsApp na mesma linha não grava de novo nem altera a
  * inscrição que já existe: quem manda a requisição é anônimo e não prova ser

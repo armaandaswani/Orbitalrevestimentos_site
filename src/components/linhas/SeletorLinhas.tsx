@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, ViewTransition, type KeyboardEvent } from "react";
-import { LINHAS, SITUACAO_ROTULO, type LinhaOrbital } from "@/lib/linhas";
+import { PRODUTOS as LINHAS, SITUACAO_ROTULO, type ProdutoOrbital as LinhaOrbital } from "@/lib/linhas";
 
 const semAssinatura = () => () => {};
 const nivelLeve = () => document.documentElement.dataset.mvNivel === "leve";
@@ -77,8 +77,8 @@ export default function SeletorLinhas({ titulo = "h3" }: {
 
   return (
     <div className="mv-brilho-fonte">
-      <div role="tablist" aria-label="Linhas da Orbital" onKeyDown={teclado}
-        className="grid grid-cols-3 border-b border-[#0B1F45]/12">
+      <div role="tablist" aria-label="Produtos da Orbital" onKeyDown={teclado}
+        className="grid grid-cols-2 border-b border-[#0B1F45]/12">
         {LINHAS.map((l, i) => (
           <button key={l.slug} ref={(b) => { abas.current[i] = b; }} id={`linha-aba-${l.slug}`} type="button" role="tab"
             aria-selected={ativo === i} aria-controls={`linha-painel-${l.slug}`} tabIndex={ativo === i ? 0 : -1}
@@ -186,14 +186,14 @@ function Painel({ linha, Titulo, prioridade, aberto, uso, escolherUso, morph }: 
     </div>
   );
   return (
-    <div ref={raiz} className="grid gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-12 md:items-center">
+    <div ref={raiz} data-produto={linha.slug} className="grid gap-5 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-12 md:items-center">
       {/* A foto leva à página da linha (o mesmo destino do botão). Dentro da
           pista de arrastar o navegador já cancela o clique quando o gesto vira
           rolagem, então deslizar de lado não abre a página. Linha sem página
           continua sem link. */}
       {linha.href ? (
         <Link href={linha.href} className={caixa} data-cursor="ver"
-          aria-label={`${prontaEntrega ? `Ver o catálogo d${linha.artigo} ${linha.curto}` : `Conhecer ${linha.artigo} ${linha.nome}`}${
+          aria-label={`Conhecer ${linha.artigo} ${linha.curto}${
             /* A foto não mostra aviso; para leitor de tela, o rótulo diz que ela foi gerada por IA (X0.08 v2; dono, 07/11/2026: sem selo visível). */
             gerada ? " (imagem gerada por IA)" : ""}`}>
           {foto}
@@ -223,9 +223,27 @@ function Painel({ linha, Titulo, prioridade, aberto, uso, escolherUso, morph }: 
             ))}
           </div>
         )}
+        {linha.variantes.length > 0 && (
+          // As variantes do PFB (dono, 02/12/2026): cada uma leva direto à sua página.
+          <div className="mt-6">
+            <p className="text-sobre font-semibold uppercase tracking-[0.14em] text-[#74777f]">Duas variantes</p>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {linha.variantes.map((v) => (
+                <li key={v.slug}>
+                  <Link href={v.href} data-variante-chip={v.slug}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#0B1F45]/20 px-4 text-legenda text-[#0B1F45] transition-colors duration-300 hover:border-[#0B1F45]/60">
+                    <span aria-hidden className={`inline-block w-1.5 h-1.5 rounded-full ${v.situacao === "pronta-entrega" ? "bg-[#36A35C]" : "bg-[#B79B6C]"}`} />
+                    <span className="font-serif text-[1rem]">{v.nome}</span>
+                    <span className="text-sobre text-[#74777f]">{v.situacao === "pronta-entrega" ? "Pronta-entrega" : "Em chegada"}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {linha.href ? (
           <Link href={linha.href} className="mt-7 ds-botao ds-botao-cheio min-h-12">
-            {prontaEntrega ? "Ver o catálogo" : `Conhecer ${linha.artigo} ${linha.nome}`}
+            {`Conhecer ${linha.artigo} ${linha.curto}`}
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="mv-seta"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
           </Link>
         ) : (

@@ -3,13 +3,13 @@ import SeletorLinhas from "@/components/linhas/SeletorLinhas";
 import { OG_PADRAO } from "@/lib/og";
 
 export const metadata: Metadata = {
-  title: "Produtos — Linhas de Revestimento Orbital em Manaus",
+  title: "Produtos: TechStone e Painel Flexível em Fibra de Bambu (PFB)",
   description:
-    "As linhas da Orbital Revestimentos: Painel Flexível em Fibra de Bambu (PFB) em pronta-entrega em Manaus, TechStone, pedra flexível para fachadas e interiores, e PFB Carbon, a linha de luxo.",
+    "Os dois produtos da Orbital Revestimentos: o Painel Flexível em Fibra de Bambu (PFB), nas variantes PFB Prime, em pronta-entrega em Manaus, e PFB Luxury; e a TechStone, pedra flexível para fachadas e interiores.",
   alternates: { canonical: "https://orbitalrevestimentos.com.br/produtos" },
   openGraph: {
-    title: "Produtos — Linhas de Revestimento Orbital em Manaus",
-    description: "Painel Flexível em Fibra de Bambu em pronta-entrega. TechStone e PFB Carbon chegam em breve a Manaus.",
+    title: "Produtos: TechStone e Painel Flexível em Fibra de Bambu (PFB)",
+    description: "PFB Prime em pronta-entrega. PFB Luxury e TechStone chegam em breve a Manaus.",
     url: "https://orbitalrevestimentos.com.br/produtos",
     images: [OG_PADRAO],
   },
@@ -25,8 +25,8 @@ const breadcrumbSchema = {
 };
 
 /**
- * Vitrine das linhas. A Orbital deixou de ser um material só: cada linha tem
- * a própria página (o catálogo do PFB foi para /produtos/pfb/catalogo). Links antigos
+ * Vitrine dos produtos (dono, 02/12/2026: TechStone e PFB). Cada produto tem
+ * a própria página (o catálogo do PFB Prime mora em /catalogo/prime). Links antigos
  * com ?modelo= são redirecionados no next.config.
  *
  * Uma linha por vez num seletor (abas + painel que arrasta de lado): no

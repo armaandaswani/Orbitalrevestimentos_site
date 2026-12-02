@@ -3,7 +3,7 @@ import { FOTO_MIOLO, TEXTOS as TEXTOS_CARBON } from "./pfb-carbon";
 import { ROTAS, CATALOGOS } from "./rotas-produtos";
 
 /**
- * As linhas de produto da Orbital. A vitrine (/produtos) e o menu do
+ * Os produtos da Orbital (dono, 02/12/2026: TechStone e PFB, com as variantes PFB Prime e PFB Luxury). A vitrine (/produtos) e o menu do
  * cabeçalho leem daqui, então uma linha nova entra num lugar só.
  *
  * `href` vazio = a linha ainda não tem página (aparece como "Em breve", sem link).
@@ -109,6 +109,3 @@ export const SITUACAO_ROTULO: Record<ProdutoOrbital["situacao"], string> = {
   "em-breve": "Chega em breve",
 };
 
-// Provisório (etapa 1 do plano de 02/12/2026): sai quando menu e vitrine lerem PRODUTOS.
-export const LINHAS = PRODUTOS;
-export type LinhaOrbital = ProdutoOrbital;

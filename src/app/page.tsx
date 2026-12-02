@@ -32,7 +32,7 @@ const ASSINATURA = "Novas possibilidades para seus projetos.";
 export const metadata: Metadata = {
   title: "Orbital Revestimentos — Novas possibilidades para seus projetos",
   description:
-    "Orbital Revestimentos, marca amazônica de revestimentos inovadores em Manaus. Painel Flexível em Fibra de Bambu (PFB) em pronta-entrega, TechStone, a pedra flexível de 3,5 mm, e PFB Carbon. Materiais escolhidos para o clima da Amazônia.",
+    "Orbital Revestimentos, marca amazônica de revestimentos inovadores em Manaus. Painel Flexível em Fibra de Bambu (PFB) em pronta-entrega, TechStone, a pedra flexível de 3,5 mm, e PFB Luxury. Materiais escolhidos para o clima da Amazônia.",
   alternates: { canonical: "https://orbitalrevestimentos.com.br" },
   keywords: [
     "Orbital Revestimentos",
@@ -46,7 +46,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Orbital Revestimentos — Novas possibilidades para seus projetos",
     description:
-      "Marca amazônica de revestimentos inovadores: Painel Flexível em Fibra de Bambu em pronta-entrega, TechStone e PFB Carbon. A Amazônia merece revestimentos feitos para ela.",
+      "Marca amazônica de revestimentos inovadores: Painel Flexível em Fibra de Bambu em pronta-entrega, TechStone e PFB Luxury. A Amazônia merece revestimentos feitos para ela.",
     url: "https://orbitalrevestimentos.com.br",
   },
 };
@@ -200,7 +200,7 @@ export default async function Home() {
             <Link href="/visualizador" className="inline-flex items-center gap-2 min-h-11 text-[#0B1F45] font-semibold">
               Simular no meu ambiente com IA {seta}
             </Link>
-            <Link href="/produtos/pfb#ficha" className="inline-flex items-center gap-2 min-h-11 text-[#0B1F45]/75 hover:text-[#0B1F45] font-semibold">
+            <Link href="/produtos/pfb/prime#ficha" className="inline-flex items-center gap-2 min-h-11 text-[#0B1F45]/75 hover:text-[#0B1F45] font-semibold">
               Ficha técnica do PFB {seta}
             </Link>
           </div>

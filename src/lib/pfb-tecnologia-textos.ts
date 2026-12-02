@@ -24,7 +24,7 @@ export const TEXTOS_TECNOLOGIA = {
       { rotulo: "Camadas", texto: "Camadas unidas por adesivo de alta aderência." },
       { rotulo: "Manaus", texto: "Pensada para o clima de Manaus." },
     ],
-    // fonte: vault 03 Produto/PFB Carbon ("A mensagem que o dono quer martelar").
+    // fonte: vault 03 Produto, nota do PFB Luxury ("A mensagem que o dono quer martelar").
     fecho: "A Orbital muda a composição dos materiais para resistirem cada vez mais ao clima amazônico. O PFB Luxury é o passo seguinte.",
   },
   escolha: {

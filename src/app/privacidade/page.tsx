@@ -36,7 +36,7 @@ const secoes: SecaoLegal[] = [
           <li><strong>Pedido de atendimento</strong> (“Falar com um consultor”): perfil (proprietário ou arquiteto), nome, WhatsApp, estágio da obra, medidas do ambiente, cidade e revestimentos de interesse.</li>
           <li><strong>Simulador</strong>: fotos do ambiente que você enviar, as imagens geradas a partir delas e, se pedir para receber o resultado, nome e WhatsApp.</li>
           <li><strong>Lista de espera da Academia Orbital</strong>: nome, WhatsApp, e-mail, cidade, área de atuação, tempo de experiência e como nos conheceu.</li>
-          <li><strong>Lista de espera das linhas em chegada</strong> (TechStone, PFB Carbon): nome, WhatsApp, e-mail, perfil (e, se escolher “Outro”, quem você é), prazo da obra e modelos de interesse.</li>
+          <li><strong>Lista de espera das linhas em chegada</strong> (TechStone, PFB Luxury): nome, WhatsApp, e-mail, perfil (e, se escolher “Outro”, quem você é), prazo da obra e modelos de interesse.</li>
           <li><strong>Programa de parceiros</strong>: nome, e-mail, WhatsApp, data de nascimento, código de indicação e senha de acesso ao portal.</li>
           <li><strong>Compras</strong>: nome, CPF ou CNPJ, e-mail, telefone, endereço de entrega e informações do pedido e do pagamento.</li>
           <li><strong>Conversas</strong> pelo WhatsApp, por e-mail ou pelo assistente virtual do site.</li>

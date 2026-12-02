@@ -4,10 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ContatoCta from "@/components/ContatoCta";
-import { LINHAS, SITUACAO_ROTULO } from "@/lib/linhas";
+import { PRODUTOS, SITUACAO_ROTULO } from "@/lib/linhas";
+import { ROTAS } from "@/lib/rotas-produtos";
 
-const CATALOGUE_URL =
-  "https://drive.google.com/file/d/1zhm5MgKGSDRThqk8FqqwfX-WijI7K-iD/view?usp=drive_link";
+// O botão "Catálogo" abre o catálogo do site (dono, 02/12/2026); o PDF fica dentro dele.
+const CATALOGO = ROTAS.catalogo;
 
 /**
  * Cabeçalho do site. A ordem segue a apresentação: produtos → projetos (obras e showrooms) → parcerias → simulador. O caminho comercial
@@ -36,8 +37,8 @@ export default function Navbar() {
   const [oculto, setOculto] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
   const ativo = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  // Páginas de linha fora de /produtos (ex.: /techstone) também acendem "Produtos".
-  const emLinha = LINHAS.some((l) => l.href && !l.href.startsWith("/produtos") && ativo(l.href));
+  // O catálogo (/catalogo/...) também acende "Produtos".
+  const emLinha = ativo(ROTAS.catalogo);
 
   // Recolhe ao descer, volta ao subir. Escreve estado só quando muda.
   useEffect(() => {
@@ -109,20 +110,20 @@ export default function Navbar() {
               <div key={label} className="relative group">
                 {item}
                 <div className="absolute left-1/2 top-full -translate-x-1/2 pt-3 invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150">
-                  <ul className="w-72 bg-white border border-[#e8e8e8] py-2">
-                    {LINHAS.map((l) => (
+                  <ul data-menu-produtos className="w-80 bg-white border border-[#e8e8e8] py-2">
+                    {PRODUTOS.map((l) => (
                       <li key={l.slug}>
-                        {l.href ? (
-                          <Link href={l.href} className="flex items-baseline justify-between gap-4 px-5 py-3 hover:bg-[#F6F5F2]">
-                            <span className="font-serif text-[#0B1F45]">{l.curto}</span>
-                            <span className="text-sobre text-[#74777f]">{SITUACAO_ROTULO[l.situacao]}</span>
+                        <Link href={l.href} className="flex items-baseline justify-between gap-4 px-5 py-3 hover:bg-[#F6F5F2]">
+                          <span className="font-serif text-[#0B1F45]">{l.curto}</span>
+                          <span className="text-sobre text-[#74777f]">{l.variantes.length ? "Tecnologia" : SITUACAO_ROTULO[l.situacao]}</span>
+                        </Link>
+                        {/* Variantes do PFB, recuadas sob ele (dono, 02/12/2026). */}
+                        {l.variantes.map((v) => (
+                          <Link key={v.slug} href={v.href} className="flex items-baseline justify-between gap-4 py-2.5 pl-9 pr-5 hover:bg-[#F6F5F2]">
+                            <span className="font-serif text-[0.95rem] text-[#0B1F45]">{v.nome}</span>
+                            <span className="text-sobre text-[#74777f]">{SITUACAO_ROTULO[v.situacao]}</span>
                           </Link>
-                        ) : (
-                          <span className="flex items-baseline justify-between gap-4 px-5 py-3">
-                            <span className="font-serif text-[#0B1F45]/60">{l.curto}</span>
-                            <span className="text-sobre text-[#74777f]">{SITUACAO_ROTULO[l.situacao]}</span>
-                          </span>
-                        )}
+                        ))}
                       </li>
                     ))}
                   </ul>
@@ -137,13 +138,13 @@ export default function Navbar() {
           <Link href="/parceiro" className={`${link} inline-flex items-center min-h-11 px-3 text-[#74777f] hover:text-[#0B1F45]`}>
             Portal Parceiro
           </Link>
-          <a href={CATALOGUE_URL} target="_blank" rel="noopener noreferrer"
+          <Link href={CATALOGO} aria-current={emLinha ? "page" : undefined}
             className={`${link} inline-flex items-center gap-1.5 min-h-11 px-4 border border-[#e2e2e2] text-[#0B1F45] hover:border-[#0B1F45] transition-colors`}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
+              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
             </svg>
             Catálogo
-          </a>
+          </Link>
           <ContatoCta className={`${link} inline-flex items-center min-h-11 px-5 bg-[#0B1F45] text-white hover:bg-[#2347A0]`}>
             Falar com um consultor
           </ContatoCta>
@@ -183,18 +184,28 @@ export default function Navbar() {
                 <div id="menu-produtos" inert={!produtosAberto}
                   className={`grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none ${produtosAberto ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
                   <div className="min-h-0 overflow-hidden">
-                    <div className="mb-3 bg-[#EEF2FA] border-l-2 border-[#2347A0]">
+                    <div data-menu-produtos className="mb-3 bg-[#EEF2FA] border-l-2 border-[#2347A0]">
                       <Link href="/produtos" onClick={() => setMobileOpen(false)} aria-current={pathname === "/produtos" ? "page" : undefined}
                         className="flex items-center min-h-12 px-4 text-legenda font-semibold text-[#2347A0]">
                         Ver todos os produtos
                       </Link>
-                      {LINHAS.filter((l) => l.href).map((l) => (
-                        <Link key={l.slug} href={l.href} onClick={() => setMobileOpen(false)}
-                          aria-current={ativo(l.href) ? "page" : undefined}
-                          className="flex items-center justify-between gap-4 min-h-12 px-4 border-t border-[#2347A0]/10 font-serif text-[#2347A0]">
-                          {l.curto}
-                          <span className="font-sans text-sobre text-[#2347A0]/60">{SITUACAO_ROTULO[l.situacao]}</span>
-                        </Link>
+                      {PRODUTOS.map((l) => (
+                        <div key={l.slug}>
+                          <Link href={l.href} onClick={() => setMobileOpen(false)}
+                            aria-current={pathname === l.href ? "page" : undefined}
+                            className="flex items-center justify-between gap-4 min-h-12 px-4 border-t border-[#2347A0]/10 font-serif text-[#2347A0]">
+                            {l.curto}
+                            <span className="font-sans text-sobre text-[#2347A0]/60">{l.variantes.length ? "Tecnologia" : SITUACAO_ROTULO[l.situacao]}</span>
+                          </Link>
+                          {l.variantes.map((v) => (
+                            <Link key={v.slug} href={v.href} onClick={() => setMobileOpen(false)}
+                              aria-current={ativo(v.href) ? "page" : undefined}
+                              className="flex items-center justify-between gap-4 min-h-12 pl-8 pr-4 border-t border-[#2347A0]/10 font-serif text-[0.95rem] text-[#2347A0]">
+                              {v.nome}
+                              <span className="font-sans text-sobre text-[#2347A0]/60">{SITUACAO_ROTULO[v.situacao]}</span>
+                            </Link>
+                          ))}
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -214,12 +225,12 @@ export default function Navbar() {
           <ContatoCta onClick={() => setMobileOpen(false)} className="ds-botao ds-botao-cheio w-full sm:w-auto">
             Falar com um consultor
           </ContatoCta>
-          <a href={CATALOGUE_URL} target="_blank" rel="noopener noreferrer" className="ds-botao ds-botao-vazado w-full sm:w-auto">
+          <Link href={CATALOGO} onClick={() => setMobileOpen(false)} className="ds-botao ds-botao-vazado w-full sm:w-auto">
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
+              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
             </svg>
-            Baixar catálogo
-          </a>
+            Ver o catálogo
+          </Link>
         </div>
         <p className="px-4 sm:px-8 pb-5 font-serif italic text-[#0B1F45]/70 text-legenda">Novas possibilidades para seus projetos.</p>
       </div>
