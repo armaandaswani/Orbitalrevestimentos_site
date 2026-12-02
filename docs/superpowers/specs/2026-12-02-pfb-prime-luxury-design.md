@@ -78,8 +78,8 @@ como entrou no ar em 02/12, main 13ae2cf).
    - placa de 5 mm com substrato em fibra de bambu, para paredes e tetos de ambientes internos;
    - camadas unidas por adesivo de alta aderência;
    - feita pensando no clima de Manaus (a Orbital muda a composição para resistir cada vez mais ao clima amazônico; o Luxury é o passo seguinte).
-   "Impresso" e "renovável" não entram como comuns sem o OK do dono (ver Perguntas ao dono). As camadas de cada uma ficam só na página de cada variante.
-3. **Bambu renovável** (o capítulo BambuPfb de hoje, **sem** a frase "sem formaldeído", que vem da ficha do Prime e vai para o Prime). Só fica na página comum se o dono confirmar que "renovável" vale para o Luxury; senão vai para o Prime.
+   "Impresso" não entra como comum. As camadas de cada uma ficam só na página de cada variante.
+3. **Bambu renovável** (o capítulo BambuPfb de hoje, **sem** a frase "sem formaldeído", que vem da ficha do Prime e vai para o Prime). "Renovável" vale para as duas (dono, 02/12/2026), então o capítulo fica na página comum.
 4. **A escolha:** dois cartões lado a lado (empilhados no celular), cada um com foto, situação e o essencial:
    - **PFB Prime**: pronta-entrega em Manaus · mármore e madeira · linhas Classic, Brilliance e Elegance · placa 1,20 × 2,90 m · os selos de hoje (água e umidade, mofo e cupim, não propaga chamas…) **ficam dentro deste cartão**, porque são do Prime.
    - **PFB Luxury**: em chegada · cinco madeiras · core carbon (substrato em fibra de bambu carbonizado) · placa 1,20 × 2,80 m · lista de espera.
@@ -137,12 +137,14 @@ afirmou: medidas e densidades com "cerca de"), Cinco madeiras, Lista de espera. 
 - **Códigos de modelo do Luxury e da TechStone** (ORB-020 a 036 já criados no banco com `show_in_catalog:false`): ficam como estão. Os catálogos do Luxury e da TechStone continuam estáticos como hoje e os links de modelo (`product-link.ts`, QR Codes) continuam só do Prime. Ligar esses códigos é outro trabalho.
 - **Largura do Luxury:** 1,20 m ao cliente (o vault registra 1,22 m como largura bruta do fornecedor; o cálculo do painel administrativo com 1,22 m é pendência conhecida e fica fora daqui).
 
-## Perguntas ao dono
+## Respostas do dono
 
-1. O texto comum da tecnologia (acima, item 2 da página `/produtos/pfb`) está certo? E "fibra de bambu renovável" vale também para o PFB Luxury?
+1. Texto comum da tecnologia: aprovado pelo dono em 02/12/2026. "Fibra de bambu renovável" vale também para o PFB Luxury.
 
 ## Deixado ao construtor
 
 Componentização, nomes de arquivos, como mover as rotas (mover pastas ou reexportar), o desenho exato da barra
 e dos cartões de escolha (seguindo o design system `ds-*` e o toolkit de webdesign), as fotos de cada cartão
 dentre as que já existem, e a ordem de implementação.
+
+Documento aprovado pelo dono em 02/12/2026.
