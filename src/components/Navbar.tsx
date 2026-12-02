@@ -37,8 +37,8 @@ export default function Navbar() {
   const [oculto, setOculto] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
   const ativo = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  // O catálogo (/catalogo/...) também acende "Produtos".
-  const emLinha = ativo(ROTAS.catalogo);
+  // No catálogo (/catalogo/...) acende só o botão "Catálogo".
+  const noCatalogo = ativo(ROTAS.catalogo);
 
   // Recolhe ao descer, volta ao subir. Escreve estado só quando muda.
   useEffect(() => {
@@ -99,7 +99,7 @@ export default function Navbar() {
           {navLinks.map(({ href, label }) => {
             const item = (
               <Link key={label} href={href} aria-current={ativo(href) ? "page" : undefined}
-                className={`${link} inline-flex items-center min-h-11 border-b ${ativo(href) || (href === "/produtos" && emLinha) ? "text-[#0B1F45] border-[#0B1F45]" : "text-[#74777f] border-transparent hover:text-[#0B1F45]"}`}>
+                className={`${link} inline-flex items-center min-h-11 border-b ${ativo(href) ? "text-[#0B1F45] border-[#0B1F45]" : "text-[#74777f] border-transparent hover:text-[#0B1F45]"}`}>
                 {label}
               </Link>
             );
@@ -138,7 +138,7 @@ export default function Navbar() {
           <Link href="/parceiro" className={`${link} inline-flex items-center min-h-11 px-3 text-[#74777f] hover:text-[#0B1F45]`}>
             Portal Parceiro
           </Link>
-          <Link href={CATALOGO} aria-current={emLinha ? "page" : undefined}
+          <Link href={CATALOGO} aria-current={noCatalogo ? "page" : undefined}
             className={`${link} inline-flex items-center gap-1.5 min-h-11 px-4 border border-[#e2e2e2] text-[#0B1F45] hover:border-[#0B1F45] transition-colors`}>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
               <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
@@ -173,7 +173,7 @@ export default function Navbar() {
               <div key={label} className="border-b border-[#f0f0f0]">
                 <button type="button" onClick={() => setProdutosAberto((v) => !v)}
                   aria-expanded={produtosAberto} aria-controls="menu-produtos"
-                  className={`${link} w-full flex items-center justify-between min-h-12 ${ativo(href) || emLinha || produtosAberto ? "text-[#0B1F45]" : "text-[#43474e]"}`}>
+                  className={`${link} w-full flex items-center justify-between min-h-12 ${ativo(href) || produtosAberto ? "text-[#0B1F45]" : "text-[#43474e]"}`}>
                   {label}
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden
                     className={`transition-transform duration-300 motion-reduce:transition-none ${produtosAberto ? "rotate-180" : ""}`}>

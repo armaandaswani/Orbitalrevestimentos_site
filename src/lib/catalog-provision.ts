@@ -32,7 +32,7 @@ export function catalogInsert(entry: ArrivalCatalogEntry, month: string): Record
   // Supplier references, uncertain thickness and incoming quantities remain in the manifest.
   // No guessed price, cost, finish, tax rate or physical stock is provisioned.
   const description = entry.kind === "carbon"
-    ? "Painel Flexível em Fibra de Bambu, linha Carbon. Produto em chegada."
+    ? "PFB Luxury, Painel Flexível em Fibra de Bambu. Produto em chegada."
     : entry.kind === "techstone" ? "TechStone, pedra flexível. Produto em chegada."
       : `Perfil de acabamento em alumínio ${entry.name.match(/alumínio ([TLMW])/)?.[1] || ""}, com 3 m de comprimento. Produto em chegada.`;
   return {

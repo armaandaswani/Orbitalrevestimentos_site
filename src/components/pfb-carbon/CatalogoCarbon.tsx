@@ -52,7 +52,7 @@ export default function CatalogoCarbon() {
               <h2 className="mt-4 font-serif font-normal text-[1.0625rem] leading-snug text-[#F2EEE6] lg:text-t3">{m.nome}</h2>
               <p className="mt-1 text-legenda text-[#F2EEE6]/60 tabular-nums">{MEDIDA} · {ESPESSURA}</p>
               <div className="mt-1 flex flex-col items-start">
-                <BaixarTextura url={texturaDownload(m)} nome={`pfb-carbon-${m.slug}`} className="cbn-link min-h-10 inline-flex items-center text-legenda">
+                <BaixarTextura url={texturaDownload(m)} nome={`pfb-luxury-${m.slug}`} className="cbn-link min-h-10 inline-flex items-center text-legenda">
                   {TEXTOS.catalogo.baixar}
                 </BaixarTextura>
                 <button type="button" onClick={() => abrirEspera([m.nome])}
