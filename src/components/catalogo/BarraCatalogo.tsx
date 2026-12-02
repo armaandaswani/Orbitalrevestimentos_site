@@ -36,7 +36,7 @@ export default function BarraCatalogo() {
     <nav
       aria-label="Catálogos"
       data-barra-catalogo
-      className={`fixed inset-x-0 top-20 z-40 border-b border-[#e8e8e8] bg-white/95 backdrop-blur-sm transition-transform duration-300 motion-reduce:transition-none ${oculto ? "-translate-y-20" : ""}`}
+      className={`fixed inset-x-0 top-20 z-[45] border-b border-[#e8e8e8] bg-white/95 backdrop-blur-sm transition-transform duration-300 motion-reduce:transition-none ${oculto ? "-translate-y-20" : ""}`}
     >
       <ul className="ds-wrap flex gap-1 overflow-x-auto scrollbar-none sm:gap-2">
         {ABAS_CATALOGO.map((a) => {
