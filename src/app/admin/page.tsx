@@ -313,6 +313,10 @@ export default function AdminPage() {
   const [loadingPartners, setLoadingPartners] = useState(false);
   const [showPartnerForm, setShowPartnerForm] = useState(false);
   const [partnerSearch, setPartnerSearch] = useState("");
+  // Convidar pelo nome (dono, 02/12/2026): só o nome (WhatsApp opcional); o parceiro completa o resto pelo link.
+  const [convite, setConvite] = useState<{ aberto: boolean; nome: string; fone: string; profissao: string; enviando: boolean; erro: string }>(
+    { aberto: false, nome: "", fone: "", profissao: "Arquiteto e Urbanista", enviando: false, erro: "" });
+  const [convitePronto, setConvitePronto] = useState<{ nome: string; link: string; texto: string; fone: string } | null>(null);
   const [editingPartnerId, setEditingPartnerId] = useState<string | null>(null);
   const [partnerForm, setPartnerForm] = useState({ ...emptyPartnerForm });
   const [partnerFormError, setPartnerFormError] = useState("");
@@ -2512,6 +2516,34 @@ export default function AdminPage() {
     fetchPartners();
   }
 
+  /** Link do WhatsApp com a mensagem pronta; sem número, o WhatsApp pergunta para quem mandar. */
+  function linkWhats(texto: string, fone?: string | null) {
+    const digits = (fone ?? "").replace(/\D/g, "");
+    const destino = digits ? (digits.startsWith("55") ? digits : `55${digits}`) : "";
+    return `https://wa.me/${destino}?text=${encodeURIComponent(texto)}`;
+  }
+
+  /** Convidar pelo nome: cria o parceiro pendente e mostra o link de cadastro para mandar. */
+  async function convidarParceiro(e: React.FormEvent) {
+    e.preventDefault();
+    const nome = convite.nome.trim();
+    if (nome.length < 2) { setConvite((c) => ({ ...c, erro: "Informe o nome." })); return; }
+    setConvite((c) => ({ ...c, enviando: true, erro: "" }));
+    const res = await fetch("/api/admin/parceiros/pendente", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: nome, phone: convite.fone.trim() || null, profession: convite.profissao }),
+    }).catch(() => null);
+    const j = res ? await res.json().catch(() => null) : null;
+    if (!res || !res.ok || !j?.link) {
+      setConvite((c) => ({ ...c, enviando: false, erro: j?.error || "Não foi possível criar o convite." }));
+      return;
+    }
+    setPartners((prev) => [...prev, j.partner as Partner]);
+    setConvitePronto({ nome, link: j.link, texto: j.whatsapp_text, fone: convite.fone.trim() });
+    setConvite({ aberto: false, nome: "", fone: "", profissao: "Arquiteto e Urbanista", enviando: false, erro: "" });
+  }
+
   function buildWALink(p: Partner) {
     const siteUrl = typeof window !== "undefined" ? window.location.origin : "https://orbitalrevestimentos.com.br";
     const discountLabel = p.discount_type === "percentage" ? `${p.discount_value}% de desconto` : `R$ ${p.discount_value} de desconto`;
@@ -3563,7 +3595,7 @@ export default function AdminPage() {
                               <span className="ml-2 align-middle inline-block bg-blue-50 text-[#0B1F45] px-2 py-0.5 text-[10px] font-bold tracking-wide">
                                 {p.sales_rep_referral_code
                                   ? "Convite da representante · ativa sozinho ao aceitar"
-                                  : "Cadastro pendente · criado no pedido · ativa sozinho ao completar"}
+                                  : "Cadastro pendente · convite da Orbital · ativa sozinho ao completar"}
                               </span>
                             )}
                           </p>
@@ -3778,7 +3810,7 @@ export default function AdminPage() {
             })()}
 
             {/* Active partners */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6">
+            <div className="flex flex-col xl:flex-row xl:items-center gap-3 mb-6">
               <div className="flex items-center gap-3 flex-1 min-w-0">
                 <h2 className="font-serif text-[#0B1F45] text-xl font-normal flex-shrink-0">Parceiros</h2>
                 <span className="bg-[#eef2f8] text-[#0B1F45] text-[11px] font-bold px-2 py-0.5 flex-shrink-0">
@@ -3792,10 +3824,62 @@ export default function AdminPage() {
                   className="flex-1 min-w-0 border border-[#e2e2e2] px-3 py-2 text-sm text-[#0B1F45] focus:outline-none focus:border-[#0B1F45] placeholder-[#b0b4bc]"
                 />
               </div>
-              <button onClick={startCreatePartner} className="flex-shrink-0 bg-[#0B1F45] text-white text-xs tracking-[0.1em] uppercase font-bold px-5 py-2.5 hover:bg-[#2347A0] transition-colors">
-                + Novo Parceiro
-              </button>
+              <div className="flex flex-wrap gap-2 flex-shrink-0">
+                <button type="button" data-convidar-parceiro onClick={() => { setConvite((c) => ({ ...c, aberto: !c.aberto, erro: "" })); setConvitePronto(null); }}
+                  className="border border-[#0B1F45] text-[#0B1F45] text-xs tracking-[0.1em] uppercase font-bold px-5 py-2.5 hover:bg-[#0B1F45] hover:text-white transition-colors">
+                  Convidar pelo nome
+                </button>
+                <button onClick={startCreatePartner} className="bg-[#0B1F45] text-white text-xs tracking-[0.1em] uppercase font-bold px-5 py-2.5 hover:bg-[#2347A0] transition-colors">
+                  + Novo Parceiro
+                </button>
+              </div>
             </div>
+
+            {/* Convidar pelo nome: o parceiro recebe o link e completa e-mail, aniversário e senha. */}
+            {convite.aberto && (
+              <form onSubmit={convidarParceiro} className="bg-white border border-[#e2e2e2] p-6 mb-6">
+                <h3 className="font-serif text-[#0B1F45] text-lg font-normal">Convidar pelo nome</h3>
+                <p className="text-xs text-[#74777f] mt-1 mb-5">Só o nome basta. A pessoa recebe um link e completa o resto (e-mail, aniversário e senha). Cupom e comissão padrão já entram.</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div><label className={labelCls}>Nome *</label><input data-convite-nome required autoFocus value={convite.nome} onChange={(e) => setConvite((c) => ({ ...c, nome: e.target.value }))} className={inputCls} /></div>
+                  <div><label className={labelCls}>WhatsApp (opcional)</label><input value={convite.fone} onChange={(e) => setConvite((c) => ({ ...c, fone: e.target.value }))} inputMode="tel" placeholder="(92) 99999-9999" className={inputCls} /></div>
+                  <div>
+                    <label className={labelCls}>Profissão</label>
+                    <select value={convite.profissao} onChange={(e) => setConvite((c) => ({ ...c, profissao: e.target.value }))} className={inputCls}>
+                      {["Arquiteto e Urbanista", "Designer de Interiores", "Engenheiro", "Marceneiro", "Outro"].map((o) => <option key={o} value={o}>{o}</option>)}
+                    </select>
+                  </div>
+                </div>
+                {convite.erro && <p className="text-red-600 text-sm mt-4">{convite.erro}</p>}
+                <div className="flex gap-3 mt-5">
+                  <button type="submit" data-convite-enviar disabled={convite.enviando} className="bg-[#0B1F45] text-white text-xs tracking-[0.1em] uppercase font-bold px-6 py-2.5 hover:bg-[#2347A0] transition-colors disabled:opacity-50">
+                    {convite.enviando ? "Criando..." : "Criar convite"}
+                  </button>
+                  <button type="button" onClick={() => setConvite((c) => ({ ...c, aberto: false, erro: "" }))} className="text-[#74777f] text-xs tracking-[0.1em] uppercase font-bold px-6 py-2.5 border border-[#e2e2e2] hover:border-[#74777f] transition-colors">
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {convitePronto && (
+              <div data-convite-pronto className="bg-green-50 border border-green-200 px-6 py-4 mb-6">
+                <p className="text-green-900 text-sm font-semibold">Convite pronto para {convitePronto.nome}!</p>
+                <p className="text-green-800 text-xs mt-1">Mande o link. Quando a pessoa completar o cadastro, ela já entra no portal e sai de “Aguardando aprovação”.</p>
+                <p className="mt-2 text-xs text-[#0B1F45] break-all font-mono">{convitePronto.link}</p>
+                <div className="flex flex-wrap gap-2 mt-3">
+                  <a data-convite-whatsapp href={linkWhats(convitePronto.texto, convitePronto.fone)} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 bg-[#25d366] text-white text-xs tracking-[0.08em] uppercase font-bold px-4 py-2.5 hover:bg-[#1db954] transition-colors">
+                    Enviar pelo WhatsApp
+                  </a>
+                  <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(convitePronto.texto); alert("Mensagem com o link copiada."); } catch { window.prompt("Copie a mensagem:", convitePronto.texto); } }}
+                    className="border border-[#0B1F45] text-[#0B1F45] text-xs tracking-[0.08em] uppercase font-bold px-4 py-2.5 hover:bg-[#0B1F45] hover:text-white transition-colors">
+                    Copiar mensagem
+                  </button>
+                  <button type="button" onClick={() => setConvitePronto(null)} className="text-[#74777f] text-xs font-semibold px-2">Fechar</button>
+                </div>
+              </div>
+            )}
 
             {newlyCreatedPartner && !showPartnerForm && (
               <div className="bg-green-50 border border-green-200 px-6 py-4 mb-6 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -3991,35 +4075,44 @@ export default function AdminPage() {
 
             {loadingPartners ? <p className="text-[#74777f] text-sm">Carregando...</p> : (
               <>
-              <div className="hidden md:block bg-white border border-[#e2e2e2]">
-                <table className="w-full text-sm">
+              {/* Cinco colunas (dono, 02/12/2026: com dez, Status, Tabela especial e Ações
+                  saíam da tela no laptop). O que era coluna à parte agora fica empilhado na
+                  célula do assunto: profissão e cupom no parceiro; desconto e comissão em
+                  Condições; senha do portal e tabela especial em Situação. */}
+              <div className="hidden md:block bg-white border border-[#e2e2e2] overflow-x-auto">
+                <table data-tabela-parceiros className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-[#e2e2e2]">
-                      {["Nome", "Cupom", "Profissão", "Desconto", "Comissão", "Rep", "Senha Portal", "Status", "Tab. Especial", "Ações"].map((h) => (
-                        <th key={h} className="text-left px-5 py-3 text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f]">{h}</th>
+                      {["Parceiro", "Condições", "Representante", "Situação", "Ações"].map((h) => (
+                        <th key={h} className="text-left px-3 lg:px-4 py-3 text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f]">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {activePartners.length === 0 ? (
-                      <tr><td colSpan={10} className="px-5 py-8 text-center text-[#74777f]">{partnerSearch.trim() ? "Nenhum parceiro encontrado para essa busca." : "Nenhum parceiro cadastrado."}</td></tr>
+                      <tr><td colSpan={5} className="px-5 py-8 text-center text-[#74777f]">{partnerSearch.trim() ? "Nenhum parceiro encontrado para essa busca." : "Nenhum parceiro cadastrado."}</td></tr>
                     ) : (
                       activePartners.map((p) => (
-                        <tr key={p.id} className="border-b border-[#f0f0f0] hover:bg-[#F6F5F2]">
-                          <td className="px-5 py-4"><p className="font-semibold text-[#0B1F45]">{p.name}</p>{p.email && <p className="text-xs text-[#74777f]">{p.email}</p>}</td>
-                          <td className="px-5 py-4"><span className="bg-[#eef2f8] text-[#0B1F45] px-2 py-1 text-xs font-bold tracking-wider">{p.coupon_code}</span></td>
-                          <td className="px-5 py-4 text-xs text-[#43474e]">{p.profession || <span className="italic text-[#74777f]">—</span>}</td>
-                          <td className="px-5 py-4 text-[#43474e]">{p.discount_type === "percentage" ? `${p.discount_value}%` : fmt(p.discount_value)}</td>
-                          <td className="px-5 py-4 text-[#43474e]">
-                            {p.commission_type === "percentage" ? `${p.commission_value}%` : fmt(p.commission_value)}
+                        <tr key={p.id} className="border-b border-[#f0f0f0] hover:bg-[#F6F5F2] align-top">
+                          <td className="px-3 lg:px-4 py-4 min-w-0">
+                            <p className="font-semibold text-[#0B1F45]">{p.name}</p>
+                            {p.email && <p className="text-xs text-[#74777f] break-all">{p.email}</p>}
+                            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#43474e]">
+                              <span className="bg-[#eef2f8] text-[#0B1F45] px-2 py-0.5 text-[11px] font-bold tracking-wider">{p.coupon_code}</span>
+                              {p.profession || <span className="italic text-[#74777f]">sem profissão</span>}
+                            </p>
+                          </td>
+                          <td className="px-3 lg:px-4 py-4 text-[#43474e] whitespace-nowrap">
+                            <span className="block text-xs"><span className="text-[#74777f]">Cliente</span> {p.discount_type === "percentage" ? `${p.discount_value}%` : fmt(p.discount_value)}</span>
+                            <span className="block text-xs"><span className="text-[#74777f]">Parceiro</span> {p.commission_type === "percentage" ? `${p.commission_value}%` : fmt(p.commission_value)}</span>
                             {p.commission_pool_pct != null && p.commission_type === "percentage" && (
-                              <span className="block text-[9px] text-[#74777f] mt-0.5">repasse {p.commission_pool_pct}% · cliente {p.discount_value}%</span>
+                              <span className="block text-[9px] text-[#74777f] mt-0.5">repasse {p.commission_pool_pct}%</span>
                             )}
                             {p.commission_updated_at && (
                               <span className="block text-[9px] text-[#b0b0b0] mt-0.5">↻ {new Date(p.commission_updated_at).toLocaleDateString("pt-BR")} · {p.commission_updated_by || "—"}</span>
                             )}
                           </td>
-                          <td className="px-5 py-4 text-xs text-[#74777f]">
+                          <td className="px-3 lg:px-4 py-4 text-xs text-[#74777f]">
                             {(() => {
                               const junctionReps = (p.partner_sales_reps ?? [])
                                 .map((psr) => psr.sales_reps)
@@ -4041,27 +4134,31 @@ export default function AdminPage() {
                             })()}
                             <span className="block text-[9px] text-[#b0b0b0] mt-0.5">cód. captação</span>
                           </td>
-                          <td className="px-5 py-4 text-xs text-[#74777f]">{p.has_portal_password ? <span className="text-green-700 font-semibold">Definida</span> : <span className="italic">—</span>}</td>
-                          <td className="px-5 py-4">
-                            <span className={`px-2 py-1 text-[10px] font-bold tracking-wider ${p.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>
+                          <td className="px-3 lg:px-4 py-4">
+                            <span className={`inline-block px-2 py-1 text-[10px] font-bold tracking-wider ${p.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-600"}`}>
                               {p.status === "active" ? "Ativo" : "Inativo"}
                             </span>
+                            <span className="mt-1.5 block text-[11px] text-[#74777f] whitespace-nowrap">
+                              Senha do portal: {p.has_portal_password ? <span className="text-green-700 font-semibold">definida</span> : <span className="italic">não</span>}
+                            </span>
+                            <label className="mt-2 flex items-center gap-2 text-[11px] text-[#74777f] whitespace-nowrap cursor-pointer">
+                              <button
+                                type="button"
+                                onClick={() => toggleSpecialTable(p)}
+                                role="switch"
+                                aria-checked={!!p.has_special_table}
+                                title={p.has_special_table ? "Desativar tabela especial" : "Ativar tabela especial"}
+                                className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F45] ${p.has_special_table ? "bg-[#0B1F45]" : "bg-[#d1d5db]"}`}
+                              >
+                                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ${p.has_special_table ? "translate-x-4" : "translate-x-0"}`} />
+                              </button>
+                              Tabela especial
+                            </label>
                           </td>
-                          <td className="px-5 py-4">
-                            <button
-                              onClick={() => toggleSpecialTable(p)}
-                              title={p.has_special_table ? "Desativar tabela especial" : "Ativar tabela especial"}
-                              className={`relative inline-flex h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none ${p.has_special_table ? "bg-[#0B1F45]" : "bg-[#d1d5db]"}`}
-                            >
-                              <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition duration-200 ${p.has_special_table ? "translate-x-4" : "translate-x-0"}`} />
-                            </button>
-                          </td>
-                          <td className="px-5 py-4">
-                            <div className="flex gap-2 flex-wrap">
+                          <td className="px-3 lg:px-4 py-4">
+                            <div className="flex flex-col items-start gap-1.5">
                               <button onClick={() => startEditPartner(p)} className="text-[#2347A0] text-xs font-semibold hover:text-[#0B1F45]">Editar</button>
-                              <span className="text-[#e2e2e2]">|</span>
                               <button onClick={() => togglePartnerStatus(p)} className="text-[#74777f] text-xs font-semibold hover:text-[#0B1F45]">{p.status === "active" ? "Desativar" : "Ativar"}</button>
-                              <span className="text-[#e2e2e2]">|</span>
                               <button onClick={() => deletePartner(p)} className="text-red-500 text-xs font-semibold hover:text-red-700">Excluir</button>
                             </div>
                           </td>
