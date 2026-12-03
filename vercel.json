@@ -9,8 +9,8 @@
       "schedule": "0 8 1 * *"
     },
     {
-      "path": "/api/cron/weekly-campaign",
-      "schedule": "0 12 * * 1"
+      "path": "/api/cron/emails-arquitetos",
+      "schedule": "0 14 * * *"
     },
     {
       "path": "/api/cron/client-emails",

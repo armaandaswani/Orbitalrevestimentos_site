@@ -1,0 +1,50 @@
+/**
+ * Links assinados dos e-mails aos arquitetos (sair da lista e "foi útil?").
+ *
+ * A assinatura (HMAC) impede que alguém tire outra pessoa da lista trocando o
+ * e-mail na URL. O segredo é o CRON_SECRET do site, que já existe na Vercel.
+ * Puro (só node:crypto), para testar com `node --test`.
+ */
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+export const SITE_LINKS = "https://orbitalrevestimentos.com.br";
+
+function b64url(s: string): string {
+  return Buffer.from(s, "utf8").toString("base64url");
+}
+
+export function deB64url(s: string): string | null {
+  try {
+    return Buffer.from(s, "base64url").toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+export function assina(segredo: string, ...partes: string[]): string {
+  return createHmac("sha256", segredo).update(partes.join("|")).digest("base64url").slice(0, 22);
+}
+
+export function confere(segredo: string, assinatura: string | null | undefined, ...partes: string[]): boolean {
+  if (!assinatura) return false;
+  const esperado = Buffer.from(assina(segredo, ...partes));
+  const veio = Buffer.from(assinatura);
+  return esperado.length === veio.length && timingSafeEqual(esperado, veio);
+}
+
+export function normalizaEmail(e: string): string {
+  return e.trim().toLowerCase();
+}
+
+/** Link "Sair da lista" de uma pessoa. Serve também para o cabeçalho List-Unsubscribe. */
+export function linkSair(segredo: string, email: string): string {
+  const e = normalizaEmail(email);
+  return `${SITE_LINKS}/api/emails-arquitetos/sair?e=${b64url(e)}&t=${assina(segredo, "sair", e)}`;
+}
+
+/** Links "Útil" e "Pouco útil" de uma pessoa num e-mail da fila. */
+export function linksUtil(segredo: string, filaId: string, email: string): { utilSim: string; utilNao: string } {
+  const e = normalizaEmail(email);
+  const base = `${SITE_LINKS}/api/emails-arquitetos/util?f=${filaId}&e=${b64url(e)}&t=${assina(segredo, "util", filaId, e)}`;
+  return { utilSim: `${base}&v=1`, utilNao: `${base}&v=0` };
+}

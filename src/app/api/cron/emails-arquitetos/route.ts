@@ -1,0 +1,65 @@
+/**
+ * Cron diário dos e-mails aos arquitetos (14h UTC = 10h em Manaus).
+ *
+ * - A partir do dia 2: monta a fila do mês e manda a revisão ao dono (uma vez).
+ * - Dia 4: lembrete, se o mês ainda não foi aprovado.
+ * - Terça e quinta: envia o e-mail do dia, se o mês estiver aprovado (pelo
+ *   dono ou pelo silêncio a partir do dia 5, com pelo menos 72 h de revisão).
+ *
+ * Substitui /api/cron/weekly-campaign (aprovação semanal que nunca saía).
+ */
+import { NextRequest, NextResponse } from "next/server";
+import { supabaseAdmin } from "@/lib/supabase";
+import { getResend } from "@/lib/resend";
+import { EMAIL_EMPRESA } from "@/lib/email-destinos";
+import { hojeEmManaus, DIA_REVISAO, DIA_LEMBRETE } from "@/lib/emails-arquitetos/calendario.ts";
+import { montarMes, htmlRevisao, destinatarios, enviarDoDia, mesDe, lerMes, itensDoMes, REMETENTE } from "@/lib/emails-arquitetos/servidor.ts";
+
+export const maxDuration = 300;
+
+export async function GET(req: NextRequest) {
+  const segredo = process.env.CRON_SECRET;
+  if (!segredo) return NextResponse.json({ error: "CRON_SECRET ausente" }, { status: 500 });
+  if (req.headers.get("authorization") !== `Bearer ${segredo}`) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const db = supabaseAdmin();
+  const resend = getResend();
+  const hoje = req.nextUrl.searchParams.get("hoje") ?? hojeEmManaus();
+  const dia = Number(hoje.slice(8, 10));
+  const mes = mesDe(hoje);
+  const log: Record<string, unknown> = { hoje };
+
+  try {
+    // 1. Revisão do mês (a partir do dia 2, uma vez).
+    let m = await lerMes(db, mes);
+    if (dia >= DIA_REVISAO && !m?.revisao_enviada_em) {
+      const montado = await montarMes(db, mes);
+      const total = (await destinatarios(db)).length;
+      const { assunto, html } = htmlRevisao(montado.mes, montado.itens, total, montado.faltaram, false);
+      const { error } = await resend.emails.send({ from: REMETENTE, to: EMAIL_EMPRESA, subject: assunto, html });
+      if (error) throw new Error(`revisão: ${error.message}`);
+      await db.from("arq_email_meses").update({ revisao_enviada_em: new Date().toISOString() }).eq("mes", mes);
+      log.revisao = { itens: montado.itens.length, destinatarios: total };
+      m = await lerMes(db, mes);
+    }
+
+    // 2. Lembrete no dia 4.
+    if (m && dia === DIA_LEMBRETE && !m.aprovado_em && !m.lembrete_enviado_em) {
+      const itens = await itensDoMes(db, mes);
+      const { assunto, html } = htmlRevisao(m, itens, (await destinatarios(db)).length, 0, true);
+      const { error } = await resend.emails.send({ from: REMETENTE, to: EMAIL_EMPRESA, subject: assunto, html });
+      if (error) throw new Error(`lembrete: ${error.message}`);
+      await db.from("arq_email_meses").update({ lembrete_enviado_em: new Date().toISOString() }).eq("mes", mes);
+      log.lembrete = true;
+    }
+
+    // 3. Envio do dia.
+    log.envio = await enviarDoDia(db, resend, segredo, hoje, EMAIL_EMPRESA);
+    return NextResponse.json(log);
+  } catch (err) {
+    console.error("emails-arquitetos:", err);
+    return NextResponse.json({ ...log, error: err instanceof Error ? err.message : String(err) }, { status: 500 });
+  }
+}

@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { datasDoMes, diaDeEnvio, feriados, pascoa, hojeEmManaus, emRecesso } from "./calendario.ts";
+import { JORNADA, NOTA_TEMPO } from "./jornada.ts";
+import { renderEmail, renderTexto, saudacao, personaliza, linkComUtm } from "./render.ts";
+import { juntaDestinatarios } from "./destinatarios.ts";
+import { linkSair, linksUtil, confere, deB64url, assina } from "./links.ts";
+
+test("Páscoa e feriados móveis", () => {
+  assert.equal(pascoa(2027).toISOString().slice(0, 10), "2027-03-28");
+  const f = feriados(2027);
+  assert.ok(f.has("2027-02-09"), "terça de Carnaval");
+  assert.ok(f.has("2027-05-27"), "Corpus Christi");
+  assert.ok(feriados(2026).has("2026-12-08"), "Conceição, padroeira de Manaus");
+});
+
+test("só terça e quinta, sem feriado e fora do recesso", () => {
+  assert.equal(diaDeEnvio("2026-12-10"), true); // quinta
+  assert.equal(diaDeEnvio("2026-12-08"), false); // terça, feriado em Manaus
+  assert.equal(diaDeEnvio("2026-12-09"), false); // quarta
+  assert.equal(diaDeEnvio("2026-12-22"), false); // recesso
+  assert.ok(emRecesso("2027-01-05") && !emRecesso("2027-01-06"));
+});
+
+test("datas de dezembro/2026 e janeiro/2027", () => {
+  assert.deepEqual(datasDoMes("2026-12"), ["2026-12-10", "2026-12-15", "2026-12-17"]);
+  assert.deepEqual(datasDoMes("2027-01"), ["2027-01-07", "2027-01-12", "2027-01-14", "2027-01-19", "2027-01-21", "2027-01-26", "2027-01-28"]);
+  assert.ok(!datasDoMes("2027-02").includes("2027-02-09"));
+});
+
+test("hoje em Manaus vira o dia às 4h UTC", () => {
+  assert.equal(hojeEmManaus(new Date("2026-12-10T03:59:00Z")), "2026-12-09");
+  assert.equal(hojeEmManaus(new Date("2026-12-10T04:00:00Z")), "2026-12-10");
+});
+
+test("a jornada cobre dezembro e janeiro, sem slug nem ordem repetidos", () => {
+  assert.ok(JORNADA.length >= 10);
+  assert.equal(new Set(JORNADA.map((e) => e.slug)).size, JORNADA.length);
+  assert.equal(new Set(JORNADA.map((e) => e.ordem)).size, JORNADA.length);
+});
+
+// Regras da marca (vault 02 Marca). Um texto novo que fure uma delas quebra o teste.
+const PROIBIDO = [
+  /\bMDF\b/i, /papel de parede/i, /\bgesso\b/i, /\bPVC\b(?! com)/, /cer[aâ]mica/i, /porcelanato/i,
+  /mais caro/i, /custa mais/i, /workshop/i, /\bcurso\b/i, /AM2026\d+/, /quase n[aã]o absorve/i,
+  /ORB-004|Louro Frei[jó]/i, /ORB-011|Carvalho Branco/i, /\bn[oó]s instalamos\b/i, /instalador oficial/i,
+  /estamos ansiosos/i, /ficamos [àa] disposi[cç][aã]o/i, /n[aã]o hesite/i, /comiss[aã]o/i, /\d+\s?%\s*de\s*(comiss|desconto)/i,
+  /manual t[eé]cnico/i, /Painel Flex[ií]vel Fibra de Bambu/, /Painel Flex[ií]vel de Fibra/i, /Placa Flex[ií]vel/i,
+];
+
+test("nenhum e-mail fere as regras da marca", () => {
+  for (const e of JORNADA) {
+    const tudo = [e.assunto, e.preview, e.titulo, ...e.paragrafos, ...(e.lista ?? []), e.imagem?.legenda ?? "", e.cta.texto].join(" \n ");
+    for (const re of PROIBIDO) {
+      // "PVC" aparece só como nome de camada na composição (ficha técnica): permitido nesse e-mail.
+      if (String(re) === String(/\bPVC\b(?! com)/) && e.slug === "cinco-milimetros") continue;
+      assert.ok(!re.test(tudo), `${e.slug} fere ${re}`);
+    }
+  }
+});
+
+test("PFB por extenso em todo e-mail, travessão fora de assunto e prévia, asterisco com nota", () => {
+  for (const e of JORNADA) {
+    const corpo = e.paragrafos.join(" ") + (e.lista ?? []).join(" ");
+    assert.ok(corpo.includes("Painel Flexível em Fibra de Bambu (PFB)"), `${e.slug}: PFB por extenso`);
+    assert.ok(!/[—–]/.test(e.assunto + e.preview), `${e.slug}: travessão no assunto/prévia`);
+    assert.ok(e.assunto.length <= 60, `${e.slug}: assunto longo (${e.assunto.length})`);
+    if (/horas\*/.test(corpo)) assert.equal(e.nota, NOTA_TEMPO, `${e.slug}: falta a nota do asterisco`);
+  }
+});
+
+test("HTML: marcadores trocados, link de saída, UTM e pré-contato", () => {
+  const e = JORNADA[0];
+  const html = personaliza(renderEmail(e), "Ana Letícia Miranzi (MIRANZI ARQUITETURA)", { sair: "https://x/sair", utilSim: "https://x/s", utilNao: "https://x/n" });
+  assert.ok(html.includes("Oi, Ana!"));
+  assert.ok(html.includes("https://x/sair") && html.includes("Sair da lista"));
+  assert.ok(!/\{\{[A-Z_]+\}\}/.test(html), "sobrou marcador");
+  assert.ok(html.includes("utm_campaign=por-que-existimos"));
+  assert.equal(linkComUtm("/?contato", "x"), "https://orbitalrevestimentos.com.br/?contato&utm_source=email&utm_medium=arquitetos&utm_campaign=x");
+  const texto = renderTexto(JORNADA[1]);
+  assert.ok(texto.includes("- ") && texto.includes("{{SAIR_URL}}"));
+});
+
+test("saudação: pessoa, escritório, vazio", () => {
+  assert.equal(saudacao("MARIA souza"), "Oi, Maria!");
+  assert.equal(saudacao("Creatio Arquitetura"), "Olá!");
+  assert.equal(saudacao("Studio L3"), "Olá!");
+  assert.equal(saudacao(""), "Olá!");
+  assert.equal(saudacao(null), "Olá!");
+  assert.equal(saudacao("Ágatha Brigitt"), "Oi, Ágatha!");
+});
+
+test("destinatários: um por e-mail, sem bloqueados nem inválidos", () => {
+  const r = juntaDestinatarios(
+    [[{ email: "A@x.com ", nome: "Ana" }, { email: "sem-arroba", nome: "X" }], [{ email: "a@x.com", nome: "Outra" }, { email: "b@x.com", nome: null }, { email: "c@x.com", nome: "C" }]],
+    new Set(["c@x.com"]),
+  );
+  assert.deepEqual(r, [{ email: "a@x.com", nome: "Ana" }, { email: "b@x.com", nome: null }]);
+});
+
+test("links assinados: sair e útil", () => {
+  const s = "segredo";
+  const u = new URL(linkSair(s, "Ana@X.com"));
+  assert.equal(deB64url(u.searchParams.get("e")), "ana@x.com");
+  assert.ok(confere(s, u.searchParams.get("t"), "sair", "ana@x.com"));
+  assert.ok(!confere(s, u.searchParams.get("t"), "sair", "outra@x.com"));
+  assert.ok(!confere("outro", u.searchParams.get("t"), "sair", "ana@x.com"));
+  const { utilSim, utilNao } = linksUtil(s, "f1", "ana@x.com");
+  assert.ok(utilSim.endsWith("&v=1") && utilNao.endsWith("&v=0"));
+  assert.ok(utilSim.includes(`t=${assina(s, "util", "f1", "ana@x.com")}`));
+});

@@ -112,8 +112,25 @@ export function renderEmail(e: EmailArquiteto): string {
     <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${TEXTO};font-family:Arial,Helvetica,sans-serif;">${ANCORA}</p>
     <p style="margin:0;font-size:13px;line-height:1.6;color:${AZUL};font-family:Georgia,'Times New Roman',serif;font-style:italic;">${ASSINATURA_FRASE}</p>
   </td></tr>
-  <tr><td style="padding:18px 36px 26px;background:${CREME};">
-    <p style="margin:0;font-size:11px;line-height:1.6;color:${CINZA};font-family:Arial,Helvetica,sans-serif;">Você recebe este e-mail porque trabalha com arquitetura, interiores ou obra e está na base de contatos profissionais da Orbital Revestimentos, em Manaus. Responda este e-mail para falar com a gente. Não quer mais receber? <a href="{{SAIR_URL}}" style="color:${CINZA};text-decoration:underline;">Sair da lista</a>.</p>
+  <tr><td align="center" style="padding:30px 36px 32px;">
+    <p style="margin:0 0 14px;font-size:15px;color:${TEXTO};font-family:Arial,Helvetica,sans-serif;">Este e-mail foi útil para você?</p>
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td style="padding:0 6px;"><a href="{{UTIL_SIM}}" style="display:inline-block;border:1px solid #CFCBC2;border-radius:999px;padding:10px 26px;font-size:14px;color:${AZUL};text-decoration:none;font-family:Arial,Helvetica,sans-serif;">Útil</a></td>
+      <td style="padding:0 6px;"><a href="{{UTIL_NAO}}" style="display:inline-block;border:1px solid #CFCBC2;border-radius:999px;padding:10px 26px;font-size:14px;color:${AZUL};text-decoration:none;font-family:Arial,Helvetica,sans-serif;">Pouco útil</a></td>
+    </tr></table>
+  </td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;margin-top:12px;background:${AZUL};">
+  <tr><td style="padding:28px 36px 30px;">
+    <img src="${LOGO}" width="120" height="38" alt="Orbital Revestimentos" style="display:block;border:0;width:120px;height:38px;margin:0 0 18px;">
+    <p style="margin:0 0 14px;font-size:12px;line-height:1.7;color:rgba(255,255,255,0.78);font-family:Arial,Helvetica,sans-serif;">Orbital Revestimentos<br>CNPJ 58.013.651/0001-04<br>Manaus, Amazonas</p>
+    <p style="margin:0 0 14px;font-size:12px;line-height:2;color:rgba(255,255,255,0.78);font-family:Arial,Helvetica,sans-serif;">
+      <a href="${SITE}" style="color:#ffffff;text-decoration:underline;">Site</a> &middot;
+      <a href="https://www.instagram.com/orbitalrevestimentos/" style="color:#ffffff;text-decoration:underline;">Instagram</a> &middot;
+      <a href="${SITE}/privacidade" style="color:#ffffff;text-decoration:underline;">Privacidade</a> &middot;
+      <a href="{{SAIR_URL}}" style="color:#ffffff;text-decoration:underline;">Sair da lista</a>
+    </p>
+    <p style="margin:0;font-size:11px;line-height:1.6;color:rgba(255,255,255,0.55);font-family:Arial,Helvetica,sans-serif;">Você recebe este e-mail por trabalhar com arquitetura, interiores ou obra em Manaus. Responda para falar com a gente.</p>
   </td></tr>
 </table>
 </td></tr>
@@ -151,7 +168,18 @@ export function saudacao(nome: string | null | undefined): string {
   return `Oi, ${bonito}!`;
 }
 
+/** Links de uma pessoa: sair da lista e a pergunta "foi útil?". */
+export interface LinksPessoa {
+  sair: string;
+  utilSim: string;
+  utilNao: string;
+}
+
 /** Troca os marcadores por pessoa. */
-export function personaliza(modelo: string, nome: string | null | undefined, sairUrl: string): string {
-  return modelo.replaceAll("{{SAUDACAO}}", escapa(saudacao(nome))).replaceAll("{{SAIR_URL}}", sairUrl);
+export function personaliza(modelo: string, nome: string | null | undefined, links: LinksPessoa): string {
+  return modelo
+    .replaceAll("{{SAUDACAO}}", escapa(saudacao(nome)))
+    .replaceAll("{{SAIR_URL}}", links.sair)
+    .replaceAll("{{UTIL_SIM}}", links.utilSim)
+    .replaceAll("{{UTIL_NAO}}", links.utilNao);
 }

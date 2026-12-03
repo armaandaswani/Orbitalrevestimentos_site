@@ -1,0 +1,220 @@
+/**
+ * Lado servidor dos e-mails aos arquitetos: monta a fila do mês, manda a
+ * revisão ao dono, aplica a aprovação por silêncio e envia o e-mail do dia.
+ * Chamado pelo cron diário (/api/cron/emails-arquitetos) e pelas rotas de
+ * aprovação. Regras de calendário em ./calendario.ts.
+ */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Resend } from "resend";
+import { JORNADA } from "./jornada.ts";
+import { renderEmail, renderTexto, personaliza, SITE } from "./render.ts";
+import { datasDoMes, dataCurta, nomeDoMes, DIA_APROVACAO_SILENCIOSA, PRIMEIRO_DIA_DE_ENVIO } from "./calendario.ts";
+import { juntaDestinatarios, type Contato } from "./destinatarios.ts";
+import { linkSair, linksUtil } from "./links.ts";
+
+export const REMETENTE = "Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>";
+
+/** Silêncio só vale como aprovação se a revisão foi enviada há pelo menos 72 h. */
+const JANELA_MINIMA_MS = 72 * 3600e3;
+
+export interface Mes {
+  mes: string;
+  token: string;
+  revisao_enviada_em: string | null;
+  lembrete_enviado_em: string | null;
+  aprovado_em: string | null;
+  aprovado_por: "dono" | "silencio" | null;
+}
+
+export interface ItemFila {
+  id: string;
+  mes: string;
+  slug: string;
+  envio_em: string;
+  assunto: string;
+  preview: string;
+  html: string;
+  texto: string;
+  status: "na_fila" | "retirado" | "enviando" | "enviado" | "falhou";
+  enviados: number;
+  falhas: number;
+}
+
+export async function lerMes(db: SupabaseClient, mes: string): Promise<Mes | null> {
+  const { data, error } = await db.from("arq_email_meses").select("*").eq("mes", mes).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data as Mes | null;
+}
+
+export async function itensDoMes(db: SupabaseClient, mes: string): Promise<ItemFila[]> {
+  const { data, error } = await db.from("arq_email_fila").select("*").eq("mes", mes).order("envio_em");
+  if (error) throw new Error(error.message);
+  return (data ?? []) as ItemFila[];
+}
+
+/**
+ * Monta a fila de um mês: uma data de envio (ter/qui) para cada próximo
+ * e-mail da jornada que ainda não saiu. Idempotente: se o mês já existe,
+ * devolve o que está lá. E-mails retirados em meses anteriores voltam para a
+ * jornada (o dono tirou da fila daquele mês, não da jornada).
+ */
+export async function montarMes(db: SupabaseClient, mes: string, aPartirDe?: string): Promise<{ mes: Mes; itens: ItemFila[]; faltaram: number }> {
+  const existente = await lerMes(db, mes);
+  if (existente) return { mes: existente, itens: await itensDoMes(db, mes), faltaram: 0 };
+
+  const { error: e1 } = await db.from("arq_email_meses").insert({ mes });
+  if (e1) throw new Error(e1.message);
+
+  await db.from("arq_email_fila").delete().eq("status", "retirado").neq("mes", mes);
+  const { data: usados, error: e2 } = await db.from("arq_email_fila").select("slug");
+  if (e2) throw new Error(e2.message);
+  const jaUsados = new Set((usados ?? []).map((u: { slug: string }) => u.slug));
+  const proximos = JORNADA.filter((e) => !jaUsados.has(e.slug)).sort((a, b) => a.ordem - b.ordem);
+
+  const datas = datasDoMes(mes, aPartirDe);
+  const linhas = datas.slice(0, proximos.length).map((envio_em, i) => {
+    const e = proximos[i];
+    return { mes, slug: e.slug, envio_em, assunto: e.assunto, preview: e.preview, html: renderEmail(e), texto: renderTexto(e) };
+  });
+  if (linhas.length) {
+    const { error: e3 } = await db.from("arq_email_fila").insert(linhas);
+    if (e3) throw new Error(e3.message);
+  }
+  return { mes: (await lerMes(db, mes))!, itens: await itensDoMes(db, mes), faltaram: Math.max(0, datas.length - proximos.length) };
+}
+
+export function linkRevisao(m: Mes): string {
+  return `${SITE}/api/emails-arquitetos/mes?m=${m.mes}&t=${m.token}`;
+}
+
+/** E-mail de revisão do mês para o dono (dia 2) ou o lembrete (dia 4). */
+export function htmlRevisao(m: Mes, itens: ItemFila[], destinatarios: number, faltaram: number, lembrete: boolean): { assunto: string; html: string } {
+  const ativos = itens.filter((i) => i.status !== "retirado");
+  const nome = nomeDoMes(m.mes);
+  const assunto = lembrete
+    ? `Lembrete: os e-mails de ${nome} aos arquitetos saem no dia ${DIA_APROVACAO_SILENCIOSA}`
+    : `E-mails aos arquitetos de ${nome}: ${ativos.length} na fila`;
+  const linhas = ativos
+    .map(
+      (i) => `<tr>
+  <td style="padding:12px 0;border-bottom:1px solid #eee;font:13px Arial,sans-serif;color:#74777f;white-space:nowrap;vertical-align:top;">${dataCurta(i.envio_em)}</td>
+  <td style="padding:12px 0 12px 14px;border-bottom:1px solid #eee;font:15px Arial,sans-serif;color:#0B1F45;vertical-align:top;"><strong>${i.assunto}</strong><br><span style="font-size:13px;color:#43474e;">${i.preview}</span><br>
+  <a href="${SITE}/api/emails-arquitetos/ver?id=${i.id}&t=${m.token}" style="font-size:13px;color:#2347A0;">Ver o e-mail</a></td>
+</tr>`,
+    )
+    .join("");
+  const aviso = faltaram
+    ? `<p style="font:14px Arial,sans-serif;color:#92400e;background:#fef3c7;padding:10px 12px;">Faltam ${faltaram} e-mail(s) escritos para completar o mês. Peça a próxima leva da jornada.</p>`
+    : "";
+  const html = `<!DOCTYPE html><html lang="pt-BR"><body style="margin:0;background:#EFEDE8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;"><tr><td style="padding:28px 30px;">
+<p style="margin:0 0 6px;font:11px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#2347A0;font-weight:700;">E-mails aos arquitetos · ${nome}</p>
+<h1 style="margin:0 0 14px;font:normal 24px Georgia,serif;color:#0B1F45;">${ativos.length} e-mails na fila, para ${destinatarios} pessoas</h1>
+<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem às terças e quintas, às 10h. Se estiver tudo certo, aprove o mês. Se não fizer nada, a fila sai sozinha a partir do dia ${DIA_APROVACAO_SILENCIOSA}. Para tirar um e-mail, abra a revisão.</p>
+${aviso}
+<p style="margin:0 0 22px;"><a href="${linkRevisao(m)}" style="display:inline-block;background:#0B1F45;color:#fff;text-decoration:none;padding:13px 22px;font:700 13px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;">Revisar e aprovar o mês</a></p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhas}</table>
+</td></tr></table></td></tr></table></body></html>`;
+  return { assunto, html };
+}
+
+export async function destinatarios(db: SupabaseClient): Promise<Contato[]> {
+  const [aniv, parc, sairam, perm] = await Promise.all([
+    db.from("aniversarios").select("ref, nome, email").eq("ativo", true).not("email", "is", null),
+    db.from("partners").select("name, email").eq("status", "active").not("email", "is", null),
+    db.from("arq_email_descadastros").select("email"),
+    db.from("relacionamento_permissoes").select("pessoa_ref").eq("pode_email", false),
+  ]);
+  for (const r of [aniv, parc, sairam, perm]) if (r.error) throw new Error(r.error.message);
+  const semEmail = new Set((perm.data ?? []).map((p: { pessoa_ref: string }) => p.pessoa_ref));
+  const bloqueados = new Set((sairam.data ?? []).map((s: { email: string }) => s.email.toLowerCase()));
+  const listaAniv = (aniv.data ?? [])
+    .filter((a: { ref: string | null }) => !a.ref || !semEmail.has(a.ref))
+    .map((a: { nome: string; email: string }) => ({ email: a.email, nome: a.nome }));
+  const listaParc = (parc.data ?? []).map((p: { name: string; email: string }) => ({ email: p.email, nome: p.name }));
+  return juntaDestinatarios([listaAniv, listaParc], bloqueados);
+}
+
+/** O mês está liberado para enviar hoje? Aplica a aprovação por silêncio. */
+export async function liberado(db: SupabaseClient, m: Mes, hoje: string, agora = new Date()): Promise<boolean> {
+  if (m.aprovado_em) return true;
+  const dia = Number(hoje.slice(8, 10));
+  const revisaoHa = m.revisao_enviada_em ? agora.getTime() - new Date(m.revisao_enviada_em).getTime() : -1;
+  if (dia >= DIA_APROVACAO_SILENCIOSA && revisaoHa >= JANELA_MINIMA_MS) {
+    const { error } = await db.from("arq_email_meses").update({ aprovado_em: agora.toISOString(), aprovado_por: "silencio" }).eq("mes", m.mes).is("aprovado_em", null);
+    if (error) throw new Error(error.message);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Envia o e-mail marcado para hoje. Reserva cada destinatário numa linha de
+ * arq_email_envios antes de mandar: se o cron rodar de novo, ninguém recebe
+ * duas vezes. Lotes de 100 pela API de lote da Resend.
+ */
+export async function enviarDoDia(db: SupabaseClient, resend: Resend, segredo: string, hoje: string, replyTo: string) {
+  const { data: item, error } = await db.from("arq_email_fila").select("*").eq("envio_em", hoje).in("status", ["na_fila", "enviando"]).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!item) return { enviado: false, motivo: "nada para hoje" };
+  const it = item as ItemFila;
+  const m = await lerMes(db, it.mes);
+  if (!m || !(await liberado(db, m, hoje))) return { enviado: false, motivo: "mês não aprovado" };
+
+  await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
+  const lista = await destinatarios(db);
+  const { data: reservados, error: eR } = await db
+    .from("arq_email_envios")
+    .upsert(lista.map((c) => ({ fila_id: it.id, email: c.email, nome: c.nome })), { onConflict: "fila_id,email", ignoreDuplicates: true })
+    .select("email, nome");
+  if (eR) throw new Error(eR.message);
+
+  const fila = (reservados ?? []) as Contato[];
+  let ok = 0;
+  let falhas = 0;
+  for (let i = 0; i < fila.length; i += 100) {
+    const lote = fila.slice(i, i + 100);
+    const payload = lote.map((c) => {
+      const sair = linkSair(segredo, c.email);
+      const links = { sair, ...linksUtil(segredo, it.id, c.email) };
+      return {
+        from: REMETENTE,
+        to: c.email,
+        replyTo,
+        subject: it.assunto,
+        html: personaliza(it.html, c.nome, links),
+        text: personaliza(it.texto, c.nome, links),
+        headers: {
+          "List-Unsubscribe": `<${sair}>, <mailto:${replyTo}?subject=Sair%20da%20lista>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        },
+      };
+    });
+    const { data, error: eS } = await resend.batch.send(payload);
+    const ids = (data as { data?: { id: string }[] } | null)?.data ?? [];
+    if (eS || ids.length !== lote.length) {
+      falhas += lote.length;
+      await db.from("arq_email_envios").update({ status: "falhou", erro: eS?.message ?? "resposta incompleta" }).eq("fila_id", it.id).in("email", lote.map((c) => c.email));
+      continue;
+    }
+    ok += lote.length;
+    await Promise.all(
+      lote.map((c, k) => db.from("arq_email_envios").update({ status: "enviado", resend_id: ids[k].id }).eq("fila_id", it.id).eq("email", c.email)),
+    );
+  }
+
+  const status = falhas && !ok ? "falhou" : "enviado";
+  await db
+    .from("arq_email_fila")
+    .update({ status, enviados: it.enviados + ok, falhas: it.falhas + falhas, enviado_em: new Date().toISOString() })
+    .eq("id", it.id);
+  return { enviado: ok > 0, assunto: it.assunto, ok, falhas };
+}
+
+/** Mês corrente de envio a partir de hoje ("AAAA-MM-DD" → "AAAA-MM"). */
+export function mesDe(hoje: string): string {
+  return hoje.slice(0, 7);
+}
+
+export { PRIMEIRO_DIA_DE_ENVIO };
