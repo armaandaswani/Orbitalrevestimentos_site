@@ -79,7 +79,7 @@ export const CATALOGO_ESPERA_CARBON: { nome: string; imagem: string; detalhe?: s
  * humanizer; o teste (pfb-carbon.test.mjs) barra os termos vetados.
  */
 export const TEXTOS = {
-  rotulo: "Core Carbon",
+  rotulo: "Tecnologia Bambu Carbon",
   nome: "PFB Luxury",
   abertura: {
     frases: [

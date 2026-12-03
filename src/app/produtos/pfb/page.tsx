@@ -3,7 +3,7 @@ import TecnologiaPfb from "@/components/pfb-tecnologia/TecnologiaPfb";
 
 const SITE = "https://orbitalrevestimentos.com.br";
 const DESCRICAO =
-  "Painel Flexível em Fibra de Bambu (PFB): placa de 5 mm para paredes e tetos internos, pensada para o clima de Manaus. Escolha entre o PFB Prime, em pronta-entrega, e o PFB Luxury, com o Core Carbon.";
+  "Painel Flexível em Fibra de Bambu (PFB): placa de 5 mm para paredes e tetos internos, pensada para o clima de Manaus. Escolha entre o PFB Prime, em pronta-entrega, e o PFB Luxury, com a tecnologia Bambu Carbon.";
 const IMAGEM_OG = {
   url: "/images/og/pfb-tecnologia.jpg",
   width: 1200,

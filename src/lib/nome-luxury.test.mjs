@@ -29,6 +29,13 @@ test("nenhum texto do site diz 'PFB Carbon'", () => {
   assert.deepEqual(achados, []);
 });
 
+// Dono, 02/12/2026: "Core carbon não, não faz sentido, moramos no Brasil, aqui se usa português.
+// Tem a tecnologia Bambu Carbon."
+test("a tecnologia do Luxury é 'Bambu Carbon', nunca 'Core Carbon'", () => {
+  const achados = lista.filter((f) => /core carbon/i.test(fs.readFileSync(f, "utf8"))).map((f) => path.relative(RAIZ, f));
+  assert.deepEqual(achados, []);
+});
+
 test("nenhum link aponta para os endereços velhos", () => {
   const velho = /["'`](\/pfb-carbon|\/techstone|\/produtos\/pfb\/catalogo)(["'`/?#])/;
   const achados = lista

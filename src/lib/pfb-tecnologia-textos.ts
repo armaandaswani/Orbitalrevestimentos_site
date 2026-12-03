@@ -42,7 +42,7 @@ export const TEXTOS_TECNOLOGIA = {
   luxury: {
     nome: "PFB Luxury",
     situacao: "Em chegada · lista de espera",
-    resumo: "Cinco madeiras com o Core Carbon: substrato em fibra de bambu carbonizado e SPC dos dois lados.",
+    resumo: "Cinco madeiras com a tecnologia Bambu Carbon: substrato em fibra de bambu carbonizado e SPC dos dois lados.",
     medida: "Placa de 1,20 × 2,80 m · 5 mm",
     ver: "Ver o PFB Luxury",
     alt: "Placa do PFB Luxury em corte, com o miolo escuro de fibra de bambu carbonizado",

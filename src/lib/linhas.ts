@@ -75,7 +75,7 @@ export const PRODUTOS: ProdutoOrbital[] = [
       },
       {
         slug: "luxury", nome: "PFB Luxury", situacao: "em-breve",
-        resumo: "Cinco madeiras com o Core Carbon: substrato em fibra de bambu carbonizado e SPC dos dois lados.",
+        resumo: "Cinco madeiras com a tecnologia Bambu Carbon: substrato em fibra de bambu carbonizado e SPC dos dois lados.",
         href: ROTAS.luxury, catalogo: CATALOGOS.luxury,
         imagem: { src: FOTO_MIOLO.estudio.src, alt: TEXTOS_CARBON.numeros.alt },
       },
