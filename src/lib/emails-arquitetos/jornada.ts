@@ -55,7 +55,7 @@ export const NOTA_TEMPO = "*É uma média e varia de projeto para projeto.";
 
 /** Abre o pré-contato do site (perfil "Sou arquiteto"), que leva à Ste com tudo anotado. */
 const VISITA = "/?contato";
-const CATALOGO = "/produtos/pfb/catalogo";
+const CATALOGO = "/catalogo/prime";
 const CATALOGO_LINK = `<a href="https://orbitalrevestimentos.com.br${CATALOGO}?utm_source=email&amp;utm_medium=arquitetos" style="color:#2347A0;">catálogo</a>`;
 
 export const JORNADA: EmailArquiteto[] = [
@@ -86,7 +86,7 @@ export const JORNADA: EmailArquiteto[] = [
       "A primeira coisa que se nota no <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> é o peso. Uma placa de 1,20 × 2,90 m tem cerca de 11 kg e 5 mm de espessura.",
       "Por dentro são cinco camadas. Na base, o substrato em fibra de bambu. Por cima, o adesivo de alta aderência, a película com a impressão do mármore ou da madeira e a película protetora.",
       "Na especificação, isso quer dizer:",
-      "Na ficha técnica, a resistência à flexão é de 72,3 MPa e a absorção de água foi de 0,2% em 48 horas, em ensaio. Cada modelo do catálogo tem a textura para baixar e usar direto no render.",
+      "Na ficha técnica do PFB Prime, a linha em pronta-entrega, a resistência à flexão é de 72,3 MPa e a absorção de água foi de 0,2% em 48 horas, em ensaio. Cada modelo do catálogo tem a textura para baixar e usar direto no render.",
       "Se precisar de algum número para um projeto específico, é só responder este e-mail.",
     ],
     lista: [
@@ -173,7 +173,7 @@ export const JORNADA: EmailArquiteto[] = [
       legenda: "Cozinha · Calacatta Michelangelo (linha Brilliance)",
     },
     paragrafos: [
-      "Manaus é úmida o ano todo. Foi por isso que escolhemos o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong>: ele é resistente a água, umidade, mofo e cupim. Em ensaio, a absorção de água foi de 0,2% em 48 horas.",
+      "Manaus é úmida o ano todo. Foi por isso que escolhemos o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong>: ele é resistente a água, umidade, mofo e cupim. Em ensaio, o PFB Prime, a linha em pronta-entrega, teve absorção de água de 0,2% em 48 horas.",
       "Nas obras entregues, ele está em lugares como estes:",
       "A limpeza do dia a dia é com pano úmido.",
       "Tem um lavabo ou um banheiro no próximo projeto? Responda este e-mail que eu lhe mostro outros parecidos.",
@@ -216,7 +216,7 @@ export const JORNADA: EmailArquiteto[] = [
     preview: "Como escolher entre as linhas Classic, Brilliance e Elegance para cada ambiente.",
     titulo: "Três linhas, doze modelos",
     paragrafos: [
-      "O <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> tem três linhas, e cada uma combina com um tipo de projeto.",
+      "O <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> Prime, a versão em pronta-entrega, tem três linhas, e cada uma combina com um tipo de projeto.",
       `Tela e foto mostram bem o desenho da pedra e da madeira. Cor e brilho reais se confirmam na placa. Por isso as amostras vão até o seu escritório, e cada modelo do ${CATALOGO_LINK} tem a textura para baixar e usar no render.`,
       "Qual linha combina com o projeto que está na sua mesa agora? Me responde que eu separo as amostras certas.",
     ],
