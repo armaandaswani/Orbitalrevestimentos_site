@@ -120,20 +120,25 @@ ${aviso}
 }
 
 export async function destinatarios(db: SupabaseClient): Promise<Contato[]> {
-  const [aniv, parc, sairam, perm] = await Promise.all([
+  const [aniv, parc, extra, sairam, perm] = await Promise.all([
     db.from("aniversarios").select("ref, nome, email").eq("ativo", true).not("email", "is", null),
     db.from("partners").select("name, email").eq("status", "active").not("email", "is", null),
+    // Profissionais sem aniversário na base (a tabela `aniversarios` exige a data).
+    db.from("arq_email_contatos").select("ref, nome, email"),
     db.from("arq_email_descadastros").select("email"),
     db.from("relacionamento_permissoes").select("pessoa_ref").eq("pode_email", false),
   ]);
-  for (const r of [aniv, parc, sairam, perm]) if (r.error) throw new Error(r.error.message);
+  for (const r of [aniv, parc, extra, sairam, perm]) if (r.error) throw new Error(r.error.message);
   const semEmail = new Set((perm.data ?? []).map((p: { pessoa_ref: string }) => p.pessoa_ref));
   const bloqueados = new Set((sairam.data ?? []).map((s: { email: string }) => s.email.toLowerCase()));
   const listaAniv = (aniv.data ?? [])
     .filter((a: { ref: string | null }) => !a.ref || !semEmail.has(a.ref))
     .map((a: { nome: string; email: string }) => ({ email: a.email, nome: a.nome }));
   const listaParc = (parc.data ?? []).map((p: { name: string; email: string }) => ({ email: p.email, nome: p.name }));
-  return juntaDestinatarios([listaAniv, listaParc], bloqueados);
+  const listaExtra = (extra.data ?? [])
+    .filter((c: { ref: string | null }) => !c.ref || !semEmail.has(c.ref))
+    .map((c: { nome: string | null; email: string }) => ({ email: c.email, nome: c.nome }));
+  return juntaDestinatarios([listaAniv, listaParc, listaExtra], bloqueados);
 }
 
 /** O mês está liberado para enviar hoje? Aplica a aprovação por silêncio. */

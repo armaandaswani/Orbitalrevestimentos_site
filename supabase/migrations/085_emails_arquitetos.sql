@@ -70,3 +70,15 @@ alter table arq_email_fila enable row level security;
 alter table arq_email_envios enable row level security;
 alter table arq_email_descadastros enable row level security;
 alter table arq_email_votos enable row level security;
+
+-- 086 (02/12/2026): profissionais sem aniversário (ex.: achados na rede de
+-- outras lojas) também recebem. A tabela `aniversarios` exige dia e mês.
+create table if not exists arq_email_contatos (
+  email text primary key,
+  nome text,
+  ref text,
+  instagram text,
+  fonte text,
+  created_at timestamptz not null default now()
+);
+alter table arq_email_contatos enable row level security;
