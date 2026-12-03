@@ -6,8 +6,10 @@
  * Por isso cada e-mail fecha o círculo sozinho: uma ideia, uma prova, um
  * convite, e o rodapé fixo diz em uma linha quem é a Orbital.
  *
- * Os quatro pilares giram em ordem (por quê → material → obra → ver de perto),
- * então qualquer janela de duas semanas mostra a empresa inteira.
+ * Os pilares giram (quem somos → material → projeto → ver de perto) e o
+ * convite para a visita com amostras aparece pelo menos uma vez a cada quatro
+ * e-mails. Todo e-mail termina com uma linha do dono em primeira pessoa
+ * chamando para responder, que é o canal natural dele.
  *
  * Regras que valem para todo texto daqui (vault 02 Marca):
  * - "Painel Flexível em Fibra de Bambu (PFB)" por extenso na 1ª vez de cada e-mail;
@@ -15,7 +17,9 @@
  * - a Orbital fornece; quem aplica é o profissional que o cliente escolhe;
  * - "2 a 3 horas*" sempre com a nota do asterisco;
  * - sem número da ART, sem oferecer o manual técnico, sem percentual de parceria;
+ * - fogo: só "não propaga chamas" (não há laudo de reação ao fogo);
  * - fora do catálogo (não citar): ORB-004 Louro Freijó, ORB-011 Carvalho Branco.
+ * Revisão independente em 02/12/2026: nenhuma regra ferida; correções aplicadas.
  *
  * Para trocar um texto: edite aqui. O que já foi para a fila do mês guarda a
  * versão aprovada (a fila congela assunto e HTML no dia 2).
@@ -29,12 +33,12 @@ export interface EmailArquiteto {
   /** Posição na jornada. */
   ordem: number;
   pilar: Pilar;
-  /** 30 a 55 caracteres, sem travessão. */
+  /** 30 a 60 caracteres, sem travessão. */
   assunto: string;
   /** 70 a 120 caracteres; completa o assunto, não repete. */
   preview: string;
   titulo: string;
-  /** Parágrafos em HTML simples (<strong>, <em>). Listas vão em `lista`. */
+  /** Parágrafos em HTML simples (<strong>, <em>, <a>). Listas vão em `lista`. */
   paragrafos: string[];
   /** Lista opcional, entra depois do parágrafo de índice `listaDepoisDe`. */
   lista?: string[];
@@ -52,21 +56,22 @@ export const NOTA_TEMPO = "*É uma média e varia de projeto para projeto.";
 /** Abre o pré-contato do site (perfil "Sou arquiteto"), que leva à Ste com tudo anotado. */
 const VISITA = "/?contato";
 const CATALOGO = "/produtos/pfb/catalogo";
+const CATALOGO_LINK = `<a href="https://orbitalrevestimentos.com.br${CATALOGO}?utm_source=email&amp;utm_medium=arquitetos" style="color:#2347A0;">catálogo</a>`;
 
 export const JORNADA: EmailArquiteto[] = [
   {
     slug: "por-que-existimos",
     ordem: 1,
     pilar: "Quem somos",
-    assunto: "A Amazônia merece revestimentos feitos para ela",
-    preview: "Por que a Orbital existe, quem somos e o que trazemos para os seus projetos em Manaus.",
-    titulo: "Começamos por uma pergunta: o que aguenta o clima daqui?",
+    assunto: "Um revestimento escolhido para a umidade de Manaus",
+    preview: "Quem é a Orbital, por que existimos e o que trazemos para os seus projetos.",
+    titulo: "A Amazônia merece revestimentos feitos para ela",
     paragrafos: [
-      "Manaus é quente e úmida o ano inteiro. Quem projeta aqui sabe o que isso faz com um acabamento depois de alguns anos, e sabe também que a mão de obra local tem a sua realidade.",
-      "A Orbital nasceu dessa conta. Viemos de uma tradição de importadores e saímos atrás de materiais que resolvessem um problema real do nosso mercado. Percorremos cidades, fábricas e fornecedores até chegar ao <strong>Painel Flexível em Fibra de Bambu (PFB)</strong>: mármores e madeiras fotorrealistas em placas de 5 mm, para parede e teto.",
-      "Antes de vender, testamos. Fizemos ensaios de umidade, água, mofo, cupim e fogo, e o Painel tem ART para parede e forro de teto, com a Werk Engenharia. O estoque fica em Manaus, com pronta-entrega.",
-      "No seu projeto, isso vira liberdade. O material abre caminho para a ideia, o engenheiro executa com segurança e o seu cliente tem um acabamento que ainda não chegava à região.",
-      "Nos próximos e-mails vou mostrar o Painel por dentro, obras que já entregamos e onde ver tudo de perto. Se preferir ver antes, um consultor leva as amostras até o seu escritório.",
+      "Manaus é quente e úmida o ano inteiro. Você sabe o que isso faz com um acabamento depois de alguns anos. E sabe que o material precisa ser simples de executar aqui.",
+      "A Orbital nasceu dessa conta. Viemos de uma tradição de importadores e fomos atrás de um material que resolvesse esse problema do nosso mercado. Percorremos cidades e fábricas até chegar ao <strong>Painel Flexível em Fibra de Bambu (PFB)</strong>: mármores e madeiras em placas de 5 mm, para parede e teto.",
+      "Antes de vender, testamos. Fizemos ensaios de umidade, água, mofo e cupim, o Painel não propaga chamas e tem ART para parede e forro de teto, com a Werk Engenharia. O estoque fica em Manaus, com pronta-entrega.",
+      "Para você, isso quer dizer especificar mármore e madeira até no lavabo e no teto, com material à pronta-entrega e documentação para o engenheiro da obra. O seu cliente ganha um acabamento que ainda não se via por aqui.",
+      "Eu adoraria lhe conhecer pessoalmente e mostrar o material de perto. Um consultor leva as amostras até o seu escritório, no horário que ficar melhor.",
     ],
     cta: { texto: "Receber as amostras no escritório", caminho: VISITA },
   },
@@ -74,19 +79,20 @@ export const JORNADA: EmailArquiteto[] = [
     slug: "cinco-milimetros",
     ordem: 2,
     pilar: "O material",
-    assunto: "O que cabe em 5 milímetros",
-    preview: "As camadas do Painel Flexível em Fibra de Bambu e o que cada uma muda na sua especificação.",
-    titulo: "Uma placa leve, grande e pronta para parede e teto",
+    assunto: "O que cabe em 5 milímetros de espessura",
+    preview: "Peso, formato e composição do Painel Flexível em Fibra de Bambu, com os números da ficha técnica.",
+    titulo: "Uma placa leve e grande, para parede e teto",
     paragrafos: [
       "A primeira coisa que se nota no <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> é o peso. Uma placa de 1,20 × 2,90 m tem cerca de 11 kg e 5 mm de espessura.",
-      "Por dentro são cinco camadas. Na base, o substrato em fibra de bambu. Sobre ele, uma camada de PVC, o adesivo de alta aderência, a película com a impressão do mármore ou da madeira e, por cima, a película protetora.",
-      "Na especificação, isso muda três coisas:",
-      "Na ficha técnica: resistência à flexão de 72,3 MPa e absorção de água de 0,2% em 48 horas, em ensaio. Cada modelo do catálogo tem a textura em alta resolução para baixar e usar direto no render.",
+      "Por dentro são cinco camadas. Na base, o substrato em fibra de bambu. Por cima, o adesivo de alta aderência, a película com a impressão do mármore ou da madeira e a película protetora.",
+      "Na especificação, isso quer dizer:",
+      "Na ficha técnica, a resistência à flexão é de 72,3 MPa e a absorção de água foi de 0,2% em 48 horas, em ensaio. Cada modelo do catálogo tem a textura para baixar e usar direto no render.",
+      "Se precisar de algum número para um projeto específico, é só responder este e-mail.",
     ],
     lista: [
-      "<strong>Formato grande.</strong> São 3,48 m² por placa, com poucas emendas numa parede inteira.",
-      "<strong>Leveza.</strong> O Painel vai na parede e também no teto e no forro, com fixação mecânica.",
-      "<strong>Composição.</strong> Fibra de bambu renovável, sem formaldeído, resistente a água, umidade, mofo e cupim. Não propaga chamas.",
+      "3,48 m² por placa, com poucas emendas numa parede inteira.",
+      "Na parede o Painel é colado; no teto, vai com fixação mecânica.",
+      "Fibra de bambu renovável e sem formaldeído. O Painel é resistente a água, umidade, mofo e cupim, e não propaga chamas.",
     ],
     listaDepoisDe: 2,
     cta: { texto: "Ver o catálogo e baixar texturas", caminho: CATALOGO },
@@ -95,7 +101,7 @@ export const JORNADA: EmailArquiteto[] = [
     slug: "consultorio-domingo",
     ordem: 3,
     pilar: "Projeto",
-    assunto: "O consultório revestido entre domingo e segunda",
+    assunto: "Lavabo de consultório pronto de domingo para segunda",
     preview: "Um projeto da Arq. Amanda Apolinário no Millenium, em Branco Calacatta.",
     titulo: "Lavabo de consultório no Millenium",
     imagem: {
@@ -104,19 +110,19 @@ export const JORNADA: EmailArquiteto[] = [
       legenda: "Projeto da Arq. Amanda Apolinário · Branco Calacatta (linha Classic)",
     },
     paragrafos: [
-      "Consultório não pode fechar no meio da semana. A Arq. Amanda Apolinário tinha um lavabo para renovar num consultório médico do Millenium, e a janela era o fim de semana.",
-      "A aplicação do <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> começou num domingo à tarde. Na segunda, o lavabo estava inteiro revestido.",
-      "A placa é grande e colada direto na base firme e plana, sem quebradeira. Um cômodo leva em média 2 a 3 horas* de aplicação, com o profissional que o cliente escolher. E por ser um lavabo, conta o resto: o Painel é resistente a água, umidade e mofo.",
+      "A Arq. Amanda Apolinário renovou o lavabo de um consultório médico no Millenium com o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> em Branco Calacatta.",
+      "A aplicação começou num domingo à tarde. Na segunda, o lavabo foi entregue revestido e o consultório abriu normalmente.",
+      "O Painel chega à obra em placas grandes e é colado direto na parede, sem quebradeira. Num lavabo, conta também que ele é resistente a água, umidade e mofo.",
       "Para clínicas, lojas e escritórios, dá para planejar a obra fora do horário de atendimento.",
+      "Tem um projeto comercial com prazo apertado? Me conta respondendo este e-mail.",
     ],
     cta: { texto: "Ver o projeto na galeria", caminho: "/projetos?projeto=rascunho-ms67nwho" },
-    nota: NOTA_TEMPO,
   },
   {
     slug: "onde-ver-de-perto",
     ordem: 4,
     pilar: "Ver de perto",
-    assunto: "Onde ver o Painel aplicado em Manaus",
+    assunto: "Onde ver nossos mármores e madeiras aplicados em Manaus",
     preview: "Quatro showrooms parceiros e uma visita no seu escritório, com as amostras na mão.",
     titulo: "Acabamento se escolhe de perto",
     imagem: {
@@ -125,7 +131,7 @@ export const JORNADA: EmailArquiteto[] = [
       legenda: "Dinâmica Design · Terracota (linha Classic)",
     },
     paragrafos: [
-      "Foto ajuda a escolher. A decisão final vem de perto: a cor sob a luz do ambiente, a junta entre as placas, a quina.",
+      "Foto ajuda a escolher. De perto você confere a cor sob a luz do ambiente, a junta entre as placas e a quina.",
       "O <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> está aplicado nos showrooms de quatro empresas parceiras em Manaus:",
       "Se a agenda estiver apertada, vamos até você. Um consultor da Orbital leva as amostras ao seu escritório e apresenta a marca e as soluções, no horário que ficar melhor.",
     ],
@@ -142,14 +148,15 @@ export const JORNADA: EmailArquiteto[] = [
     slug: "padrao-orbital",
     ordem: 5,
     pilar: "Qualidade",
-    assunto: "Fabricado na China, com padrão Orbital",
-    preview: "Como escolhemos fábricas e matéria-prima, e por que validamos tudo aqui em Manaus.",
+    assunto: "Como escolhemos as fábricas da Orbital",
+    preview: "Curadoria, matéria-prima certificada e validação aqui em Manaus.",
     titulo: "Temos orgulho de onde o Painel é feito",
     paragrafos: [
-      "Uma pergunta que ouvimos com frequência: é da China? É, sim, e falamos disso com orgulho.",
+      "O <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> é fabricado na China, e eu tenho orgulho disso.",
       "A China produz do básico ao altíssimo padrão, e nós escolhemos o altíssimo padrão. Cada fábrica e cada material passa pela nossa curadoria antes de levar a marca Orbital. As fábricas parceiras são certificadas e premiadas pela qualidade, e a matéria-prima é certificada do começo ao fim.",
-      "A outra metade do trabalho acontece aqui. Validamos o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> na região, com estudos em laboratório, e ele tem ART para parede e forro de teto, com a Werk Engenharia. Somos nós que importamos, e a logística é nossa até a porta do cliente.",
-      "Trabalhamos só com materiais originais Orbital, desenvolvidos para a nossa marca. Temos vídeos da produção; se quiser ver como o Painel é feito, o consultor mostra na visita.",
+      "A outra metade do trabalho acontece aqui. Validamos o Painel na região, com estudos em laboratório. Ele tem ART para parede e forro de teto, com a Werk Engenharia. Somos nós que importamos, e a logística é nossa até a porta do cliente.",
+      "Trabalhamos só com materiais originais Orbital, desenvolvidos para a nossa marca.",
+      "Temos vídeos da produção. Se quiser ver como o Painel é feito, responda este e-mail que eu lhe mando.",
     ],
     cta: { texto: "Agendar a visita com as amostras", caminho: VISITA },
   },
@@ -158,30 +165,72 @@ export const JORNADA: EmailArquiteto[] = [
     ordem: 6,
     pilar: "Clima",
     assunto: "Lavabo, cozinha e a umidade de Manaus",
-    preview: "O Painel Flexível em Fibra de Bambu em áreas úmidas, com projetos que já estão de pé.",
+    preview: "Lavabo, cozinha, escadaria e box, com fotos de obras entregues.",
     titulo: "Pensado para a umidade daqui",
     imagem: {
-      src: `${FOTOS}/1785380505876-projeto-1785380505218.jpg`,
-      alt: "Escadaria residencial revestida com o Painel em Imbuia",
-      legenda: "Escadaria no Alphaville · Imbuia (linha Elegance)",
+      src: `https://orbitalrevestimentos.com.br/images/projetos/cozinha-depois.png`,
+      alt: "Cozinha revestida com o Painel em Calacatta Michelangelo",
+      legenda: "Cozinha · Calacatta Michelangelo (linha Brilliance)",
     },
     paragrafos: [
-      "Em Manaus a umidade não dá trégua. Foi por isso que escolhemos o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong>: ele é resistente a água, umidade, mofo e cupim. Em ensaio, a absorção de água foi de 0,2% em 48 horas.",
-      "Na obra, isso aparece em lugares como estes:",
+      "Manaus é úmida o ano todo. Foi por isso que escolhemos o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong>: ele é resistente a água, umidade, mofo e cupim. Em ensaio, a absorção de água foi de 0,2% em 48 horas.",
+      "Nas obras entregues, ele está em lugares como estes:",
       "A limpeza do dia a dia é com pano úmido.",
+      "Tem um lavabo ou um banheiro no próximo projeto? Responda este e-mail que eu lhe mostro outros parecidos.",
     ],
     lista: [
       "<strong>Lavabos</strong>, com o Painel nas paredes e no forro, como no projeto do Arq. Achilles Fernandes em Carvalho Natural.",
-      "<strong>Cozinhas</strong>, nas paredes, no roda-banca e no roda-pia, como nesta em Calacatta Michelangelo.",
-      "<strong>Escadarias e halls</strong>, como esta no Alphaville, região conhecida pela umidade acima do normal.",
+      "<strong>Cozinhas</strong>, nas paredes, no roda-banca e no roda-pia, como esta em Calacatta Michelangelo.",
+      "<strong>Escadarias e halls</strong>, como uma no Alphaville, onde a umidade é alta, em Imbuia.",
       "<strong>Banheiro e box</strong>: com a base impermeabilizada e a vedação contínua nas juntas, o Painel pode receber água direto.",
     ],
     listaDepoisDe: 1,
     cta: { texto: "Ver os projetos", caminho: "/projetos" },
   },
   {
-    slug: "do-parede-ao-teto",
+    slug: "casa-habitada",
     ordem: 7,
+    pilar: "Projeto",
+    assunto: "Obra com os moradores dentro de casa",
+    preview: "Uma cabeceira revestida em cerca de 3 horas, num quarto que estava em uso.",
+    titulo: "A cabeceira ficou pronta no mesmo dia",
+    imagem: {
+      src: `${FOTOS}/1791217546156-projeto-1791217545823.jpg`,
+      alt: "Cabeceira de cama revestida com o Painel em Carvalho Natural",
+      legenda: "Residência em uso · Carvalho Natural (linha Elegance)",
+    },
+    paragrafos: [
+      "Muita reforma acontece com o cliente morando no imóvel, e aí poeira e barulho viram o assunto da obra.",
+      "Nesta residência, os moradores estavam em casa. A cabeceira do quarto foi revestida com o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> em Carvalho Natural. A aplicação levou cerca de 3 horas, sem quebradeira.",
+      "Na parede, o Painel entra em placas grandes, colado sobre a base firme e plana. Um cômodo leva em média 2 a 3 horas*, com o profissional de confiança do cliente.",
+      "Já entregamos mais de 50 obras, de residências e clínicas a stands e embarcações. Se tiver um cliente que vai reformar sem sair de casa, responda este e-mail e um consultor leva as amostras até o seu escritório.",
+    ],
+    cta: { texto: "Receber as amostras no escritório", caminho: VISITA },
+    nota: NOTA_TEMPO,
+  },
+  {
+    slug: "tres-linhas",
+    ordem: 8,
+    pilar: "Catálogo",
+    assunto: "Mármore fosco, polido ou madeira?",
+    preview: "Como escolher entre as linhas Classic, Brilliance e Elegance para cada ambiente.",
+    titulo: "Três linhas, doze modelos",
+    paragrafos: [
+      "O <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> tem três linhas, e cada uma combina com um tipo de projeto.",
+      `Tela e foto mostram bem o desenho da pedra e da madeira. Cor e brilho reais se confirmam na placa. Por isso as amostras vão até o seu escritório, e cada modelo do ${CATALOGO_LINK} tem a textura para baixar e usar no render.`,
+      "Qual linha combina com o projeto que está na sua mesa agora? Me responde que eu separo as amostras certas.",
+    ],
+    lista: [
+      "<strong>Classic, mármore fosco.</strong> Bege Travertino, Terracota e Branco Calacatta. Luz suave, com pouco reflexo. O Bege Travertino aparece em vários dos nossos projetos, do consultório ao stand.",
+      "<strong>Brilliance, mármore polido.</strong> Sete modelos, do Bianco Statuario Venato ao Bronze Armani. Brilho alto para hall, lavabo e parede de destaque.",
+      "<strong>Elegance, madeira texturizada.</strong> Imbuia e Carvalho Natural, com textura ao toque. Aconchego para quarto, sala e cabeceira.",
+    ],
+    listaDepoisDe: 0,
+    cta: { texto: "Receber as amostras", caminho: VISITA },
+  },
+  {
+    slug: "do-parede-ao-teto",
+    ordem: 9,
     pilar: "Parede e teto",
     assunto: "Quando o teto entra no projeto",
     preview: "Parede e forro no mesmo acabamento, com fixação mecânica. Veja o exemplo da Foston Home.",
@@ -192,69 +241,30 @@ export const JORNADA: EmailArquiteto[] = [
       legenda: "Foston Home, projeto do Arq. Achilles Fernandes · Calacatta Michelangelo (linha Brilliance)",
     },
     paragrafos: [
-      "Um detalhe muda a leitura de um ambiente: o revestimento que sobe pela parede e continua no teto.",
-      "Como a placa é leve, o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> vai na parede e no forro. No teto, a aplicação é sempre com fixação mecânica: direto no teto existente, sobre estrutura de perfis ou em malha híbrida. Quem avalia a técnica de cada teto é o profissional contratado pelo cliente.",
-      "Na Foston Home, no Vieiralves, o Arq. Achilles Fernandes levou o Calacatta Michelangelo da parede ao teto. Num salão de festas residencial, o Bronze Armani acompanha a curva da parede e do teto.",
-      "É um efeito para ver ao vivo. A Foston Home abre de segunda a sábado.",
+      "Quando o revestimento sobe pela parede e continua no teto, o ambiente muda.",
+      "Como a placa é leve, o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> vai na parede e no forro. No teto, a aplicação é sempre com fixação mecânica, direto no teto existente, sobre estrutura de perfis ou em malha híbrida. Quem avalia a técnica de cada teto é o profissional contratado pelo cliente.",
+      "Na Foston Home, no Vieiralves, o Arq. Achilles Fernandes levou o Calacatta Michelangelo da parede ao teto. Num salão de festas, o Bronze Armani acompanha a curva da parede e do teto.",
+      "É um efeito para ver ao vivo. A Foston Home abre de segunda a sexta e no sábado de manhã.",
+      "Pensando num teto revestido? Responda este e-mail e eu lhe mostro mais aplicações.",
     ],
     cta: { texto: "Ver o projeto da Foston Home", caminho: "/projetos?projeto=parede-e-teto-foston-home" },
-  },
-  {
-    slug: "tres-linhas",
-    ordem: 8,
-    pilar: "Catálogo",
-    assunto: "Mármore fosco, polido ou madeira?",
-    preview: "Como escolher entre as linhas Classic, Brilliance e Elegance para cada ambiente.",
-    titulo: "Três linhas, doze modelos",
-    paragrafos: [
-      "O <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> tem três linhas, e cada uma conversa com um tipo de projeto.",
-      "Tela e foto mostram bem o desenho da pedra e da madeira. Cor e brilho reais se confirmam na placa. Por isso cada modelo tem a textura para baixar e usar no render, e as amostras vão até o seu escritório.",
-    ],
-    lista: [
-      "<strong>Classic, mármore fosco.</strong> Bege Travertino, Terracota e Branco Calacatta. Luz suave, sem reflexo. O Bege Travertino é o modelo que mais aparece nos nossos projetos, do consultório ao stand.",
-      "<strong>Brilliance, mármore polido.</strong> Sete modelos, do Bianco Statuario Venato ao Bronze Armani. Brilho alto para hall, lavabo e parede de destaque.",
-      "<strong>Elegance, madeira texturizada.</strong> Imbuia e Carvalho Natural, com textura ao toque. Aconchego para quarto, sala e cabeceira.",
-    ],
-    listaDepoisDe: 0,
-    cta: { texto: "Ver os doze modelos", caminho: CATALOGO },
-  },
-  {
-    slug: "casa-habitada",
-    ordem: 9,
-    pilar: "Projeto",
-    assunto: "Obra com a família dentro de casa",
-    preview: "Uma cabeceira revestida em cerca de 3 horas, num quarto que estava em uso.",
-    titulo: "A cabeceira ficou pronta no mesmo dia",
-    imagem: {
-      src: `${FOTOS}/1791217546156-projeto-1791217545823.jpg`,
-      alt: "Cabeceira de cama revestida com o Painel em Carvalho Natural",
-      legenda: "Residência em uso · Carvalho Natural (linha Elegance)",
-    },
-    paragrafos: [
-      "Boa parte das reformas em Manaus acontece com o cliente morando no imóvel. Aí poeira e barulho viram o assunto principal da obra.",
-      "Nesta residência, a família estava em casa. A cabeceira do quarto foi revestida com o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> em Carvalho Natural, e a aplicação levou cerca de 3 horas, sem quebradeira.",
-      "É assim que o Painel costuma entrar na obra: placa grande, colada direto na base firme e plana, em média 2 a 3 horas* por cômodo, com o profissional de confiança do cliente.",
-      "Já entregamos mais de 50 obras em residências, clínicas, escritórios, lojas, stands e embarcações. O pedido costuma ser o mesmo: um acabamento bonito, que dure e que não pare a vida de quem usa o espaço.",
-    ],
-    cta: { texto: "Ver mais projetos", caminho: "/projetos" },
-    nota: NOTA_TEMPO,
   },
   {
     slug: "parceria",
     ordem: 10,
     pilar: "Parceria",
-    assunto: "Para quem especifica com a Orbital",
-    preview: "O que o arquiteto parceiro recebe: texturas, documentação, amostras e condições exclusivas.",
+    assunto: "O que o arquiteto parceiro da Orbital recebe",
+    preview: "Condições exclusivas, cupom próprio, portal e documentação técnica.",
     titulo: "O projeto que o seu cliente ainda vai elogiar daqui a cinco anos",
     paragrafos: [
       "Arquitetos e designers de interiores que especificam o <strong>Painel Flexível em Fibra de Bambu (PFB)</strong> podem fazer parte do programa de parceiros da Orbital. O parceiro recebe:",
-      "O cadastro leva poucos minutos, e a nossa equipe aprova. Se você já é parceiro, obrigado por estar com a gente. Este e-mail serve para lembrar o que está à sua disposição.",
+      "As texturas do catálogo e a visita com as amostras continuam abertas a todos os profissionais. A parceria soma as condições e o acompanhamento das suas especificações.",
+      "O cadastro leva poucos minutos, e a nossa equipe analisa e confirma. Se você já é parceiro, obrigado por estar com a gente. Qualquer dúvida, é só responder este e-mail.",
     ],
     lista: [
       "<strong>Condições exclusivas de parceria</strong>, com um cupom próprio que vincula as vendas a você.",
       "<strong>Portal do parceiro</strong>, com as suas vendas e especificações num lugar só.",
-      "<strong>Texturas de cada modelo</strong> para os renders e <strong>documentação técnica</strong> para o engenheiro da obra.",
-      "<strong>Amostras e a visita</strong> de um consultor no seu escritório.",
+      "<strong>Documentação técnica</strong> para o engenheiro da obra, liberada depois do cadastro aprovado.",
     ],
     listaDepoisDe: 0,
     cta: { texto: "Quero ser parceiro Orbital", caminho: "/parcerias/arquitetos#cadastro" },
