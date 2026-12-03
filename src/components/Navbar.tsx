@@ -65,6 +65,8 @@ export default function Navbar() {
   // No menu do celular as linhas de Produtos só aparecem ao tocar em Produtos;
   // o menu sempre abre com elas fechadas.
   const [produtosAberto, setProdutosAberto] = useState(false);
+  // Menu Produtos do computador: fechado depois de um clique até o mouse sair dele.
+  const [produtosFechado, setProdutosFechado] = useState(false);
   const [menuAntes, setMenuAntes] = useState(mobileOpen);
   if (menuAntes !== mobileOpen) { setMenuAntes(mobileOpen); setProdutosAberto(false); }
   useEffect(() => {
@@ -106,24 +108,21 @@ export default function Navbar() {
             if (href !== "/produtos") return item;
             // Produtos abre as linhas ao passar o mouse ou focar pelo teclado;
             // o clique continua levando à vitrine.
+            // Dono, 02/12/2026: só PFB e TechStone (as variantes ficam na página do PFB),
+            // e clicar num item fecha o menu na hora, mesmo com o mouse ainda em cima.
             return (
-              <div key={label} className="relative group">
+              <div key={label} className="relative group" onMouseLeave={() => setProdutosFechado(false)}>
                 {item}
-                <div className="absolute left-1/2 top-full -translate-x-1/2 pt-3 invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150">
-                  <ul data-menu-produtos className="w-80 bg-white border border-[#e8e8e8] py-2">
+                <div className={`absolute left-1/2 top-full -translate-x-1/2 pt-3 transition-opacity duration-150 ${produtosFechado ? "invisible opacity-0" : "invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"}`}>
+                  <ul data-menu-produtos className="w-72 bg-white border border-[#e8e8e8] py-2">
                     {PRODUTOS.map((l) => (
                       <li key={l.slug}>
-                        <Link href={l.href} className="flex items-baseline justify-between gap-4 px-5 py-3 hover:bg-[#F6F5F2]">
+                        <Link href={l.href}
+                          onClick={(e) => { setProdutosFechado(true); e.currentTarget.blur(); }}
+                          className="flex items-baseline justify-between gap-4 px-5 py-3 hover:bg-[#F6F5F2]">
                           <span className="font-serif text-[#0B1F45]">{l.curto}</span>
-                          <span className="text-sobre text-[#74777f]">{l.variantes.length ? "Tecnologia" : SITUACAO_ROTULO[l.situacao]}</span>
+                          <span className="text-sobre text-[#74777f]">{SITUACAO_ROTULO[l.situacao]}</span>
                         </Link>
-                        {/* Variantes do PFB, recuadas sob ele (dono, 02/12/2026). */}
-                        {l.variantes.map((v) => (
-                          <Link key={v.slug} href={v.href} className="flex items-baseline justify-between gap-4 py-2.5 pl-9 pr-5 hover:bg-[#F6F5F2]">
-                            <span className="font-serif text-[0.95rem] text-[#0B1F45]">{v.nome}</span>
-                            <span className="text-sobre text-[#74777f]">{SITUACAO_ROTULO[v.situacao]}</span>
-                          </Link>
-                        ))}
                       </li>
                     ))}
                   </ul>
@@ -190,22 +189,12 @@ export default function Navbar() {
                         Ver todos os produtos
                       </Link>
                       {PRODUTOS.map((l) => (
-                        <div key={l.slug}>
-                          <Link href={l.href} onClick={() => setMobileOpen(false)}
-                            aria-current={pathname === l.href ? "page" : undefined}
-                            className="flex items-center justify-between gap-4 min-h-12 px-4 border-t border-[#2347A0]/10 font-serif text-[#2347A0]">
-                            {l.curto}
-                            <span className="font-sans text-sobre text-[#2347A0]/60">{l.variantes.length ? "Tecnologia" : SITUACAO_ROTULO[l.situacao]}</span>
-                          </Link>
-                          {l.variantes.map((v) => (
-                            <Link key={v.slug} href={v.href} onClick={() => setMobileOpen(false)}
-                              aria-current={ativo(v.href) ? "page" : undefined}
-                              className="flex items-center justify-between gap-4 min-h-12 pl-8 pr-4 border-t border-[#2347A0]/10 font-serif text-[0.95rem] text-[#2347A0]">
-                              {v.nome}
-                              <span className="font-sans text-sobre text-[#2347A0]/60">{SITUACAO_ROTULO[v.situacao]}</span>
-                            </Link>
-                          ))}
-                        </div>
+                        <Link key={l.slug} href={l.href} onClick={() => setMobileOpen(false)}
+                          aria-current={ativo(l.href) ? "page" : undefined}
+                          className="flex items-center justify-between gap-4 min-h-12 px-4 border-t border-[#2347A0]/10 font-serif text-[#2347A0]">
+                          {l.curto}
+                          <span className="font-sans text-sobre text-[#2347A0]/60">{SITUACAO_ROTULO[l.situacao]}</span>
+                        </Link>
                       ))}
                     </div>
                   </div>
