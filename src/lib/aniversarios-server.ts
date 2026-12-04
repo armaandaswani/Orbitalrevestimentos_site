@@ -3,7 +3,7 @@ import { isMissingTable } from "@/lib/db-compat";
 import { emailLogo } from "@/lib/email-marca";
 import { linkContato } from "@/lib/aniversario-link";
 import {
-  MESES, chaveNome, dataCurta, diasAte, digitosWhatsapp, hojeEmManaus, idade, linkBusca, linkInstagram, linkParabens,
+  MESES, igBarra, chaveNome, dataCurta, diasAte, digitosWhatsapp, hojeEmManaus, idade, linkBusca, linkInstagram, linkParabens,
   mensagemParabens, proximosDias, type Aniversariante, type Aniversario,
 } from "@/lib/aniversarios";
 
@@ -60,7 +60,10 @@ export async function aniversariantes(db: SupabaseClient, agora = new Date(), di
 
   for (const p of ((prof.data ?? []) as Aniversario[])) {
     if (!naJanela(p)) continue;
+    // Instagram parado (sem post há mais de 4 meses) ou apagado: sem parabéns público.
+    if (igBarra(p.ig_status)) continue;
     guardar({
+      igStatus: p.ig_status ?? null,
       ref: `profissional:${p.id}`,
       idProfissional: p.id,
       nome: p.nome,

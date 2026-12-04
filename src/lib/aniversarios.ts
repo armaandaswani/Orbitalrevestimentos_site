@@ -20,10 +20,37 @@ export interface Aniversario {
   fonte: string | null;
   observacoes: string | null;
   ativo: boolean;
+  /** Última checagem do Instagram (migração 088); null = não checado. */
+  ig_status?: IgStatus | null;
+  ig_ultimo_post?: string | null;
+  ig_checado_em?: string | null;
 }
 
 /** Campos que a importação e o formulário do admin gravam. */
-export type AniversarioDados = Omit<Aniversario, "id" | "ativo">;
+export type AniversarioDados = Omit<Aniversario, "id" | "ativo" | "ig_status" | "ig_ultimo_post" | "ig_checado_em">;
+
+/**
+ * Instagram ativo antes de qualquer aniversário (dono, 04/12/2026): parado =
+ * último post não fixado há mais de 4 meses. Privado é desconhecido, nunca
+ * parado. Story no ar na hora da checagem conta como ativo.
+ */
+export type IgStatus = "ativo" | "parado" | "inexistente" | "privado";
+export const MESES_PARADO = 4;
+
+/** Status pela checagem. `ultimoPost` em AAAA-MM-DD (sem contar post fixado). */
+export function statusInstagram(c: { existe: boolean; privado?: boolean; storyNoAr?: boolean; ultimoPost?: string | null }, hoje: Date = new Date()): IgStatus {
+  if (!c.existe) return "inexistente";
+  if (c.storyNoAr) return "ativo";
+  if (c.ultimoPost) {
+    const limite = new Date(hoje);
+    limite.setUTCMonth(limite.getUTCMonth() - MESES_PARADO);
+    return c.ultimoPost >= limite.toISOString().slice(0, 10) ? "ativo" : "parado";
+  }
+  return c.privado ? "privado" : "parado"; // público sem nenhum post = parado
+}
+
+/** Fica de fora de Story, Direct e do e-mail das 8h (continua na base). */
+export const igBarra = (s: IgStatus | null | undefined) => s === "parado" || s === "inexistente";
 
 /** Uma pessoa no e-mail do dia: profissional, parceiro ou representante. */
 export interface Aniversariante {
@@ -43,6 +70,8 @@ export interface Aniversariante {
   ano: number | null;
   /** Cupom do parceiro, quando é parceiro. */
   cupom?: string | null;
+  /** Última checagem do Instagram (só profissionais); null = não checado. */
+  igStatus?: IgStatus | null;
 }
 
 export const MESES = [

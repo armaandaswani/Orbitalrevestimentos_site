@@ -134,7 +134,22 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const deHoje = todos.filter((a) => a.data === hoje && (a.status === "pendente" || a.status === "processando"));
+    let deHoje = todos.filter((a) => a.data === hoje && (a.status === "pendente" || a.status === "processando"));
+
+    // Instagram parado (sem post há mais de 4 meses) ou apagado desde o agendamento:
+    // o Story não sai (dono, 04/12/2026). A checagem fica em aniversarios.ig_status.
+    const semHandle = (h: string | null | undefined) => String(h ?? "").replace(/^@/, "").trim().toLowerCase();
+    if (deHoje.some((a) => a.status === "pendente" && a.handle)) {
+      const { data: igFora } = await db.from("aniversarios").select("instagram").in("ig_status", ["parado", "inexistente"]);
+      const fora = new Set((igFora ?? []).map((r: { instagram: string | null }) => semHandle(r.instagram)).filter(Boolean));
+      for (const a of deHoje.filter((x) => x.status === "pendente" && fora.has(semHandle(x.handle)))) {
+        const erro = `Não publicado: o Instagram @${semHandle(a.handle)} está parado (sem post há mais de 4 meses) ou foi apagado.`;
+        await storage.remove([a.midia]);
+        await gravarAgendado({ ...a, status: "erro", erro });
+        linhas.push(`${a.nome}: ${erro}`);
+      }
+      deHoje = deHoje.filter((a) => !(a.status === "pendente" && fora.has(semHandle(a.handle))));
+    }
     if (deHoje.length) {
       const igUser = token ? await contaDoToken(token) : null;
       if (!igUser) {

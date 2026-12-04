@@ -155,6 +155,21 @@ test("Brevo: sucesso devolve o messageId; limite e cota param sem virar falha", 
   assert.equal(enviado.init.headers["api-key"], "chave");
 });
 
+test("Instagram ativo: parado depois de 4 meses, privado nunca parado, apagado fora", async () => {
+  const { statusInstagram, igBarra } = await import("../aniversarios.ts");
+  const hoje = new Date("2026-12-04T15:00:00Z");
+  assert.equal(statusInstagram({ existe: true, ultimoPost: "2026-08-05" }, hoje), "ativo");
+  assert.equal(statusInstagram({ existe: true, ultimoPost: "2026-08-04" }, hoje), "ativo");
+  assert.equal(statusInstagram({ existe: true, ultimoPost: "2026-08-03" }, hoje), "parado");
+  assert.equal(statusInstagram({ existe: true, ultimoPost: "2025-01-01", storyNoAr: true }, hoje), "ativo");
+  assert.equal(statusInstagram({ existe: true, privado: true }, hoje), "privado");
+  assert.equal(statusInstagram({ existe: true, privado: true, ultimoPost: "2026-01-01" }, hoje), "parado");
+  assert.equal(statusInstagram({ existe: true }, hoje), "parado");
+  assert.equal(statusInstagram({ existe: false, ultimoPost: "2026-12-01" }, hoje), "inexistente");
+  assert.ok(igBarra("parado") && igBarra("inexistente"));
+  assert.ok(!igBarra("privado") && !igBarra("ativo") && !igBarra(null) && !igBarra(undefined));
+});
+
 test("Brevo webhook: eventos, ações e token", async () => {
   const { acaoDoEvento, eventosDoCorpo, tokenConfere } = await import("./brevo.ts");
   assert.equal(acaoDoEvento({ event: "hard_bounce", email: "a@b.com" }), "devolvido");
