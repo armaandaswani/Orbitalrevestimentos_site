@@ -3,13 +3,12 @@ import Link from "next/link";
 import Revelar from "@/components/projetos/Revelar";
 import { ROTAS, CATALOGOS } from "@/lib/rotas-produtos";
 import { FOTO_MIOLO } from "@/lib/pfb-carbon";
-import { SELOS } from "@/lib/pfb-textos";
 import { TEXTOS_TECNOLOGIA as T } from "@/lib/pfb-tecnologia-textos";
 
 /**
- * A escolha (dono, 02/12/2026): PFB Prime e PFB Luxury lado a lado no computador,
- * um embaixo do outro no celular. Os selos da ficha técnica ficam dentro do
- * cartão do Prime, porque são do Prime: o Luxury não tem laudo.
+ * A escolha, no fim da página (dono, 02/12/2026, 2ª rodada): PFB Prime e PFB Luxury lado
+ * a lado no computador, um embaixo do outro no celular. Enxuta: a solução (selos) já foi
+ * apresentada antes e vale para as duas; aqui fica o acabamento, a placa e a situação.
  */
 export default function EscolhaVariante() {
   return (
@@ -17,6 +16,7 @@ export default function EscolhaVariante() {
       <div className="ds-wrap">
         <Revelar>
           <h2 id="tec-escolha-titulo" className="font-serif pfb-t1 text-[#0B1F45]">{T.escolha.titulo}</h2>
+          <p className="mt-3 pfb-corpo text-[#43474e]">{T.escolha.lead}</p>
         </Revelar>
         <div className="mt-8 grid gap-6 lg:mt-12 lg:grid-cols-2 lg:gap-8">
           {/* PFB Prime */}
@@ -30,18 +30,9 @@ export default function EscolhaVariante() {
               <h3 className="mt-1 font-serif pfb-t2 text-[#0B1F45]">{T.prime.nome}</h3>
               <p className="mt-3 pfb-corpo text-[#43474e]">{T.prime.resumo}</p>
               <p className="mt-2 pfb-legenda text-[#43474e] tabular-nums">{T.prime.medida}</p>
-              <ul className="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-                {SELOS.map(({ icone, nome }) => (
-                  <li key={icone} className="flex items-center gap-2">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/images/selos/pfb-icone-${icone}.svg`} alt="" width={24} height={24} loading="lazy" className="size-6 shrink-0 object-contain" />
-                    <span className="text-[0.875rem] leading-tight font-medium text-[#0B1F45]">{nome}</span>
-                  </li>
-                ))}
-              </ul>
               <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 pt-8">
                 <Link href={ROTAS.prime} className="ds-botao bg-[#0B1F45] text-white hover:bg-[#1B2F55]">{T.prime.ver}</Link>
-                <Link href={CATALOGOS.prime} className="inline-flex min-h-11 items-center pfb-legenda font-semibold text-[#0B1F45] underline decoration-1 underline-offset-4 hover:decoration-2">{T.escolha.catalogo}</Link>
+                <Link href={CATALOGOS.prime} aria-label={`${T.escolha.catalogo}: ${T.prime.nome}`} className="inline-flex min-h-11 items-center pfb-legenda font-semibold text-[#0B1F45] underline decoration-1 underline-offset-4 hover:decoration-2">{T.escolha.catalogo}</Link>
               </div>
             </div>
           </article>
@@ -60,7 +51,7 @@ export default function EscolhaVariante() {
               <p className="mt-2 pfb-legenda text-[#F2EEE6]/60 tabular-nums">{T.luxury.medida}</p>
               <div className="mt-auto flex flex-wrap items-center gap-x-6 gap-y-2 pt-8">
                 <Link href={ROTAS.luxury} className="ds-botao bg-[#F2EEE6] text-[#131211] hover:bg-white">{T.luxury.ver}</Link>
-                <Link href={CATALOGOS.luxury} className="inline-flex min-h-11 items-center pfb-legenda font-semibold text-[#F2EEE6] underline decoration-1 underline-offset-4 hover:decoration-2">{T.escolha.catalogo}</Link>
+                <Link href={CATALOGOS.luxury} aria-label={`${T.escolha.catalogo}: ${T.luxury.nome}`} className="inline-flex min-h-11 items-center pfb-legenda font-semibold text-[#F2EEE6] underline decoration-1 underline-offset-4 hover:decoration-2">{T.escolha.catalogo}</Link>
               </div>
             </div>
           </article>

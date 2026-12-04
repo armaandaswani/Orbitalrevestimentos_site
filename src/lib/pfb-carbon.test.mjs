@@ -58,6 +58,14 @@ test("nenhum texto público traz termo vetado", () => {
   }
 });
 
+test("disponível em fevereiro de 2027 (dono, 02/12/2026), sem 'em breve' nem 'em chegada'", () => {
+  assert.equal(C.TEXTOS.abertura.convite, "Disponível em fevereiro de 2027.");
+  assert.match(C.TEXTOS.perguntas[0].a, /fevereiro de 2027/);
+  for (const [caminho, texto] of textos(C.TEXTOS, "TEXTOS")) {
+    assert.ok(!/em breve|em chegada|a caminho/i.test(texto), `${caminho}: "${texto}"`);
+  }
+});
+
 test("o nome por extenso aparece antes da sigla sozinha na abertura", () => {
   assert.ok(C.TEXTOS.abertura.frases[0].includes("Painel Flexível em Fibra de Bambu"));
 });

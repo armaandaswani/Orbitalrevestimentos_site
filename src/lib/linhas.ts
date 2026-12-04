@@ -17,6 +17,8 @@ export interface VarianteOrbital {
   href: string;
   catalogo: string;
   imagem: { src: string; alt: string };
+  /** Quando fica disponível, no lugar de "em chegada" (dono, 02/12/2026: PFB Luxury, fevereiro de 2027). */
+  disponivel?: string;
 }
 
 export interface ProdutoOrbital {
@@ -74,7 +76,7 @@ export const PRODUTOS: ProdutoOrbital[] = [
         imagem: { src: "/images/academia/escadaria-residencial.jpg", alt: "Escadaria residencial com paredes em Painel Flexível em Fibra de Bambu" },
       },
       {
-        slug: "luxury", nome: "PFB Luxury", situacao: "em-breve",
+        slug: "luxury", nome: "PFB Luxury", situacao: "em-breve", disponivel: "Disponível em fevereiro de 2027",
         resumo: "Cinco madeiras com a tecnologia Bambu Carbon: substrato em fibra de bambu carbonizado e SPC dos dois lados.",
         href: ROTAS.luxury, catalogo: CATALOGOS.luxury,
         imagem: { src: FOTO_MIOLO.estudio.src, alt: TEXTOS_CARBON.numeros.alt },

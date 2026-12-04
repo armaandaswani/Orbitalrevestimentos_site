@@ -1,34 +1,36 @@
 /**
- * Textos da página da tecnologia PFB (/produtos/pfb), dono, 02/12/2026.
+ * Textos da página do PFB (/produtos/pfb). Dono, 02/12/2026, 2ª rodada: o PFB é a base
+ * da tecnologia, a mesma no PFB Prime e no PFB Luxury. A página apresenta a solução
+ * primeiro (os seis selos valem para as duas variantes, palavra do dono) e deixa a
+ * escolha da variante para o fim, enxuta. Linguagem profissional, do que a Orbital faz.
  *
- * A parte comum diz só o que vale para as duas variantes (texto aprovado pelo dono
- * em 02/12/2026): placa de 5 mm com substrato em fibra de bambu, para paredes e
- * tetos de ambientes internos; camadas unidas por adesivo de alta aderência;
- * pensada para o clima de Manaus; fibra de bambu renovável. O que vem da ficha
- * técnica do Prime (água, mofo e cupim, chamas, formaldeído, números) fica só no
- * cartão do PFB Prime: o PFB Luxury não tem laudo.
+ * Números da ficha técnica (absorção, resistência, densidade) e "sem formaldeído" são
+ * do PFB Prime: ficam na página dele, não aqui.
  *
  * Módulo puro, sem import: roda também no node --test.
  */
 export const TEXTOS_TECNOLOGIA = {
   abertura: {
     titulo: "Painel Flexível em Fibra de Bambu (PFB)",
-    lead: "Uma tecnologia, duas variantes. Escolha a sua.",
+    lead: "Revestimento para paredes e tetos internos, com acabamento de mármore e madeira, pensado para o clima de Manaus.",
+    legenda: "Aplicação rápida, sem quebradeira.",
     conhecer: "Conhecer a tecnologia",
+    consultor: "Falar com um consultor",
   },
-  comum: {
-    titulo: "O que as duas têm em comum.",
-    pontos: [
-      { rotulo: "5 mm", texto: "Placa de 5 mm com substrato em fibra de bambu." },
-      { rotulo: "Onde vai", texto: "Para paredes e tetos de ambientes internos." },
-      { rotulo: "Camadas", texto: "Camadas unidas por adesivo de alta aderência." },
-      { rotulo: "Manaus", texto: "Pensada para o clima de Manaus." },
+  solucao: {
+    titulo: "Uma base em fibra de bambu, feita para o clima de Manaus.",
+    lead: "A mesma tecnologia está em todas as placas do PFB.",
+    especificacoes: [
+      "Placa de 5 mm com substrato em fibra de bambu.",
+      "Camadas unidas por adesivo de alta aderência.",
+      "Para paredes e tetos de ambientes internos.",
     ],
     // fonte: vault 03 Produto, nota do PFB Luxury ("A mensagem que o dono quer martelar").
-    fecho: "A Orbital muda a composição dos materiais para resistirem cada vez mais ao clima amazônico. O PFB Luxury é o passo seguinte.",
+    fecho: "A Orbital muda a composição dos materiais para resistirem cada vez mais ao clima amazônico.",
   },
   escolha: {
-    titulo: "Agora, escolha a sua variante.",
+    titulo: "Duas variantes, a mesma tecnologia.",
+    lead: "Escolha o acabamento do seu projeto.",
     catalogo: "Ver no catálogo",
   },
   prime: {
@@ -36,20 +38,20 @@ export const TEXTOS_TECNOLOGIA = {
     situacao: "Pronta-entrega em Manaus",
     resumo: "Mármore e madeira, nas linhas Classic, Brilliance e Elegance.",
     medida: "Placa de 1,20 × 2,90 m · 5 mm",
-    ver: "Ver o PFB Prime",
+    ver: "Conhecer o PFB Prime",
     alt: "Escadaria residencial com paredes em PFB Prime",
   },
   luxury: {
     nome: "PFB Luxury",
-    situacao: "Em chegada · lista de espera",
-    resumo: "Cinco madeiras com a tecnologia Bambu Carbon: substrato em fibra de bambu carbonizado e SPC dos dois lados.",
+    situacao: "Disponível em fevereiro de 2027",
+    resumo: "Cinco madeiras com a tecnologia Bambu Carbon.",
     medida: "Placa de 1,20 × 2,80 m · 5 mm",
-    ver: "Ver o PFB Luxury",
+    ver: "Conhecer o PFB Luxury",
     alt: "Placa do PFB Luxury em corte, com o miolo escuro de fibra de bambu carbonizado",
   },
   fechamento: {
-    titulo: "Ficou alguma dúvida?",
-    frase: "Um consultor da Orbital ajuda você a escolher a variante certa para o seu projeto.",
+    titulo: "Fale com a Orbital.",
+    frase: "Um consultor ajuda você a escolher a variante e o modelo certos para o seu projeto.",
     consultor: "Falar com um consultor",
     ondeVer: "Onde ver o PFB Prime",
   },

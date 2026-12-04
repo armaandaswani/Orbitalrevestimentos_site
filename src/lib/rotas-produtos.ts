@@ -27,7 +27,7 @@ export const CATALOGOS: Record<ProdutoCatalogo, string> = {
 /** A barra do catálogo, na ordem em que aparece. */
 export const ABAS_CATALOGO: ReadonlyArray<{ chave: ProdutoCatalogo; nome: string; situacao: string; href: string }> = [
   { chave: "prime", nome: "PFB Prime", situacao: "Pronta-entrega", href: CATALOGOS.prime },
-  { chave: "luxury", nome: "PFB Luxury", situacao: "Em chegada", href: CATALOGOS.luxury },
+  { chave: "luxury", nome: "PFB Luxury", situacao: "Disponível em fevereiro de 2027", href: CATALOGOS.luxury },
   { chave: "techstone", nome: "TechStone", situacao: "Em chegada", href: CATALOGOS.techstone },
 ];
 

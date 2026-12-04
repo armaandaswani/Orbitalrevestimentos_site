@@ -1,6 +1,6 @@
 /**
  * PFB Luxury (o antigo Carbon, renomeado pelo dono em 02/12/2026): a variante de luxo do Painel Flexível em Fibra de
- * Bambu, em chegada. Fonte única da página (/pfb-carbon), do catálogo e da
+ * Bambu, disponível em fevereiro de 2027. Fonte única da página (/pfb-carbon), do catálogo e da
  * lista de espera.
  *
  * Só entra aqui o que o dono afirmou (15/11/2026): uso interno em parede e
@@ -87,7 +87,7 @@ export const TEXTOS = {
       "Por dentro, bambu carbonizado.",
       "Feito para o clima da Amazônia.",
     ],
-    convite: "Chega em breve a Manaus.",
+    convite: "Disponível em fevereiro de 2027.",
     apoio: "Entre na lista e fique sabendo primeiro.",
     botao: "Entrar na lista de espera",
     modelos: "Ver os modelos",
@@ -135,7 +135,7 @@ export const TEXTOS = {
   perguntas: [
     {
       q: "Quando o PFB Luxury chega?",
-      a: "Está a caminho. Quem está na lista de espera é avisado antes, pelo WhatsApp e pelo e-mail, assim que o material estiver em pronta-entrega em Manaus.",
+      a: "Fica disponível em fevereiro de 2027. Quem está na lista de espera é avisado antes, pelo WhatsApp e pelo e-mail, assim que o material estiver em pronta-entrega em Manaus.",
     },
     {
       q: "Onde posso usar?",
@@ -143,7 +143,7 @@ export const TEXTOS = {
     },
     {
       q: "O que muda em relação ao PFB?",
-      a: "O PFB Luxury é a variante de luxo do Painel Flexível em Fibra de Bambu. O substrato é de fibra de bambu carbonizado e a placa leva SPC dos dois lados, o que a deixa mais estável em temperaturas altas. O PFB continua em pronta-entrega em Manaus.",
+      a: "O PFB Luxury é a variante de luxo do Painel Flexível em Fibra de Bambu. O substrato é de fibra de bambu carbonizado e a placa leva SPC dos dois lados, o que a deixa mais estável em temperaturas altas. O PFB Prime continua em pronta-entrega em Manaus.",
     },
     {
       q: "Como é instalado?",

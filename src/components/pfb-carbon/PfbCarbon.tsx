@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import AtalhosVariante from "@/components/pfb/AtalhosVariante";
 import Abertura from "./Abertura";
+import SelosLuxury from "./SelosLuxury";
 import Camadas from "./Camadas";
 import ClimaCarbon from "./ClimaCarbon";
 import Modelos from "./Modelos";
@@ -34,6 +35,7 @@ export default function PfbCarbon() {
         <AtalhosVariante atual="luxury" />
         <Abertura entrarNaLista={abrirEspera} />
       </div>
+      <SelosLuxury />
 
       {/* Foto real do corte (não gerada): a faixa flutua no escuro, de ponta a ponta no celular. */}
       <section aria-labelledby="cbn-miolo-titulo" className="ts-encaixe-ponto flex min-h-[100svh] flex-col justify-center bg-[#131211] pt-28 pb-16 lg:pt-24">

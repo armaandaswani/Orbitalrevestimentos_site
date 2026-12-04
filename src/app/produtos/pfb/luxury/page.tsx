@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://orbitalrevestimentos.com.br/produtos/pfb/luxury" },
   openGraph: {
     title: "PFB Luxury: bambu carbonizado, feito para o clima da Amazônia",
-    description: "A variante de luxo do Painel Flexível em Fibra de Bambu. Chega em breve a Manaus: entre na lista de espera.",
+    description: "A variante de luxo do Painel Flexível em Fibra de Bambu, disponível em fevereiro de 2027. Entre na lista de espera.",
     url: "https://orbitalrevestimentos.com.br/produtos/pfb/luxury",
     images: [{ url: "/images/og/pfb-carbon.jpg", width: 1200, height: 630, alt: "Placa do PFB Luxury vista pela borda, com o miolo de fibra de bambu carbonizado" }],
   },
