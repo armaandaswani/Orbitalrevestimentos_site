@@ -26,11 +26,16 @@ export interface Mensagem {
   headers?: Record<string, string>;
 }
 
-/** Resultado de um envio: id do provedor, ou erro (limite = parar e continuar amanhã). */
+/**
+ * Resultado de um envio: id do provedor, ou erro. `limite` (cota do dia) e
+ * `parar` (erro da conta: chave, remetente, servidor fora, rede) param a rodada
+ * e deixam todo mundo reservado para amanhã; só erro do destinatário vira falha.
+ */
 export interface Resultado {
   id?: string;
   erro?: string;
   limite?: boolean;
+  parar?: boolean;
 }
 
 export type Enviador = (m: Mensagem) => Promise<Resultado>;
@@ -58,9 +63,16 @@ export function corpoBrevo(m: Mensagem) {
  * do dia (code not_enough_credits ou mensagem de limite). Não é culpa do
  * destinatário: o e-mail fica reservado e sai no dia seguinte.
  */
-export function ehLimiteBrevo(status: number, code?: string | null, message?: string | null): boolean {
-  if (status === 429 || status === 402) return true;
-  return /credit|quota|limit|too_many/i.test(`${code ?? ""} ${message ?? ""}`);
+export function ehLimiteBrevo(status: number, code?: string | null): boolean {
+  return status === 429 || status === 402 || code === "not_enough_credits" || code === "too_many_requests";
+}
+
+/**
+ * Erro só deste destinatário (endereço recusado): 400 com parâmetro inválido
+ * que cita o e-mail. Qualquer outro erro é da conta ou do serviço: para a rodada.
+ */
+export function ehErroDoDestinatario(status: number, code?: string | null, message?: string | null): boolean {
+  return status === 400 && (code === "invalid_parameter" || code === "missing_parameter") && /e-?mail|\bto\b|recipient/i.test(message ?? "");
 }
 
 export function enviadorBrevo(apiKey: string, f: typeof fetch = fetch): Enviador {
@@ -73,7 +85,7 @@ export function enviadorBrevo(apiKey: string, f: typeof fetch = fetch): Enviador
         body: JSON.stringify(corpoBrevo(m)),
       });
     } catch (e) {
-      return { erro: `rede: ${e instanceof Error ? e.message : String(e)}` };
+      return { parar: true, erro: `rede: ${e instanceof Error ? e.message : String(e)}` };
     }
     let j: { messageId?: string; messageIds?: string[]; code?: string; message?: string } = {};
     try {
@@ -81,12 +93,14 @@ export function enviadorBrevo(apiKey: string, f: typeof fetch = fetch): Enviador
     } catch {
       /* corpo vazio */
     }
+    const erro = `${r.status} ${j.code ?? ""} ${j.message ?? ""}`.replace(/\s+/g, " ").trim();
     if (r.ok) {
       const id = j.messageId ?? j.messageIds?.[0];
-      return id ? { id } : { erro: "resposta sem messageId" };
+      return id ? { id } : { parar: true, erro: "resposta sem messageId" };
     }
-    if (ehLimiteBrevo(r.status, j.code, j.message)) return { limite: true, erro: `${r.status} ${j.code ?? ""} ${j.message ?? ""}`.trim() };
-    return { erro: `${r.status} ${j.code ?? ""} ${j.message ?? ""}`.trim() };
+    if (ehLimiteBrevo(r.status, j.code)) return { limite: true, erro };
+    if (ehErroDoDestinatario(r.status, j.code, j.message)) return { erro };
+    return { parar: true, erro };
   };
 }
 

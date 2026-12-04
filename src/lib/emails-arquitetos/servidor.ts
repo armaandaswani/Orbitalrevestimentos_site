@@ -159,9 +159,13 @@ export async function liberado(db: SupabaseClient, m: Mes, hoje: string, agora =
   return false;
 }
 
-/** Envio pela Resend, um por vez (reserva da campanha se o Brevo faltar). */
-export function enviadorResend(resend: Resend): Enviador {
+/**
+ * Envio pela Resend (reserva da campanha se o Brevo faltar): um por vez, com
+ * pausa, porque a API da Resend aceita poucos pedidos por segundo.
+ */
+export function enviadorResend(resend: Resend, pausaMs = 600): Enviador {
   return async (m) => {
+    await new Promise((r) => setTimeout(r, pausaMs));
     const { data, error } = await resend.emails.send({
       from: m.from,
       to: m.to,
@@ -171,13 +175,17 @@ export function enviadorResend(resend: Resend): Enviador {
       text: m.text,
       headers: m.headers,
     });
-    if (error) return { erro: error.message, limite: estourouCota(error) };
-    return data?.id ? { id: data.id } : { erro: "resposta sem id" };
+    if (error) {
+      if (estourouCota(error)) return { erro: error.message, limite: true };
+      // Só erro de validação é do destinatário; o resto (chave, domínio, servidor) para a rodada.
+      return error.name === "validation_error" ? { erro: error.message } : { erro: error.message, parar: true };
+    }
+    return data?.id ? { id: data.id } : { erro: "resposta sem id", parar: true };
   };
 }
 
-/** Quantos envios rodam juntos: rápido o bastante para 300 por dia e longe do limite da API. */
-const EM_PARALELO = 5;
+/** Envios juntos no Brevo: rápido o bastante para 300 por dia e longe do limite da API. A Resend vai com 1. */
+export const EM_PARALELO = 5;
 
 /**
  * Envia a parte de hoje (ver ./cota.ts): termina o e-mail que já começou e,
@@ -185,12 +193,12 @@ const EM_PARALELO = 5;
  * destinatário numa linha de arq_email_envios ("reservado"); ninguém recebe
  * duas vezes se o cron rodar de novo. Limite do provedor: para e continua amanhã.
  */
-export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota = cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA)) {
+export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota = cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA), paralelo = EM_PARALELO) {
   const feitos: Exclude<Awaited<ReturnType<typeof enviarItem>>, { motivo: string }>[] = [];
   let resta = cota;
   const vistos = new Set<string>();
   while (resta > 0) {
-    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos);
+    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos, paralelo);
     if ("motivo" in r) {
       if (!feitos.length) return r;
       break;
@@ -208,11 +216,12 @@ export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo:
     faltam: feitos.at(-1)?.faltam ?? 0,
     cota,
     parouNaCota: feitos.some((f) => f.parouNaCota),
+    erroConta: feitos.find((f) => f.erroConta)?.erroConta ?? null,
     itens: feitos,
   };
 }
 
-async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>) {
+async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>, paralelo: number) {
   const { data: candidatos, error } = await db
     .from("arq_email_fila")
     .select("*")
@@ -248,8 +257,10 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
   let ok = 0;
   let falhas = 0;
   let parouNaCota = false;
-  for (let i = 0; i < fila.length && !parouNaCota; i += EM_PARALELO) {
-    const lote = fila.slice(i, i + EM_PARALELO);
+  let erroConta: string | null = null;
+  const passo = Math.max(1, paralelo);
+  for (let i = 0; i < fila.length && !parouNaCota; i += passo) {
+    const lote = fila.slice(i, i + passo);
     const resultados = await Promise.all(
       lote.map((c) => {
         const sair = linkSair(segredo, c.email);
@@ -272,8 +283,10 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
     await Promise.all(
       lote.map((c, k) => {
         const r = resultados[k];
-        if (r.limite) {
-          parouNaCota = true; // fica "reservado" e sai amanhã
+        if (r.limite || r.parar) {
+          // Cota do dia ou erro da conta: fica "reservado" e tenta amanhã; ninguém perde o e-mail.
+          parouNaCota = true;
+          if (r.parar) erroConta ??= r.erro ?? "erro da conta";
           return null;
         }
         if (r.id) {
@@ -299,7 +312,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
     .from("arq_email_fila")
     .update({ status, enviados, falhas: it.falhas + falhas, ...(faltam ? {} : { enviado_em: new Date().toISOString() }) })
     .eq("id", it.id);
-  return { enviado: ok > 0, assunto: it.assunto, ok, falhas, faltam: faltam ?? 0, cota, parouNaCota };
+  return { enviado: ok > 0, assunto: it.assunto, ok, falhas, faltam: faltam ?? 0, cota, parouNaCota, erroConta };
 }
 
 /** Erro da Resend de limite (cota do dia/mês ou excesso de pedidos): não é falha do destinatário. */

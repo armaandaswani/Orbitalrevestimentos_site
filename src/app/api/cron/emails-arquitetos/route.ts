@@ -63,7 +63,10 @@ export async function GET(req: NextRequest) {
     const brevo = process.env.BREVO_API_KEY;
     const provedor = brevo ? "brevo" : "resend";
     const enviar = brevo ? enviadorBrevo(brevo) : enviadorResend(resend);
-    log.envio = { provedor, ...(await enviarDoDia(db, enviar, segredo, hoje, EMAIL_EMPRESA, cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA, provedor))) };
+    const envio = await enviarDoDia(db, enviar, segredo, hoje, EMAIL_EMPRESA, cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA, provedor), brevo ? undefined : 1);
+    const erroConta = (envio as { erroConta?: string | null }).erroConta;
+    if (erroConta) console.error(`emails-arquitetos (${provedor}): rodada parada por erro da conta: ${erroConta}`);
+    log.envio = { provedor, ...envio };
     return NextResponse.json(log);
   } catch (err) {
     console.error("emails-arquitetos:", err);

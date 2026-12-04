@@ -4,7 +4,7 @@
  * GET  ?dias=N (1–60, padrão 35): profissionais com @ e aniversário nos próximos
  *      N dias cuja checagem falta ou tem mais de 20 dias. A tarefa do Mac abre
  *      cada perfil no Chrome da @orbitalrevestimentos e devolve o que viu.
- * POST { ref, existe, privado?, storyNoAr?, ultimoPost? (AAAA-MM-DD, sem post fixado) }
+ * POST { ref, existe, privado?, storyNoAr?, ultimoPost? (AAAA-MM-DD, sem post fixado), semPosts? }
  *      grava ig_status (regra em statusInstagram: parado = sem post há mais de 4 meses).
  *
  * Só checa perto do aniversário: gasta token por pessoa só quando importa.
@@ -56,7 +56,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function POST(req: NextRequest) {
   if (!(await contaDoToken(tokenDoPedido(req)))) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  let b: { ref?: unknown; existe?: unknown; privado?: unknown; storyNoAr?: unknown; ultimoPost?: unknown };
+  let b: { ref?: unknown; existe?: unknown; privado?: unknown; storyNoAr?: unknown; ultimoPost?: unknown; semPosts?: unknown };
   try {
     b = await req.json();
   } catch {
@@ -65,7 +65,8 @@ export async function POST(req: NextRequest) {
   if (typeof b.ref !== "string" || typeof b.existe !== "boolean") return NextResponse.json({ error: "ref (texto) e existe (true/false) são obrigatórios" }, { status: 400 });
   const ultimoPost = typeof b.ultimoPost === "string" && DATA.test(b.ultimoPost) ? b.ultimoPost : null;
   if (b.ultimoPost != null && !ultimoPost) return NextResponse.json({ error: "ultimoPost em AAAA-MM-DD" }, { status: 400 });
-  const status = statusInstagram({ existe: b.existe, privado: b.privado === true, storyNoAr: b.storyNoAr === true, ultimoPost });
+  const status = statusInstagram({ existe: b.existe, privado: b.privado === true, storyNoAr: b.storyNoAr === true, ultimoPost, semPosts: b.semPosts === true });
+  if (!status) return NextResponse.json({ error: "checagem incompleta: mande ultimoPost (AAAA-MM-DD), semPosts, privado ou storyNoAr; nada foi gravado" }, { status: 400 });
 
   const { data, error } = await supabaseAdmin()
     .from("aniversarios")

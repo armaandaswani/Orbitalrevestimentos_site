@@ -143,12 +143,19 @@ test("Brevo: sucesso devolve o messageId; limite e cota param sem virar falha", 
   assert.deepEqual(await enviadorBrevo("k", resposta(201, { messageId: "<id1@relay>" }))(msg), { id: "<id1@relay>" });
   assert.equal((await enviadorBrevo("k", resposta(429, { code: "too_many_requests", message: "slow down" }))(msg)).limite, true);
   assert.equal((await enviadorBrevo("k", resposta(400, { code: "not_enough_credits", message: "Insufficient credits" }))(msg)).limite, true);
+  // Erro do destinatário: só ele falha, a rodada segue.
   const ruim = await enviadorBrevo("k", resposta(400, { code: "invalid_parameter", message: "email is not valid in to" }))(msg);
-  assert.ok(!ruim.limite && /invalid_parameter/.test(ruim.erro));
+  assert.ok(!ruim.limite && !ruim.parar && /invalid_parameter/.test(ruim.erro));
+  // Erro da conta, do serviço ou da rede: para a rodada, ninguém vira falha.
+  for (const [s, corpo] of [[401, { code: "unauthorized", message: "Key not found" }], [400, { code: "invalid_parameter", message: "sender is not valid" }], [500, {}], [403, { code: "permission_denied", message: "limit of the IP" }]]) {
+    const r = await enviadorBrevo("k", resposta(s, corpo))(msg);
+    assert.ok(r.parar && !r.limite && !r.id, `status ${s}`);
+  }
   const caiu = await enviadorBrevo("k", async () => { throw new Error("ECONNRESET"); })(msg);
-  assert.ok(!caiu.limite && /rede/.test(caiu.erro));
+  assert.ok(caiu.parar && /rede/.test(caiu.erro));
   assert.ok(ehLimiteBrevo(402));
-  assert.ok(!ehLimiteBrevo(401, "unauthorized", "Key not found"));
+  assert.ok(!ehLimiteBrevo(401, "unauthorized"));
+  assert.ok(!ehLimiteBrevo(400, "invalid_parameter"));
   let enviado;
   await enviadorBrevo("chave", async (url, init) => { enviado = { url, init }; return new Response(JSON.stringify({ messageId: "x" }), { status: 201 }); })(msg);
   assert.equal(enviado.url, "https://api.brevo.com/v3/smtp/email");
@@ -164,7 +171,8 @@ test("Instagram ativo: parado depois de 4 meses, privado nunca parado, apagado f
   assert.equal(statusInstagram({ existe: true, ultimoPost: "2025-01-01", storyNoAr: true }, hoje), "ativo");
   assert.equal(statusInstagram({ existe: true, privado: true }, hoje), "privado");
   assert.equal(statusInstagram({ existe: true, privado: true, ultimoPost: "2026-01-01" }, hoje), "parado");
-  assert.equal(statusInstagram({ existe: true }, hoje), "parado");
+  assert.equal(statusInstagram({ existe: true }, hoje), null); // leitura falhou: não grava
+  assert.equal(statusInstagram({ existe: true, semPosts: true }, hoje), "parado");
   assert.equal(statusInstagram({ existe: false, ultimoPost: "2026-12-01" }, hoje), "inexistente");
   assert.ok(igBarra("parado") && igBarra("inexistente"));
   assert.ok(!igBarra("privado") && !igBarra("ativo") && !igBarra(null) && !igBarra(undefined));

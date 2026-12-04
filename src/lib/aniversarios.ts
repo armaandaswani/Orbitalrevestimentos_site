@@ -37,8 +37,16 @@ export type AniversarioDados = Omit<Aniversario, "id" | "ativo" | "ig_status" | 
 export type IgStatus = "ativo" | "parado" | "inexistente" | "privado";
 export const MESES_PARADO = 4;
 
-/** Status pela checagem. `ultimoPost` em AAAA-MM-DD (sem contar post fixado). */
-export function statusInstagram(c: { existe: boolean; privado?: boolean; storyNoAr?: boolean; ultimoPost?: string | null }, hoje: Date = new Date()): IgStatus {
+/**
+ * Status pela checagem. `ultimoPost` em AAAA-MM-DD (sem contar post fixado);
+ * `semPosts` só quando o perfil público não tem post nenhum. Sem data, sem
+ * "sem posts" e sem ser privado = a checagem não leu o perfil: null (não grava,
+ * porque ninguém perde o aniversário por uma leitura que falhou).
+ */
+export function statusInstagram(
+  c: { existe: boolean; privado?: boolean; storyNoAr?: boolean; ultimoPost?: string | null; semPosts?: boolean },
+  hoje: Date = new Date(),
+): IgStatus | null {
   if (!c.existe) return "inexistente";
   if (c.storyNoAr) return "ativo";
   if (c.ultimoPost) {
@@ -46,7 +54,8 @@ export function statusInstagram(c: { existe: boolean; privado?: boolean; storyNo
     limite.setUTCMonth(limite.getUTCMonth() - MESES_PARADO);
     return c.ultimoPost >= limite.toISOString().slice(0, 10) ? "ativo" : "parado";
   }
-  return c.privado ? "privado" : "parado"; // público sem nenhum post = parado
+  if (c.privado) return "privado";
+  return c.semPosts ? "parado" : null;
 }
 
 /** Fica de fora de Story, Direct e do e-mail das 8h (continua na base). */
