@@ -139,3 +139,13 @@ test("erro de limite da Resend não vira falha do destinatário", async () => {
   assert.ok(estourouCota({ statusCode: 429, message: "Too many requests" }));
   assert.ok(!estourouCota({ name: "validation_error", message: "Invalid `to` field." }));
 });
+
+test("devolvido: alternativas da observação, sem o morto nem os já devolvidos", async () => {
+  const { alternativas, notaDevolvido, MARCA_CORRIGIR } = await import("./devolvidos.ts");
+  const obs = "E-mail do Google; alternativo Arq.X@gmail.com (04/12/2026) · E-mail do ClubOne perfil 5 (04/12/2026); antes: velho@dominio.com.br.";
+  assert.deepEqual(alternativas(obs, "novo@gmail.com"), ["arq.x@gmail.com", "velho@dominio.com.br"]);
+  assert.deepEqual(alternativas(obs, "arq.x@gmail.com", ["velho@dominio.com.br"]), []);
+  assert.deepEqual(alternativas(null, "a@b.com"), []);
+  assert.match(notaDevolvido("a@b.com", "", "2026-12-15", "c@d.com"), /15\/12\/2026; trocado sozinho por c@d\.com/);
+  assert.ok(notaDevolvido("a@b.com", "Suppressed", "2026-12-15", null).includes(MARCA_CORRIGIR));
+});
