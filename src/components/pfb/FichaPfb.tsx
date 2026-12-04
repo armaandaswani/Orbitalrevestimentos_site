@@ -47,7 +47,7 @@ export default function FichaPfb() {
           como="dl"
           rotulo={FICHA.rotuloTrilho}
           tom="noite"
-          className="mt-8 lg:mt-14 lg:grid lg:grid-cols-5 lg:gap-x-8"
+          className="mt-8 lg:mt-14 lg:grid lg:grid-cols-4 lg:gap-x-8"
         >
           {FICHA.numeros.map(({ valor, rotulo }) => (
             <div key={valor} className="pfb-numero flex flex-col-reverse justify-end lg:border-t lg:border-[#F6F5F2]/25 lg:pt-6">

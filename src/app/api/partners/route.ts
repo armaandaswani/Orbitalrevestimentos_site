@@ -92,7 +92,6 @@ export async function POST(req: NextRequest) {
       const { getResend } = await import("@/lib/resend");
       const { generatePartnerWelcomeEmail, formatValueLabel } = await import("@/lib/partner-email-content");
       const resend = getResend();
-      const portalUrl = "https://orbitalrevestimentos.com.br/parceiro";
 
       if (portal_password) {
         // Has password — send beautiful branded welcome email with credentials
@@ -116,12 +115,13 @@ export async function POST(req: NextRequest) {
         });
       } else {
         // No password set — generate reset token and send "create your password" email
-        const { randomUUID } = await import("crypto");
-        const token = randomUUID();
+        const { TAMANHO_TOKEN_SENHA, caminhoSenha, tokenBase62 } = await import("@/lib/link-curto");
+        const token = tokenBase62(TAMANHO_TOKEN_SENHA);
         const expires = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
         const db2 = supabaseAdmin();
         await db2.from("partners").update({ reset_token: token, reset_token_expires_at: expires }).eq("id", data.id);
-        const resetUrl = `${portalUrl}?reset=${token}`;
+        // Link curto: orbitalrevestimentos.com.br/senha/<token>.
+        const resetUrl = `https://orbitalrevestimentos.com.br${caminhoSenha(token)}`;
 
         await resend.emails.send({
           from: "Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>",

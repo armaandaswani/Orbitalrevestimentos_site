@@ -7,7 +7,8 @@ import { groupPedidoItems } from "@/lib/pedido-ambientes";
 import { CLAUSULAS_PADRAO } from "@/lib/clausulas-pedido";
 import { datasDoDocumento, fmtDia } from "@/lib/documento-datas";
 import { mensagemDocumento } from "@/lib/mensagem-documento";
-import { abrirPdf, buscarPdf, celularCompartilhaPdf, compartilharPdf } from "@/lib/documento-pdf-celular";
+import { abrirPdf, aparelhoDeToque, buscarPdf, celularCompartilhaPdf, compartilharPdf } from "@/lib/documento-pdf-celular";
+import { TESTEMUNHAS } from "@/lib/assinaturas/testemunhas";
 
 type DocumentType = "orcamento" | "pedido" | "nota" | "recibo" | "termo";
 
@@ -138,12 +139,18 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
   const [mensagemEditada, setMensagemEditada] = useState<{ tipo: DocumentType; texto: string } | null>(null);
   /** Texto copiado por último: o aviso "Copiada!" só aparece enquanto é o texto da tela. */
   const [mensagemCopiada, setMensagemCopiada] = useState<string | null>(null);
-  // Celular: "Imprimir / PDF" compartilha o PDF do servidor (lib/documento-pdf-celular),
-  // buscado antes do toque e refeito quando muda o que vai no documento.
+  // Celular/tablet: "Imprimir / PDF" usa o PDF do servidor (lib/documento-pdf-celular),
+  // nos 5 modelos, buscado antes do toque e refeito quando muda o que vai no documento.
+  // Com a folha de compartilhar: compartilha. Sem ela: abre/baixa o arquivo. O
+  // window.print() fica só no computador (no iPhone fora do Safari ele não faz nada).
+  const toque = useSyncExternalStore(semAssinatura, aparelhoDeToque, () => false);
   const celularPdf = useSyncExternalStore(semAssinatura, celularCompartilhaPdf, () => false);
   const [pdfPronto, setPdfPronto] = useState<{ chave: string; arquivo: File } | null>(null);
   const [gerandoPdf, setGerandoPdf] = useState(false);
-  const usaPdfPronto = celularPdf && !readOnly && docType !== "termo" && !!pedido && !!id;
+  const usaPdfPronto = toque && !readOnly && !!pedido && !!id;
+  // Visão pública (link /o/... do cliente): a rota do PDF é só do admin, então no
+  // toque não há PDF para dar e o window.print() falharia calado: o botão some.
+  const mostraImprimir = !(readOnly && toque);
   const pdfChave = pedido
     ? [id, docType, includeImages, includeDescriptions, pedido.document_notes ?? "", pedido.show_legal_terms !== false].join("|")
     : "";
@@ -173,6 +180,7 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
       if (!arquivo) { setSendStatus("Não deu para gerar o PDF agora. Tente de novo."); return; }
       setPdfPronto({ chave: pdfChave, arquivo });
     }
+    if (!celularPdf) { abrirPdf(arquivo); return; }
     const r = await compartilharPdf(arquivo);
     if (r === "toque") setSendStatus("PDF pronto: toque de novo em Imprimir / PDF.");
     else if (r === "falhou") abrirPdf(arquivo);
@@ -424,9 +432,11 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
               <a href="/admin" className="border border-[#d8d5cf] bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-[#0B1F45]">Voltar</a>
             </>
           )}
+          {mostraImprimir && (
           <button onClick={() => void imprimirOuPdf()} disabled={gerandoPdf} data-teste="imprimir-pdf" className="bg-[#0B1F45] text-white disabled:opacity-60 px-5 py-2 text-xs font-bold uppercase tracking-[0.1em]">
             {gerandoPdf ? "Gerando PDF..." : "Imprimir / PDF"}
           </button>
+          )}
           {!readOnly && documentUrl && (
             <button
               onClick={() => { void navigator.clipboard?.writeText(documentUrl); setSendStatus("Link copiado: é só colar no WhatsApp do cliente."); }}
@@ -747,6 +757,20 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
           <div><span />{COMPANY.name}</div>
           <div><span />{pedido.client_name}</div>
         </section>
+        {/* Pedido de Venda: 1ª e 2ª testemunha, assinatura sobre a linha (dono, 04/12/2026). */}
+        {docType === "pedido" && (
+          <section className="doc-testemunhas" data-teste="testemunhas">
+            {TESTEMUNHAS.map((t) => (
+              <div key={t.ordem}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`data:image/png;base64,${t.assinaturaBase64}`} alt={`Assinatura de ${t.nome}`} width={t.largura} height={t.altura} />
+                <span />
+                <strong>{t.ordem} TESTEMUNHA: {t.nome}</strong>
+                <p>CPF: {t.cpf}</p>
+              </div>
+            ))}
+          </section>
+        )}
         <p className="doc-fiscal">*** Não é válido como documento fiscal ***</p>
       </article>
       )}
@@ -867,6 +891,28 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
           font-weight: 700;
         }
         .doc-signatures span { display: block; border-top: 1px solid #aaa; margin-bottom: 8px; }
+        .doc-testemunhas {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 60px;
+          margin: 6px 40px 22px;
+          text-align: center;
+          font-size: 10px;
+          break-before: avoid;
+          page-break-inside: avoid;
+        }
+        .doc-testemunhas img {
+          display: block;
+          position: relative;
+          width: 200px;
+          max-width: 100%;
+          height: auto;
+          margin: 0 auto -7px;
+          z-index: 1;
+        }
+        .doc-testemunhas span { display: block; border-top: 1px solid #aaa; margin-bottom: 6px; }
+        .doc-testemunhas strong { display: block; font-weight: 700; }
+        .doc-testemunhas p { margin: 2px 0 0; color: #555; }
         .doc-fiscal { text-align: center; color: #777; font-size: 9px; margin: 0; }
         .termo-page { font-size: 12px; line-height: 1.4; }
         .termo-dados { margin-bottom: 16px; }
@@ -908,6 +954,9 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
           .doc-header { grid-template-columns: 60px 1fr; }
           .doc-email { grid-column: 1 / -1; text-align: left; }
         }
+        @media screen and (max-width: 600px) {
+          .doc-testemunhas { grid-template-columns: 1fr; gap: 26px; margin: 6px 12px 22px; }
+        }
 
         @media print {
           @page { size: A4; margin: 12mm 13mm; }
@@ -921,7 +970,7 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
             box-shadow: none !important;
             margin: 0 !important;
           }
-          .doc-header, .doc-grid, .doc-title-bar, .doc-commercial, .doc-product-card, .doc-product-card-noimg, .doc-signatures, .termo-decl, .termo-ass { page-break-inside: avoid; }
+          .doc-header, .doc-grid, .doc-title-bar, .doc-commercial, .doc-product-card, .doc-product-card-noimg, .doc-signatures, .doc-testemunhas, .termo-decl, .termo-ass { page-break-inside: avoid; }
           .doc-section-label { break-after: avoid; }
           .doc-contract { font-size: 10px; line-height: 1.28; }
         }

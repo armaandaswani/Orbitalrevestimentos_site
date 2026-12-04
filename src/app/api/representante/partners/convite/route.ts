@@ -5,8 +5,8 @@ import { gerarCupomParceiro } from "@/lib/partner-coupon";
 import {
   CONVITE_COMISSAO_PADRAO,
   CONVITE_DESCONTO_PADRAO,
-  CONVITE_VALIDADE_DIAS,
   enviarConvite,
+  novoTokenConvite,
 } from "@/lib/partner-invite";
 
 /**
@@ -39,8 +39,7 @@ export async function POST(req: NextRequest) {
   if (!rep || rep.status !== "active") return NextResponse.json({ error: "Representante inativo." }, { status: 403 });
   const repCode = String(rep.referral_code ?? "").toUpperCase() || null;
 
-  const token = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
-  const expiresAt = new Date(Date.now() + CONVITE_VALIDADE_DIAS * 24 * 60 * 60 * 1000).toISOString();
+  const { token, expiresAt } = novoTokenConvite();
 
   // E-mail já cadastrado?
   // ilike para ignorar maiúsculas; "_" e "%" escapados (são curingas no ilike).

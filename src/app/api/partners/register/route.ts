@@ -4,6 +4,8 @@ import { hashPassword } from "@/lib/admin-auth";
 import { EMAIL_EMPRESA } from "@/lib/email-destinos";
 import { gerarCupomParceiro } from "@/lib/partner-coupon";
 import { emailTopo } from "@/lib/email-marca";
+import { instagramDoFormulario } from "@/lib/aniversarios";
+import { isMissingColumn } from "@/lib/db-compat";
 
 export async function POST(req: NextRequest) {
   const body = await req.json();
@@ -14,6 +16,11 @@ export async function POST(req: NextRequest) {
       { error: "Todos os campos são obrigatórios." },
       { status: 400 }
     );
+  }
+  // Instagram não é obrigatório; com ou sem @, guardado sem @.
+  const instagram = instagramDoFormulario(typeof body.instagram === "string" ? body.instagram : "");
+  if (instagram === undefined) {
+    return NextResponse.json({ error: "Confira o @ do Instagram (letras, números, ponto e _)." }, { status: 400 });
   }
   if ((portal_password as string).length < 8) {
     return NextResponse.json(
@@ -78,6 +85,12 @@ export async function POST(req: NextRequest) {
 
   if (insertError) {
     return NextResponse.json({ error: insertError.message }, { status: 500 });
+  }
+
+  // À parte do insert: se a coluna ainda não existe (migração 085), o cadastro segue sem o Instagram.
+  if (instagram) {
+    const { error: igErr } = await db.from("partners").update({ instagram }).eq("id", partner.id);
+    if (igErr && !isMissingColumn(igErr)) console.error("[cadastro] instagram não salvo", igErr.code, igErr.message);
   }
 
   // Link partner to sales rep in junction table (critical for commission tracking)

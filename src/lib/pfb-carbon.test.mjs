@@ -26,11 +26,11 @@ test("camadas com os termos do dono (15/11/2026), de cima para baixo", () => {
   ]);
 });
 
-test("medida, espessura e densidades como o dono passou", () => {
+test("medida e espessura como o dono passou; densidade fora do site (dono, 04/12/2026)", () => {
   assert.equal(C.MEDIDA, "2,80 × 1,20 m");
   assert.equal(C.ESPESSURA, "5 mm");
-  assert.equal(C.DENSIDADE_BASE, "650 kg/m³");
-  assert.equal(C.DENSIDADE_PLACA, "720 kg/m³");
+  assert.ok(!("DENSIDADE_BASE" in C) && !("DENSIDADE_PLACA" in C));
+  assert.ok(!/kg\/m³|densidade/i.test(JSON.stringify(C.TEXTOS.numeros)), "densidade nos números do Luxury");
 });
 
 test("textura e download de cada modelo existem em public/", () => {

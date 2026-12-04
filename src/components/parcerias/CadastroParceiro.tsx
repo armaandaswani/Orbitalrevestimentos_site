@@ -41,7 +41,7 @@ export default function CadastroParceiro({ ancora, profissoes, titulo = CADASTRO
   children?: React.ReactNode;
 }) {
   const id = useId();
-  const [form, setForm] = useState({ nome: "", email: "", whatsapp: "", nascimento: "", senha: "", codigo: "" });
+  const [form, setForm] = useState({ nome: "", email: "", whatsapp: "", nascimento: "", instagram: "", senha: "", codigo: "" });
   const [profissao, setProfissao] = useState(profissoes[0]);
   const [abriuCodigo, setAbriuCodigo] = useState(false);
   // Link do representante: o código chega preenchido e travado. Se a API o
@@ -85,6 +85,7 @@ export default function CadastroParceiro({ ancora, profissoes, titulo = CADASTRO
           email: form.email.trim(),
           phone: form.whatsapp.trim(),
           birthday: dataIso(form.nascimento),
+          instagram: form.instagram.trim(),
           portal_password: form.senha,
           profession: profissao,
           sales_rep_referral_code: temCodigo && codigo.trim() ? codigo.trim() : null,
@@ -196,6 +197,12 @@ export default function CadastroParceiro({ ancora, profissoes, titulo = CADASTRO
                 <label htmlFor={`${id}-nascimento`} className={ROTULO}>Data de nascimento</label>
                 <input id={`${id}-nascimento`} name="nascimento" required inputMode="numeric" autoComplete="bday" placeholder="DD/MM/AAAA" maxLength={10}
                   value={form.nascimento} onChange={campo("nascimento")} className={CAMPO} />
+              </div>
+              {/* Instagram não é obrigatório: sem required e sem escrever "opcional" (dono, 04/12). */}
+              <div className="sm:col-span-2">
+                <label htmlFor={`${id}-instagram`} className={ROTULO}>Instagram</label>
+                <input id={`${id}-instagram`} name="instagram" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="@seuperfil"
+                  value={form.instagram} onChange={campo("instagram")} className={CAMPO} />
               </div>
               <div className="sm:col-span-2">
                 <label htmlFor={`${id}-senha`} className={ROTULO}>Senha para o seu portal (mínimo de 8 caracteres)</label>

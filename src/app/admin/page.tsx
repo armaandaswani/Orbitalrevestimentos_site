@@ -71,6 +71,8 @@ interface Partner {
   birthday: string | null;
   profession: string | null;
   has_special_table: boolean | null;
+  /** @ do Instagram sem @ (migração 085; ausente enquanto ela não roda). */
+  instagram?: string | null;
   partner_sales_reps?: Array<{ sales_reps: { id: string; name: string; referral_code: string } | null }>;
 }
 
@@ -3602,6 +3604,7 @@ export default function AdminPage() {
                           <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1">
                             {p.email && <p className="text-xs text-[#74777f]">{p.email}</p>}
                             {p.phone && <p className="text-xs text-[#74777f]">{p.phone}</p>}
+                            {p.instagram && <a href={`https://instagram.com/${p.instagram}`} target="_blank" rel="noopener noreferrer" className="text-xs text-[#0B1F45] underline underline-offset-2">@{p.instagram}</a>}
                             {p.sales_rep_referral_code && (
                               <p className="text-xs text-[#0B1F45]">
                                 Rep: <strong>{p.sales_rep_referral_code}</strong>
@@ -4097,6 +4100,7 @@ export default function AdminPage() {
                           <td className="px-3 lg:px-4 py-4 min-w-0">
                             <p className="font-semibold text-[#0B1F45]">{p.name}</p>
                             {p.email && <p className="text-xs text-[#74777f] break-all">{p.email}</p>}
+                            {p.instagram && <p className="text-xs">{p.instagram && <a href={`https://instagram.com/${p.instagram}`} target="_blank" rel="noopener noreferrer" className="text-[#0B1F45] underline underline-offset-2">@{p.instagram}</a>}</p>}
                             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#43474e]">
                               <span className="bg-[#eef2f8] text-[#0B1F45] px-2 py-0.5 text-[11px] font-bold tracking-wider">{p.coupon_code}</span>
                               {p.profession || <span className="italic text-[#74777f]">sem profissão</span>}

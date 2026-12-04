@@ -72,6 +72,15 @@ export function tokenPresencaValido(id: string, token: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
+/**
+ * Link curto: orbitalrevestimentos.com.br/presenca/<id sem hífens>.<assinatura>
+ * (rota /presenca/[code]). Era /academia/presenca?i=<uuid>&t=..., longo e com o
+ * UUID que o WhatsApp confunde com chave Pix; esses links antigos seguem valendo.
+ */
 export function linkPresenca(id: string): string {
-  return `https://orbitalrevestimentos.com.br/academia/presenca?i=${encodeURIComponent(id)}&t=${tokenPresenca(id)}`;
+  const compacto = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ? id.replace(/-/g, "").toLowerCase() : id;
+  if (!/^[0-9A-Za-z]{1,64}$/.test(compacto)) {
+    return `https://orbitalrevestimentos.com.br/academia/presenca?i=${encodeURIComponent(id)}&t=${tokenPresenca(id)}`;
+  }
+  return `https://orbitalrevestimentos.com.br/presenca/${compacto}.${tokenPresenca(id)}`;
 }

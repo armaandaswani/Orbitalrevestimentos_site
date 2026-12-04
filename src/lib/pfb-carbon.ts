@@ -6,7 +6,7 @@
  * Só entra aqui o que o dono afirmou (15/11/2026): uso interno em parede e
  * teto, substrato em fibra de bambu carbonizado, SPC dos dois lados, adesivo
  * de alta aderência e filme PET, mais estável em temperaturas altas, medida e
- * densidades. Não há laudo do Carbon: nenhum número de temperatura, umidade,
+ * espessura (densidade fora do site, dono 04/12/2026). Não há laudo do Carbon: nenhum número de temperatura, umidade,
  * fogo ou resistência, e nada herdado da ficha do PFB.
  *
  * Sem import nenhum: roda no navegador, no servidor e no teste (node --test).
@@ -28,11 +28,6 @@ export const MODELOS_CARBON: ModeloCarbon[] = [
 
 export const MEDIDA = "2,80 × 1,20 m";
 export const ESPESSURA = "5 mm";
-/** Só a base, sem o filme PET. */
-export const DENSIDADE_BASE = "650 kg/m³";
-/** A placa pronta, com o filme PET. Valor aproximado: sempre com "cerca de". */
-export const DENSIDADE_PLACA = "720 kg/m³";
-
 /** De cima para baixo, nos termos do dono: nunca "cola", nunca só "bambu carbonizado". */
 export const CAMADAS_CARBON = [
   "Filme PET",
@@ -116,8 +111,6 @@ export const TEXTOS = {
     itens: [
       { valor: MEDIDA, rotulo: "Altura e largura" },
       { valor: ESPESSURA, rotulo: "Espessura" },
-      { valor: DENSIDADE_BASE, rotulo: "Densidade da base" },
-      { valor: DENSIDADE_PLACA, prefixo: "cerca de", rotulo: "Densidade da placa com o filme PET" },
     ],
     uso: "Para paredes e tetos, em ambientes internos.",
     alt: "Canto de uma placa do PFB Luxury sobre fundo escuro, com a madeira Jatobá em cima e, na face cortada, o miolo escuro de fibra de bambu carbonizado entre duas camadas claras de SPC",

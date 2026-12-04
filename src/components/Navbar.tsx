@@ -149,8 +149,16 @@ export default function Navbar() {
           </ContatoCta>
         </div>
 
-        {/* Botão do menu (celular e tablet) */}
-        <div className="xl:hidden flex justify-end">
+        {/* Celular e tablet: Catálogo direto na barra, ao lado do menu (dono, 04/12/2026:
+            dentro do menu ficava escondido demais). */}
+        <div className="xl:hidden flex items-center justify-end gap-2">
+          <Link href={CATALOGO} data-catalogo-barra aria-current={noCatalogo ? "page" : undefined}
+            className={`${link} inline-flex items-center gap-1.5 min-h-11 px-3 border ${noCatalogo ? "border-[#0B1F45]" : "border-[#e2e2e2]"} text-[#0B1F45]`}>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+            </svg>
+            Catálogo
+          </Link>
           <button ref={botao} type="button" onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen} aria-controls="menu-site" aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
             className="w-11 h-11 -mr-2 flex items-center justify-center text-[#0B1F45]">

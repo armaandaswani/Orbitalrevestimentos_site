@@ -9,11 +9,20 @@
  * esperar a geração no meio perde o gesto (NotAllowedError).
  */
 
+/**
+ * Aparelho de toque (celular, tablet). Nele o window.print() pode falhar calado,
+ * então o botão usa o PDF do servidor: compartilha se der, senão abre/baixa.
+ */
+export function aparelhoDeToque(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 /** Celular cuja folha de compartilhar aceita PDF. */
 export function celularCompartilhaPdf(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") return false;
   if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return false;
-  if (!window.matchMedia("(pointer: coarse)").matches) return false;
+  if (!aparelhoDeToque()) return false;
   try {
     return navigator.canShare({ files: [new File([new Uint8Array(1)], "t.pdf", { type: "application/pdf" })] });
   } catch {

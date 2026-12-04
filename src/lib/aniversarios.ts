@@ -135,6 +135,20 @@ export function normalizarInstagram(raw: string | null | undefined): string | nu
   return /^[A-Za-z0-9._]{2,30}$/.test(s) ? s.toLowerCase() : null;
 }
 
+/**
+ * Campo de Instagram de um formulário (convite e cadastro do parceiro): aceita
+ * com ou sem @ ou o link do perfil. Vazio → null (o campo não é obrigatório);
+ * válido → o usuário sem @, em minúsculas; inválido → undefined (pedir para
+ * conferir).
+ */
+export function instagramDoFormulario(raw: string | null | undefined): string | null | undefined {
+  const s = String(raw ?? "").trim();
+  if (!s || /^[@\s-]+$/.test(s)) return null;
+  // "não tenho", "sem", "nenhum": a pessoa disse que não tem; não trava o cadastro.
+  if (/^(n[aã]o\b|sem\b|nenhum)/i.test(s)) return null;
+  return normalizarInstagram(s) ?? undefined;
+}
+
 /** Só os dígitos, com o 55 do Brasil quando veio só com DDD. */
 export function digitosWhatsapp(raw: string | null | undefined): string | null {
   let d = String(raw ?? "").replace(/\D/g, "");

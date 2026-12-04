@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { getResend } from "@/lib/resend";
 import { emailTopo } from "@/lib/email-marca";
+import { TAMANHO_TOKEN_SENHA, caminhoSenha, tokenBase62 } from "@/lib/link-curto";
 
 const GENERIC_RESPONSE = {
   message: "Se o email estiver correto, você receberá as instruções em breve.",
@@ -35,7 +36,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(GENERIC_RESPONSE);
   }
 
-  const token = crypto.randomUUID();
+  // Link curto (/senha/<16 base62>, ≈ 95 bits), não mais o UUID longo.
+  const token = tokenBase62(TAMANHO_TOKEN_SENHA);
   const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
   const { error: updateError } = await db
@@ -50,7 +52,7 @@ export async function POST(req: NextRequest) {
 
   const siteUrl =
     process.env.NEXT_PUBLIC_SITE_URL || "https://orbitalrevestimentos.com.br";
-  const resetLink = `${siteUrl}/parceiro?reset=${token}`;
+  const resetLink = `${siteUrl.replace(/\/+$/, "")}${caminhoSenha(token)}`;
 
   try {
     const resend = getResend();

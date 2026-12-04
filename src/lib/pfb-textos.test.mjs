@@ -51,7 +51,7 @@ test("números e contagens", () => {
     const svg = new URL(`../../public/images/selos/pfb-icone-${icone}.svg`, import.meta.url);
     assert.ok(fs.existsSync(svg), `falta public/images/selos/pfb-icone-${icone}.svg`);
   }
-  assert.deepEqual(T.FICHA.numeros.map((n) => n.valor), ["72,3 MPa", "0,2%", "3,2 kg/m²", "550 kg/m³", "0,5%"]);
+  assert.deepEqual(T.FICHA.numeros.map((n) => n.valor), ["72,3 MPa", "0,2%", "3,2 kg/m²", "0,5%"]);
   for (const n of T.FICHA.numeros) assert.ok(n.rotulo.split(" ").length <= 6, `rótulo longo: ${n.rotulo}`);
   assert.equal(T.FICHA.numeros[1].rotulo, "Absorção de água em 48 h");
   assert.equal(T.ART.linhas.find(([r]) => r === "Número da ART")?.[1], "AM20260593657");
@@ -65,12 +65,11 @@ test("números e contagens", () => {
   assert.equal(T.SERVE.ondeNaoUsar.paragrafos.length, 1);
 });
 
-test("regras de fato: absorção, densidade do substrato, banheiro, fachada", () => {
+test("regras de fato: absorção, sem densidade (dono 04/12/2026), banheiro, fachada", () => {
   const tudo = todos.map((t) => t.texto).join("\n");
   assert.ok(!/inchamento/i.test(tudo), "0,2% é absorção, não inchamento");
-  // O número sozinho (FICHA.numeros, a linha da ficha detalhada) vem ao lado de um rótulo com "substrato".
-  assert.equal(T.FICHA.numeros[3].rotulo, "Densidade do substrato");
-  assert.ok(T.FICHA_DETALHADA.grupos.some((g) => g.linhas.some(([r, v]) => v === "550 kg/m³" && /substrato/.test(r))));
+  // O dono tirou a densidade do site (04/12/2026): nenhum kg/m³ nem g/cm³ em texto público.
+  assert.ok(!/kg\/m³|g\/cm|densidade/i.test(tudo.replace(/PVC de alta densidade/g, "")), "densidade no site");
   for (const { caminho, texto } of todos) {
     if (/banheiro/i.test(texto) && !/impermeabiliza/i.test(texto)) assert.fail(`${caminho}: banheiro sem a base impermeabilizada: "${texto}"`);
   }

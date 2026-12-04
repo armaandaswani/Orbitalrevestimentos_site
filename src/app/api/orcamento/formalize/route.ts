@@ -6,6 +6,7 @@ import { normalizePhone, sendText, smclickConfigured } from "@/lib/smclick";
 import { getResend } from "@/lib/resend";
 import { isMissingColumn } from "@/lib/db-compat";
 import { emailTopo } from "@/lib/email-marca";
+import { SITE_URL } from "@/lib/product-link";
 
 export const runtime = "nodejs";
 
@@ -84,8 +85,9 @@ export async function POST(req: NextRequest) {
   }
   if (upErr) return NextResponse.json({ error: upErr.message }, { status: 500 });
 
-  const origin = req.nextUrl.origin;
-  const pdfUrl = `${origin}/api/orcamento/${slug}/pdf`;
+  // Link curto e sempre no domínio do site (req.nextUrl.origin podia sair como
+  // domínio de preview da Vercel): /orcamento/<slug>/pdf redireciona para a API.
+  const pdfUrl = `${SITE_URL}/orcamento/${slug}/pdf`;
   const clientName = (q.client_name as string) || "";
   const spaces = (Array.isArray(q.spaces) ? q.spaces : []) as QuoteSpace[];
   const productLabel = spaces.length === 1

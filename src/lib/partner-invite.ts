@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { smclickConfigured, normalizePhone, sendText } from "@/lib/smclick";
 import { emailTopo } from "@/lib/email-marca";
+import { TAMANHO_TOKEN_CONVITE, caminhoConvite, formatoTokenConvite, tokenBase62 } from "@/lib/link-curto";
 
 /**
  * Convite de parceiro: o parceiro é cadastrado como "pending" com um token
@@ -12,10 +13,14 @@ import { emailTopo } from "@/lib/email-marca";
  *     entra, e o link vai pelo WhatsApp que o admin copiar. Sem representante.
  */
 
-/** Token de convite (48+ caracteres, sem padrão adivinhável). */
+/**
+ * Token de convite: 12 caracteres base62 do crypto (≈ 71 bits), uso único e com
+ * validade. Até 04/12/2026 eram 68 (dois UUIDs) e o link assustava; os convites
+ * antigos ainda abertos continuam valendo (ver formatoTokenConvite).
+ */
 export function novoTokenConvite(): { token: string; expiresAt: string } {
   return {
-    token: crypto.randomUUID() + crypto.randomUUID().replace(/-/g, ""),
+    token: tokenBase62(TAMANHO_TOKEN_CONVITE),
     expiresAt: new Date(Date.now() + CONVITE_VALIDADE_DIAS * 24 * 60 * 60 * 1000).toISOString(),
   };
 }
@@ -39,10 +44,11 @@ export const CONVITE_VALIDADE_DIAS = 14;
 export const CONVITE_COMISSAO_PADRAO = 7; // % para o parceiro
 export const CONVITE_DESCONTO_PADRAO = 0; // % para o cliente
 
-const SITE_URL = () => process.env.NEXT_PUBLIC_SITE_URL || "https://orbitalrevestimentos.com.br";
+const SITE_URL = () => (process.env.NEXT_PUBLIC_SITE_URL || "https://orbitalrevestimentos.com.br").replace(/\/+$/, "");
 
+/** Link curto do convite: orbitalrevestimentos.com.br/convite/<token>. */
 export function linkConvite(token: string) {
-  return `${SITE_URL()}/parceiro?convite=${encodeURIComponent(token)}`;
+  return `${SITE_URL()}${caminhoConvite(token)}`;
 }
 
 function esc(s: string) {
@@ -110,7 +116,7 @@ export async function enviarConvite(i: { nome: string; email: string; phone: str
 
 /** Parceiro pendente com convite válido para este token, ou null. */
 export async function parceiroDoConvite(db: SupabaseClient, token: string) {
-  if (!token || token.length < 20) return null;
+  if (!formatoTokenConvite(token)) return null;
   const { data } = await db
     .from("partners")
     .select("id, name, email, phone, birthday, status, coupon_code, sales_rep_referral_code")

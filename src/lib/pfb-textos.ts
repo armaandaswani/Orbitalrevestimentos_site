@@ -112,8 +112,6 @@ export const FICHA: {
     { valor: "0,2%", rotulo: "Absorção de água em 48 h" },
     // fonte: [Ficha]; v2: "Cerca de 11 kg por placa." vai para a ficha detalhada (Peso por placa)
     { valor: "3,2 kg/m²", rotulo: "Peso por m²" },
-    // fonte: [Ficha], D5 (os 550 são do substrato, sem películas e PVC)
-    { valor: "550 kg/m³", rotulo: "Densidade do substrato" },
     // fonte: [Ficha]
     { valor: "0,5%", rotulo: "Teor de umidade" },
   ],
@@ -147,7 +145,7 @@ export const ART: {
     ["Registro CREA", "042030134-8-D"],
     ["Escopo de aplicação", "Revestimento de parede e forro de teto"],
     // [Tec]; "inchamento" virou "absorção de água" ([Ficha], dono 06/11/2026)
-    ["Ensaios realizados", "Resistência à flexão, absorção de água, densidade, umidade, ciclos térmicos"],
+    ["Ensaios realizados", "Resistência à flexão, absorção de água, umidade, ciclos térmicos"],
     // [Tec]; o travessão virou vírgula
     ["Validade", "Documentação ativa, disponível mediante solicitação"],
   ],
@@ -186,8 +184,6 @@ export const FICHA_DETALHADA: {
       titulo: "Propriedades mecânicas",
       linhas: [
         ["Resistência à flexão", "72,3 MPa"],
-        // [Tec] "Densidade"; D5: os 550 são do substrato
-        ["Densidade do substrato", "550 kg/m³"],
         ["Peso por m²", "3,2 kg/m²"],
         ["Módulo de elasticidade", "Alta rigidez longitudinal"],
       ],
@@ -255,7 +251,7 @@ export const FICHA_DETALHADA: {
     // [Tec], sem os travessões
     "Validado para uso interno. O aquecimento contínuo, por sol direto ou indireto, acima de 50 °C pode gerar leve ondulação, conforme o local e a aplicação.",
     // [Tec], sem o travessão; o ±10% volta por pedido do dono (08/11/2026)
-    "Peso e densidade admitem tolerância de ±10%: o bambu é fibra natural e cada lote varia. Padrão em materiais de fibra vegetal.",
+    "O peso admite tolerância de ±10%: o bambu é fibra natural e cada lote varia. Padrão em materiais de fibra vegetal.",
     // [Tec]
     "Dados extraídos de ficha técnica laboratorial e ART nº AM20260593657 · CREA 042030134-8-D",
   ],

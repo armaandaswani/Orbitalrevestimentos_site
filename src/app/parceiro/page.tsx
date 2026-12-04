@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import ComissoesLista, { type ComissaoItem } from "@/components/ComissoesLista";
 import Image from "next/image";
 import { PasskeyCard, PasskeyConvite, PasskeyLoginButton } from "@/components/Passkey";
+import { caminhoSimulacao } from "@/lib/link-curto";
 
 interface PartnerInfo {
   id: string;
@@ -125,6 +126,8 @@ export default function ParceiroPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteBirthday, setInviteBirthday] = useState("");
   const [invitePhone, setInvitePhone] = useState("");
+  // @ do Instagram: não é obrigatório (sem asterisco, sem escrever "opcional").
+  const [inviteInstagram, setInviteInstagram] = useState("");
   const [invitePassword, setInvitePassword] = useState("");
   const [inviteConfirm, setInviteConfirm] = useState("");
   const [inviteAgree, setInviteAgree] = useState(false);
@@ -475,7 +478,7 @@ export default function ParceiroPage() {
     const res = await fetch("/api/parceiro/convite", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: inviteToken, password: invitePassword, email: inviteEmail, birthday: inviteBirthday, phone: invitePhone }),
+      body: JSON.stringify({ token: inviteToken, password: invitePassword, email: inviteEmail, birthday: inviteBirthday, phone: invitePhone, instagram: inviteInstagram }),
     }).catch(() => null);
     const json = res ? await res.json().catch(() => null) : null;
     setInviteLoading(false);
@@ -673,6 +676,12 @@ export default function ParceiroPage() {
                         className="w-full border border-[#e2e2e2] px-4 py-3 text-sm text-[#0B1F45] focus:outline-none focus:border-[#0B1F45] bg-white" />
                     </div>
                   )}
+                  <div>
+                    <label htmlFor="convite-instagram" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">Instagram</label>
+                    <input id="convite-instagram" name="instagram" type="text" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+                      value={inviteInstagram} onChange={(e) => setInviteInstagram(e.target.value)} placeholder="@seuperfil"
+                      className="w-full border border-[#e2e2e2] px-4 py-3 text-sm text-[#0B1F45] focus:outline-none focus:border-[#0B1F45]" />
+                  </div>
                   <div>
                     <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                       Crie sua senha
@@ -1833,7 +1842,10 @@ export default function ParceiroPage() {
                   let finalUrl = baseUrl;
                   if (res.ok) {
                     const { id } = await res.json();
-                    if (id) {
+                    // Link curto /s/<12 hex> (a rota abre o simulador com tudo preenchido e o sim_id).
+                    const curto = caminhoSimulacao(id);
+                    if (curto) finalUrl = `${window.location.origin}${curto}`;
+                    else if (id) {
                       const u = new URL(baseUrl);
                       u.searchParams.set("sim_id", id);
                       finalUrl = u.toString();
@@ -1965,7 +1977,8 @@ export default function ParceiroPage() {
                       {sim.sim_url && (
                         <button
                           onClick={() => {
-                            navigator.clipboard.writeText(sim.sim_url!);
+                            const curto = caminhoSimulacao(sim.id);
+                            navigator.clipboard.writeText(curto ? `${window.location.origin}${curto}` : sim.sim_url!);
                             setSimLinkCopied(sim.id);
                             setTimeout(() => setSimLinkCopied(null), 2000);
                           }}

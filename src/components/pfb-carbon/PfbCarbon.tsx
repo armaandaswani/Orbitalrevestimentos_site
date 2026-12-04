@@ -70,7 +70,6 @@ export default function PfbCarbon() {
               <Revelar key={n.rotulo} ordem={i} className="border-t border-[#B08D57]/40 py-5">
                 <dt className="text-legenda text-[#F2EEE6]/60">{n.rotulo}</dt>
                 <dd className="mt-2 font-serif text-[#F2EEE6] text-[clamp(1.25rem,0.9rem+1.6vw,2.375rem)] leading-tight tracking-[-0.01em] tabular-nums whitespace-nowrap">
-                  {"prefixo" in n && <span className="block font-sans text-legenda tracking-normal text-[#F2EEE6]/60 sm:mr-2 sm:inline">{n.prefixo}</span>}
                   {n.valor}
                 </dd>
               </Revelar>

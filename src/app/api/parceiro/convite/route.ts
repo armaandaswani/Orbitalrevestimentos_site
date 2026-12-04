@@ -3,14 +3,17 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { PARTNER_COOKIE, createPortalToken, hashPassword } from "@/lib/admin-auth";
 import { parceiroDoConvite } from "@/lib/partner-invite";
 import { EMAIL_EMPRESA } from "@/lib/email-destinos";
+import { instagramDoFormulario } from "@/lib/aniversarios";
+import { isMissingColumn } from "@/lib/db-compat";
 
 /**
  * Convite de parceiro (link enviado pela representante ou pela Orbital, direto
  * do pedido).
  *   GET  ?token=  → dados para a tela de boas-vindas + o que falta preencher
- *   POST { token, password, email?, birthday?, phone? } → completa o cadastro,
- *        cria a senha, ativa e já abre a sessão. E-mail, aniversário e WhatsApp
- *        são obrigatórios só quando ainda não estão no cadastro.
+ *   POST { token, password, email?, birthday?, phone?, instagram? } → completa
+ *        o cadastro, cria a senha, ativa e já abre a sessão. E-mail, aniversário
+ *        e WhatsApp são obrigatórios só quando ainda não estão no cadastro. O
+ *        Instagram nunca é obrigatório (com ou sem @; guardado sem @).
  */
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -39,6 +42,8 @@ export async function POST(req: NextRequest) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const birthday = typeof body?.birthday === "string" ? body.birthday.trim() : "";
   const phone = typeof body?.phone === "string" ? body.phone.trim() : "";
+  const instagram = instagramDoFormulario(typeof body?.instagram === "string" ? body.instagram : "");
+  if (instagram === undefined) return NextResponse.json({ error: "Confira o @ do Instagram (letras, números, ponto e _)." }, { status: 400 });
   if (password.length < 8) return NextResponse.json({ error: "A senha deve ter pelo menos 8 caracteres." }, { status: 400 });
 
   const db = supabaseAdmin();
@@ -80,6 +85,13 @@ export async function POST(req: NextRequest) {
     .select("id, name, coupon_code, discount_type, discount_value, commission_type, commission_value, profession, has_special_table")
     .single();
   if (error || !data) return NextResponse.json({ error: "Não foi possível ativar. Tente de novo." }, { status: 500 });
+
+  // Instagram à parte: não sobrescreve um que já exista e, se a coluna ainda não
+  // existe (migração 085 não aplicada), o aceite segue sem ele.
+  if (instagram) {
+    const { error: igErr } = await db.from("partners").update({ instagram }).eq("id", p.id).is("instagram", null);
+    if (igErr && !isMissingColumn(igErr)) console.error("[convite] instagram não salvo", igErr.code, igErr.message);
+  }
 
   after(() => avisarAtivacao(data, completar.email ?? p.email, p.sales_rep_referral_code));
 
