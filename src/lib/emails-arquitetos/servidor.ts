@@ -11,6 +11,7 @@ import { renderEmail, renderTexto, personaliza, SITE } from "./render.ts";
 import { datasDoMes, dataCurta, nomeDoMes, DIA_APROVACAO_SILENCIOSA, PRIMEIRO_DIA_DE_ENVIO } from "./calendario.ts";
 import { juntaDestinatarios, type Contato } from "./destinatarios.ts";
 import { linkSair, linksUtil } from "./links.ts";
+import { cotaDoDia, itemDaVez } from "./cota.ts";
 
 export const REMETENTE = "Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>";
 
@@ -155,29 +156,46 @@ export async function liberado(db: SupabaseClient, m: Mes, hoje: string, agora =
 }
 
 /**
- * Envia o e-mail marcado para hoje. Reserva cada destinatário numa linha de
- * arq_email_envios antes de mandar: se o cron rodar de novo, ninguém recebe
- * duas vezes. Lotes de 100 pela API de lote da Resend.
+ * Envia a parte de hoje do e-mail da vez (ver ./cota.ts). Na primeira vez
+ * reserva cada destinatário numa linha de arq_email_envios ("reservado"); a
+ * cada dia manda no máximo `cota` reservados. Se o cron rodar de novo, ninguém
+ * recebe duas vezes. Cota estourada na Resend: para e continua amanhã.
  */
-export async function enviarDoDia(db: SupabaseClient, resend: Resend, segredo: string, hoje: string, replyTo: string) {
-  const { data: item, error } = await db.from("arq_email_fila").select("*").eq("envio_em", hoje).in("status", ["na_fila", "enviando"]).maybeSingle();
+export async function enviarDoDia(db: SupabaseClient, resend: Resend, segredo: string, hoje: string, replyTo: string, cota = cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA)) {
+  const { data: candidatos, error } = await db
+    .from("arq_email_fila")
+    .select("*")
+    .lte("envio_em", hoje)
+    .in("status", ["na_fila", "enviando"]);
   if (error) throw new Error(error.message);
-  if (!item) return { enviado: false, motivo: "nada para hoje" };
-  const it = item as ItemFila;
+  const it = itemDaVez((candidatos ?? []) as ItemFila[], hoje);
+  if (!it) return { enviado: false, motivo: "nada para hoje" };
   const m = await lerMes(db, it.mes);
   if (!m || !(await liberado(db, m, hoje))) return { enviado: false, motivo: "mês não aprovado" };
 
-  await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
-  const lista = await destinatarios(db);
-  const { data: reservados, error: eR } = await db
-    .from("arq_email_envios")
-    .upsert(lista.map((c) => ({ fila_id: it.id, email: c.email, nome: c.nome })), { onConflict: "fila_id,email", ignoreDuplicates: true })
-    .select("email, nome");
-  if (eR) throw new Error(eR.message);
+  if (it.status === "na_fila") {
+    await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
+    const lista = await destinatarios(db);
+    const { error: eR } = await db
+      .from("arq_email_envios")
+      .upsert(lista.map((c) => ({ fila_id: it.id, email: c.email, nome: c.nome })), { onConflict: "fila_id,email", ignoreDuplicates: true });
+    if (eR) throw new Error(eR.message);
+  }
 
-  const fila = (reservados ?? []) as Contato[];
+  const { data: pendentes, error: eP } = await db
+    .from("arq_email_envios")
+    .select("email, nome")
+    .eq("fila_id", it.id)
+    .eq("status", "reservado")
+    .order("created_at")
+    .order("email")
+    .limit(cota);
+  if (eP) throw new Error(eP.message);
+
+  const fila = (pendentes ?? []) as Contato[];
   let ok = 0;
   let falhas = 0;
+  let parouNaCota = false;
   for (let i = 0; i < fila.length; i += 100) {
     const lote = fila.slice(i, i + 100);
     const payload = lote.map((c) => {
@@ -198,6 +216,10 @@ export async function enviarDoDia(db: SupabaseClient, resend: Resend, segredo: s
     });
     const { data, error: eS } = await resend.batch.send(payload);
     const ids = (data as { data?: { id: string }[] } | null)?.data ?? [];
+    if (eS && estourouCota(eS)) {
+      parouNaCota = true; // ficam "reservado" e saem amanhã
+      break;
+    }
     if (eS || ids.length !== lote.length) {
       falhas += lote.length;
       await db.from("arq_email_envios").update({ status: "falhou", erro: eS?.message ?? "resposta incompleta" }).eq("fila_id", it.id).in("email", lote.map((c) => c.email));
@@ -209,12 +231,24 @@ export async function enviarDoDia(db: SupabaseClient, resend: Resend, segredo: s
     );
   }
 
-  const status = falhas && !ok ? "falhou" : "enviado";
+  const { count: faltam, error: eF } = await db
+    .from("arq_email_envios")
+    .select("email", { count: "exact", head: true })
+    .eq("fila_id", it.id)
+    .eq("status", "reservado");
+  if (eF) throw new Error(eF.message);
+  const enviados = it.enviados + ok;
+  const status = faltam ? "enviando" : enviados === 0 && it.falhas + falhas > 0 ? "falhou" : "enviado";
   await db
     .from("arq_email_fila")
-    .update({ status, enviados: it.enviados + ok, falhas: it.falhas + falhas, enviado_em: new Date().toISOString() })
+    .update({ status, enviados, falhas: it.falhas + falhas, ...(faltam ? {} : { enviado_em: new Date().toISOString() }) })
     .eq("id", it.id);
-  return { enviado: ok > 0, assunto: it.assunto, ok, falhas };
+  return { enviado: ok > 0, assunto: it.assunto, ok, falhas, faltam: faltam ?? 0, cota, parouNaCota };
+}
+
+/** Erro da Resend de limite (cota do dia/mês ou excesso de pedidos): não é falha do destinatário. */
+export function estourouCota(e: { name?: string; message?: string; statusCode?: number | null }): boolean {
+  return e.statusCode === 429 || /quota|limit|rate/i.test(`${e.name ?? ""} ${e.message ?? ""}`);
 }
 
 /** Mês corrente de envio a partir de hoje ("AAAA-MM-DD" → "AAAA-MM"). */

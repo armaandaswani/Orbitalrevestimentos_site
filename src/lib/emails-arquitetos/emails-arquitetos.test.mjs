@@ -109,3 +109,33 @@ test("links assinados: sair e útil", () => {
   assert.ok(utilSim.endsWith("&v=1") && utilNao.endsWith("&v=0"));
   assert.ok(utilSim.includes(`t=${assina(s, "util", "f1", "ana@x.com")}`));
 });
+
+test("cota do dia: padrão 60, nunca acima de 100", async () => {
+  const { cotaDoDia, COTA_PADRAO } = await import("./cota.ts");
+  assert.equal(cotaDoDia(undefined), COTA_PADRAO);
+  assert.equal(cotaDoDia("abc"), COTA_PADRAO);
+  assert.equal(cotaDoDia("0"), COTA_PADRAO);
+  assert.equal(cotaDoDia("40"), 40);
+  assert.equal(cotaDoDia("500"), 100);
+});
+
+test("item da vez: termina o que começou, depois o mais antigo que chegou, sem atrasado demais", async () => {
+  const { itemDaVez } = await import("./cota.ts");
+  const a = { id: "a", envio_em: "2026-12-10", status: "enviando" };
+  const b = { id: "b", envio_em: "2026-12-15", status: "na_fila" };
+  const c = { id: "c", envio_em: "2026-12-17", status: "na_fila" };
+  const velho = { id: "v", envio_em: "2026-11-01", status: "na_fila" };
+  assert.equal(itemDaVez([c, b, a], "2026-12-16")?.id, "a");
+  assert.equal(itemDaVez([c, b], "2026-12-16")?.id, "b");
+  assert.equal(itemDaVez([c], "2026-12-16"), null);
+  assert.equal(itemDaVez([velho], "2026-12-16"), null);
+  assert.equal(itemDaVez([b], "2026-12-29")?.id, "b");
+  assert.equal(itemDaVez([b], "2026-12-30"), null);
+});
+
+test("erro de limite da Resend não vira falha do destinatário", async () => {
+  const { estourouCota } = await import("./servidor.ts");
+  assert.ok(estourouCota({ name: "daily_quota_exceeded", message: "You have reached your daily email sending quota." }));
+  assert.ok(estourouCota({ statusCode: 429, message: "Too many requests" }));
+  assert.ok(!estourouCota({ name: "validation_error", message: "Invalid `to` field." }));
+});
