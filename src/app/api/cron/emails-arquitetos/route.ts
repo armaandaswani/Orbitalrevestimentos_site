@@ -13,7 +13,9 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { getResend } from "@/lib/resend";
 import { EMAIL_EMPRESA } from "@/lib/email-destinos";
 import { hojeEmManaus, DIA_REVISAO, DIA_LEMBRETE } from "@/lib/emails-arquitetos/calendario.ts";
-import { montarMes, htmlRevisao, destinatarios, enviarDoDia, mesDe, lerMes, itensDoMes, REMETENTE } from "@/lib/emails-arquitetos/servidor.ts";
+import { montarMes, htmlRevisao, destinatarios, enviarDoDia, enviadorResend, mesDe, lerMes, itensDoMes, REMETENTE } from "@/lib/emails-arquitetos/servidor.ts";
+import { enviadorBrevo } from "@/lib/emails-arquitetos/brevo.ts";
+import { cotaDoDia } from "@/lib/emails-arquitetos/cota.ts";
 
 export const maxDuration = 300;
 
@@ -56,7 +58,12 @@ export async function GET(req: NextRequest) {
     }
 
     // 3. Envio do dia.
-    log.envio = await enviarDoDia(db, resend, segredo, hoje, EMAIL_EMPRESA);
+    //    Campanha pelo Brevo grátis (300/dia, decisão do dono em 04/12/2026);
+    //    sem BREVO_API_KEY volta para a Resend, com a cota menor dela.
+    const brevo = process.env.BREVO_API_KEY;
+    const provedor = brevo ? "brevo" : "resend";
+    const enviar = brevo ? enviadorBrevo(brevo) : enviadorResend(resend);
+    log.envio = { provedor, ...(await enviarDoDia(db, enviar, segredo, hoje, EMAIL_EMPRESA, cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA, provedor))) };
     return NextResponse.json(log);
   } catch (err) {
     console.error("emails-arquitetos:", err);

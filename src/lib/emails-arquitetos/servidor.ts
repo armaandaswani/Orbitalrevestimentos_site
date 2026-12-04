@@ -12,6 +12,7 @@ import { datasDoMes, dataCurta, nomeDoMes, DIA_APROVACAO_SILENCIOSA, PRIMEIRO_DI
 import { juntaDestinatarios, type Contato } from "./destinatarios.ts";
 import { linkSair, linksUtil } from "./links.ts";
 import { cotaDoDia, itemDaVez } from "./cota.ts";
+import type { Enviador } from "./brevo.ts";
 
 export const REMETENTE = "Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>";
 
@@ -158,23 +159,71 @@ export async function liberado(db: SupabaseClient, m: Mes, hoje: string, agora =
   return false;
 }
 
+/** Envio pela Resend, um por vez (reserva da campanha se o Brevo faltar). */
+export function enviadorResend(resend: Resend): Enviador {
+  return async (m) => {
+    const { data, error } = await resend.emails.send({
+      from: m.from,
+      to: m.to,
+      replyTo: m.replyTo,
+      subject: m.subject,
+      html: m.html,
+      text: m.text,
+      headers: m.headers,
+    });
+    if (error) return { erro: error.message, limite: estourouCota(error) };
+    return data?.id ? { id: data.id } : { erro: "resposta sem id" };
+  };
+}
+
+/** Quantos envios rodam juntos: rápido o bastante para 300 por dia e longe do limite da API. */
+const EM_PARALELO = 5;
+
 /**
- * Envia a parte de hoje do e-mail da vez (ver ./cota.ts). Na primeira vez
- * reserva cada destinatário numa linha de arq_email_envios ("reservado"); a
- * cada dia manda no máximo `cota` reservados. Se o cron rodar de novo, ninguém
- * recebe duas vezes. Cota estourada na Resend: para e continua amanhã.
+ * Envia a parte de hoje (ver ./cota.ts): termina o e-mail que já começou e,
+ * se sobrar cota, começa o próximo que chegou. Na primeira vez reserva cada
+ * destinatário numa linha de arq_email_envios ("reservado"); ninguém recebe
+ * duas vezes se o cron rodar de novo. Limite do provedor: para e continua amanhã.
  */
-export async function enviarDoDia(db: SupabaseClient, resend: Resend, segredo: string, hoje: string, replyTo: string, cota = cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA)) {
+export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota = cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA)) {
+  const feitos: Exclude<Awaited<ReturnType<typeof enviarItem>>, { motivo: string }>[] = [];
+  let resta = cota;
+  const vistos = new Set<string>();
+  while (resta > 0) {
+    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos);
+    if ("motivo" in r) {
+      if (!feitos.length) return r;
+      break;
+    }
+    feitos.push(r);
+    resta -= r.ok + r.falhas;
+    if (r.parouNaCota || r.faltam > 0) break;
+  }
+  const soma = (k: "ok" | "falhas") => feitos.reduce((s, f) => s + f[k], 0);
+  return {
+    enviado: soma("ok") > 0,
+    assunto: feitos.map((f) => f.assunto).join(" | "),
+    ok: soma("ok"),
+    falhas: soma("falhas"),
+    faltam: feitos.at(-1)?.faltam ?? 0,
+    cota,
+    parouNaCota: feitos.some((f) => f.parouNaCota),
+    itens: feitos,
+  };
+}
+
+async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>) {
   const { data: candidatos, error } = await db
     .from("arq_email_fila")
     .select("*")
     .lte("envio_em", hoje)
     .in("status", ["na_fila", "enviando"]);
   if (error) throw new Error(error.message);
-  const it = itemDaVez((candidatos ?? []) as ItemFila[], hoje);
-  if (!it) return { enviado: false, motivo: "nada para hoje" };
+  const it = itemDaVez(((candidatos ?? []) as ItemFila[]).filter((i) => !vistos.has(i.id)), hoje);
+  if (!it) return { enviado: false, motivo: "nada para hoje" } as const;
+  vistos.add(it.id);
   const m = await lerMes(db, it.mes);
-  if (!m || !(await liberado(db, m, hoje))) return { enviado: false, motivo: "mês não aprovado" };
+  if (!m || !(await liberado(db, m, hoje))) return { enviado: false, motivo: "mês não aprovado" } as const;
 
   if (it.status === "na_fila") {
     await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
@@ -199,38 +248,42 @@ export async function enviarDoDia(db: SupabaseClient, resend: Resend, segredo: s
   let ok = 0;
   let falhas = 0;
   let parouNaCota = false;
-  for (let i = 0; i < fila.length; i += 100) {
-    const lote = fila.slice(i, i + 100);
-    const payload = lote.map((c) => {
-      const sair = linkSair(segredo, c.email);
-      const links = { sair, ...linksUtil(segredo, it.id, c.email) };
-      return {
-        from: REMETENTE,
-        to: c.email,
-        replyTo,
-        subject: it.assunto,
-        html: personaliza(it.html, c.nome, links),
-        text: personaliza(it.texto, c.nome, links),
-        headers: {
-          "List-Unsubscribe": `<${sair}>, <mailto:${replyTo}?subject=Sair%20da%20lista>`,
-          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-        },
-      };
-    });
-    const { data, error: eS } = await resend.batch.send(payload);
-    const ids = (data as { data?: { id: string }[] } | null)?.data ?? [];
-    if (eS && estourouCota(eS)) {
-      parouNaCota = true; // ficam "reservado" e saem amanhã
-      break;
-    }
-    if (eS || ids.length !== lote.length) {
-      falhas += lote.length;
-      await db.from("arq_email_envios").update({ status: "falhou", erro: eS?.message ?? "resposta incompleta" }).eq("fila_id", it.id).in("email", lote.map((c) => c.email));
-      continue;
-    }
-    ok += lote.length;
+  for (let i = 0; i < fila.length && !parouNaCota; i += EM_PARALELO) {
+    const lote = fila.slice(i, i + EM_PARALELO);
+    const resultados = await Promise.all(
+      lote.map((c) => {
+        const sair = linkSair(segredo, c.email);
+        const links = { sair, ...linksUtil(segredo, it.id, c.email) };
+        return enviar({
+          from: REMETENTE,
+          to: c.email,
+          nome: c.nome,
+          replyTo,
+          subject: it.assunto,
+          html: personaliza(it.html, c.nome, links),
+          text: personaliza(it.texto, c.nome, links),
+          headers: {
+            "List-Unsubscribe": `<${sair}>, <mailto:${replyTo}?subject=Sair%20da%20lista>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          },
+        });
+      }),
+    );
     await Promise.all(
-      lote.map((c, k) => db.from("arq_email_envios").update({ status: "enviado", resend_id: ids[k].id }).eq("fila_id", it.id).eq("email", c.email)),
+      lote.map((c, k) => {
+        const r = resultados[k];
+        if (r.limite) {
+          parouNaCota = true; // fica "reservado" e sai amanhã
+          return null;
+        }
+        if (r.id) {
+          ok++;
+          // resend_id guarda o id do provedor da vez (Brevo: messageId).
+          return db.from("arq_email_envios").update({ status: "enviado", resend_id: r.id }).eq("fila_id", it.id).eq("email", c.email);
+        }
+        falhas++;
+        return db.from("arq_email_envios").update({ status: "falhou", erro: r.erro ?? "resposta incompleta" }).eq("fila_id", it.id).eq("email", c.email);
+      }),
     );
   }
 

@@ -110,13 +110,65 @@ test("links assinados: sair e útil", () => {
   assert.ok(utilSim.includes(`t=${assina(s, "util", "f1", "ana@x.com")}`));
 });
 
-test("cota do dia: padrão 60, nunca acima de 100", async () => {
-  const { cotaDoDia, COTA_PADRAO } = await import("./cota.ts");
-  assert.equal(cotaDoDia(undefined), COTA_PADRAO);
-  assert.equal(cotaDoDia("abc"), COTA_PADRAO);
-  assert.equal(cotaDoDia("0"), COTA_PADRAO);
-  assert.equal(cotaDoDia("40"), 40);
-  assert.equal(cotaDoDia("500"), 100);
+test("cota do dia: Brevo 280 (teto 300), Resend 60 (teto 100)", async () => {
+  const { cotaDoDia } = await import("./cota.ts");
+  assert.equal(cotaDoDia(undefined), 280);
+  assert.equal(cotaDoDia("abc", "brevo"), 280);
+  assert.equal(cotaDoDia("0"), 280);
+  assert.equal(cotaDoDia("500"), 300);
+  assert.equal(cotaDoDia(undefined, "resend"), 60);
+  assert.equal(cotaDoDia("40", "resend"), 40);
+  assert.equal(cotaDoDia("500", "resend"), 100);
+});
+
+test("Brevo: corpo do envio com nome, resposta, texto e List-Unsubscribe", async () => {
+  const { corpoBrevo, separaRemetente } = await import("./brevo.ts");
+  assert.deepEqual(separaRemetente("Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>"), { name: "Orbital Revestimentos", email: "noreply@orbitalrevestimentos.com.br" });
+  assert.deepEqual(separaRemetente("a@b.com"), { email: "a@b.com" });
+  const c = corpoBrevo({ from: "O <n@o.com>", to: "ana@x.com", nome: "Ana", replyTo: "r@o.com", subject: "S", html: "<p>h</p>", text: "t", headers: { "List-Unsubscribe": "<https://s>" } });
+  assert.deepEqual(c.to, [{ email: "ana@x.com", name: "Ana" }]);
+  assert.deepEqual(c.replyTo, { email: "r@o.com" });
+  assert.equal(c.htmlContent, "<p>h</p>");
+  assert.equal(c.textContent, "t");
+  assert.equal(c.headers["List-Unsubscribe"], "<https://s>");
+  const semNome = corpoBrevo({ from: "a@b.com", to: "c@d.com", replyTo: "e@f.com", subject: "", html: "", text: "" });
+  assert.deepEqual(semNome.to, [{ email: "c@d.com" }]);
+  assert.ok(!("headers" in semNome));
+});
+
+test("Brevo: sucesso devolve o messageId; limite e cota param sem virar falha", async () => {
+  const { enviadorBrevo, ehLimiteBrevo } = await import("./brevo.ts");
+  const resposta = (status, corpo) => async () => new Response(JSON.stringify(corpo), { status });
+  const msg = { from: "O <n@o.com>", to: "a@b.com", replyTo: "r@o.com", subject: "S", html: "h", text: "t" };
+  assert.deepEqual(await enviadorBrevo("k", resposta(201, { messageId: "<id1@relay>" }))(msg), { id: "<id1@relay>" });
+  assert.equal((await enviadorBrevo("k", resposta(429, { code: "too_many_requests", message: "slow down" }))(msg)).limite, true);
+  assert.equal((await enviadorBrevo("k", resposta(400, { code: "not_enough_credits", message: "Insufficient credits" }))(msg)).limite, true);
+  const ruim = await enviadorBrevo("k", resposta(400, { code: "invalid_parameter", message: "email is not valid in to" }))(msg);
+  assert.ok(!ruim.limite && /invalid_parameter/.test(ruim.erro));
+  const caiu = await enviadorBrevo("k", async () => { throw new Error("ECONNRESET"); })(msg);
+  assert.ok(!caiu.limite && /rede/.test(caiu.erro));
+  assert.ok(ehLimiteBrevo(402));
+  assert.ok(!ehLimiteBrevo(401, "unauthorized", "Key not found"));
+  let enviado;
+  await enviadorBrevo("chave", async (url, init) => { enviado = { url, init }; return new Response(JSON.stringify({ messageId: "x" }), { status: 201 }); })(msg);
+  assert.equal(enviado.url, "https://api.brevo.com/v3/smtp/email");
+  assert.equal(enviado.init.headers["api-key"], "chave");
+});
+
+test("Brevo webhook: eventos, ações e token", async () => {
+  const { acaoDoEvento, eventosDoCorpo, tokenConfere } = await import("./brevo.ts");
+  assert.equal(acaoDoEvento({ event: "hard_bounce", email: "a@b.com" }), "devolvido");
+  assert.equal(acaoDoEvento({ event: "invalid_email", email: "a@b.com" }), "devolvido");
+  assert.equal(acaoDoEvento({ event: "spam", email: "a@b.com" }), "descadastro");
+  assert.equal(acaoDoEvento({ event: "unsubscribed", email: "a@b.com" }), "descadastro");
+  assert.equal(acaoDoEvento({ event: "soft_bounce", email: "a@b.com" }), "ignorar");
+  assert.equal(acaoDoEvento({ event: "delivered", email: "a@b.com" }), "ignorar");
+  assert.equal(eventosDoCorpo({ event: "spam", email: "a@b.com" }).length, 1);
+  assert.equal(eventosDoCorpo([{ event: "spam", email: "a@b.com" }, { event: "x" }, null]).length, 1);
+  assert.ok(tokenConfere("Bearer abc", "abc"));
+  assert.ok(!tokenConfere("Bearer abd", "abc"));
+  assert.ok(!tokenConfere(null, "abc"));
+  assert.ok(!tokenConfere("Bearer ", ""));
 });
 
 test("item da vez: termina o que começou, depois o mais antigo que chegou, sem atrasado demais", async () => {

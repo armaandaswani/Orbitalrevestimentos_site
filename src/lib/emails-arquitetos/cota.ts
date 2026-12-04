@@ -1,17 +1,24 @@
 /**
- * Cota diária dos e-mails aos arquitetos. O plano grátis da Resend manda até
- * 100 e-mails por dia somando TODOS os e-mails do sistema (orçamentos,
- * resumos, clientes). A campanha usa só uma parte e, quando a lista passa da
- * cota, o mesmo e-mail continua nos dias seguintes até chegar a todos.
+ * Cota diária dos e-mails aos arquitetos. Desde 04/12/2026 a campanha sai pelo
+ * Brevo grátis (300 por dia, só dela): padrão 280, com folga para o teste do
+ * dono. Sem BREVO_API_KEY ela volta para a Resend grátis, cujos 100 por dia
+ * são de TODOS os e-mails do sistema: aí o padrão é 60. Quando a lista passa
+ * da cota, o mesmo e-mail continua nos dias seguintes até chegar a todos, e o
+ * que sobra da cota do dia já começa o próximo e-mail da fila.
  */
-export const COTA_PADRAO = 60;
+export type Provedor = "brevo" | "resend";
+export const COTA: Record<Provedor, { padrao: number; teto: number }> = {
+  brevo: { padrao: 280, teto: 300 },
+  resend: { padrao: 60, teto: 100 },
+};
 /** Item que ficou na fila sem sair (mês não aprovado, cron fora) não sai atrasado depois disso. */
 export const ATRASO_MAXIMO_DIAS = 14;
 
-export function cotaDoDia(valor?: string | null): number {
+export function cotaDoDia(valor?: string | null, provedor: Provedor = "brevo"): number {
+  const { padrao, teto } = COTA[provedor];
   const n = Math.floor(Number(valor));
-  if (!Number.isFinite(n) || n < 1) return COTA_PADRAO;
-  return Math.min(n, 100);
+  if (!Number.isFinite(n) || n < 1) return padrao;
+  return Math.min(n, teto);
 }
 
 export interface ItemCandidato {
