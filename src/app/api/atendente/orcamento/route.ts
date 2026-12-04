@@ -5,6 +5,7 @@ import { computeOrcamento, QUOTE_VALIDITY_DAYS } from "@/lib/orcamento-pricing";
 import { fetchColaPrice, fetchMaterialPrices, freteValueForCep, loadOrcamentoConfig } from "@/lib/orcamento-server";
 import { panelGrid } from "@/lib/render-prompt";
 import { isMissingColumn } from "@/lib/db-compat";
+import { caminhoDocumento } from "@/lib/link-curto";
 
 /**
  * Quotes drafted by the WhatsApp assistant (Ste), in TRAINING mode: they land in the Pedidos tab marked
@@ -155,7 +156,7 @@ export async function POST(req: NextRequest) {
       warnings: [...breakdown.warnings, ...breakdown.adminWarnings],
     },
     validUntil,
-    documentUrl: `${site}/o/${String(pedido.id).replace(/-/g, "")}`,
+    documentUrl: `${site}${caminhoDocumento(String(pedido.id)) ?? `/o/${String(pedido.id).replace(/-/g, "")}`}`,
   });
 }
 

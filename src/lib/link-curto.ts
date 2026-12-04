@@ -75,3 +75,82 @@ export function caminhoSimulacao(id: string | null | undefined): string | null {
   const hex = String(id ?? "").replace(/-/g, "").toLowerCase();
   return /^[0-9a-f]{32}$/.test(hex) ? `/s/${hex.slice(0, 12)}` : null;
 }
+
+/*
+ * Link do documento para o cliente (dono, 04/12/2026: "encurtar"). Antes:
+ * /o/<32 hex>?tipo=pedido&imagens=1. Agora: /o/<22 base62>/pedido(/fotos).
+ * O id inteiro do pedido continua sendo a credencial da visão do cliente
+ * (128 bits, só escrito em base62); nada muda no banco e o formato antigo
+ * continua aceito pela rota /o.
+ */
+
+/** Tamanho do id do pedido em base62: 62^22 > 2^128. */
+export const TAMANHO_ID_BASE62 = 22;
+export const TIPOS_DOCUMENTO = ["orcamento", "pedido", "nota", "recibo", "termo"] as const;
+
+/** UUID (com ou sem hífens) → 22 caracteres base62. null se não for UUID. */
+export function uuidParaBase62(uuid: string | null | undefined): string | null {
+  const hex = String(uuid ?? "").replace(/-/g, "").toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(hex)) return null;
+  let n = BigInt(`0x${hex}`);
+  let out = "";
+  for (let i = 0; i < TAMANHO_ID_BASE62; i++) {
+    out = ALFABETO_BASE62[Number(n % BigInt(62))] + out;
+    n /= BigInt(62);
+  }
+  return out;
+}
+
+/** 22 caracteres base62 → UUID com hífens. null se o texto não couber num UUID. */
+export function base62ParaUuid(s: string | null | undefined): string | null {
+  const t = String(s ?? "");
+  if (!/^[0-9A-Za-z]{22}$/.test(t)) return null;
+  let n = BigInt(0);
+  for (const c of t) n = n * BigInt(62) + BigInt(ALFABETO_BASE62.indexOf(c));
+  if (n >= BigInt(2) ** BigInt(128)) return null;
+  const hex = n.toString(16).padStart(32, "0");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * Caminho curto do documento: /o/<id base62>, /o/<id>/pedido, /o/<id>/pedido/fotos,
+ * /o/<id>/pedido/textos ou /o/<id>/pedido/fotos-textos. O orçamento sem opções
+ * fica só /o/<id>. null se o id não for UUID.
+ */
+export function caminhoDocumento(
+  id: string | null | undefined,
+  opcoes: { tipo?: string | null; imagens?: boolean; descricoes?: boolean } = {},
+): string | null {
+  const curto = uuidParaBase62(id);
+  if (!curto) return null;
+  const tipo = (TIPOS_DOCUMENTO as readonly string[]).includes(String(opcoes.tipo)) ? String(opcoes.tipo) : "orcamento";
+  const extras = [opcoes.imagens ? "fotos" : "", opcoes.descricoes ? "textos" : ""].filter(Boolean).join("-");
+  if (!extras) return tipo === "orcamento" ? `/o/${curto}` : `/o/${curto}/${tipo}`;
+  return `/o/${curto}/${tipo}/${extras}`;
+}
+
+/**
+ * Lê o link do documento, curto (/o/<22>[/tipo[/fotos-textos]]) ou antigo
+ * (/o/<32 hex>?tipo=…&imagens=1&descricoes=1), e devolve o endereço da página
+ * do documento. null se o código não for de documento.
+ */
+export function destinoDocumento(codigo: string, resto: string[], buscaAntiga: URLSearchParams): string | null {
+  const hex = codigo.toLowerCase();
+  const id = /^[0-9a-f]{32}$/.test(hex)
+    ? `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+    : base62ParaUuid(codigo);
+  if (!id || resto.length > 2) return null;
+  const busca = new URLSearchParams(buscaAntiga);
+  if (resto[0] !== undefined) {
+    if (!(TIPOS_DOCUMENTO as readonly string[]).includes(resto[0])) return null;
+    busca.set("tipo", resto[0]);
+  }
+  if (resto[1] !== undefined) {
+    const extras = resto[1].split("-");
+    if (!extras.every((e) => e === "fotos" || e === "textos")) return null;
+    if (extras.includes("fotos")) busca.set("imagens", "1");
+    if (extras.includes("textos")) busca.set("descricoes", "1");
+  }
+  if (!busca.get("tipo")) busca.set("tipo", "orcamento");
+  return `/admin/pedidos/${id}/documento?${busca.toString()}`;
+}

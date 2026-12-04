@@ -104,3 +104,53 @@ test("@ do Instagram inválido pede para conferir", () => {
   assert.equal(instagramDoFormulario("@a"), undefined);
   assert.equal(instagramDoFormulario("fulana#arq"), undefined);
 });
+
+// Link do documento (dono, 04/12/2026). Ids de exemplo inventados.
+const ID = "9f3c2a7e-4b1d-4c08-a6e2-5f7b3d9c1e04";
+
+test("documento: id em base62 de 22 caracteres e volta igual", () => {
+  const curto = L.uuidParaBase62(ID);
+  assert.match(curto, /^[0-9A-Za-z]{22}$/);
+  assert.equal(L.base62ParaUuid(curto), ID);
+  assert.equal(L.uuidParaBase62(ID.replace(/-/g, "")), curto);
+  for (const u of ["00000000-0000-0000-0000-000000000000", "ffffffff-ffff-ffff-ffff-ffffffffffff"]) {
+    assert.equal(L.base62ParaUuid(L.uuidParaBase62(u)), u);
+  }
+  for (let i = 0; i < 300; i++) {
+    const u = crypto.randomUUID();
+    assert.equal(L.base62ParaUuid(L.uuidParaBase62(u)), u);
+  }
+  assert.equal(L.uuidParaBase62("nao-e-uuid"), null);
+  assert.equal(L.base62ParaUuid("zzzzzzzzzzzzzzzzzzzzzz"), null, "acima de 128 bits");
+  assert.equal(L.base62ParaUuid("curto"), null);
+});
+
+test("documento: caminho curto por tipo e opções", () => {
+  const c = L.uuidParaBase62(ID);
+  assert.equal(L.caminhoDocumento(ID), `/o/${c}`);
+  assert.equal(L.caminhoDocumento(ID, { tipo: "orcamento" }), `/o/${c}`);
+  assert.equal(L.caminhoDocumento(ID, { tipo: "termo" }), `/o/${c}/termo`);
+  assert.equal(L.caminhoDocumento(ID, { tipo: "pedido", imagens: true }), `/o/${c}/pedido/fotos`);
+  assert.equal(L.caminhoDocumento(ID, { tipo: "orcamento", imagens: true, descricoes: true }), `/o/${c}/orcamento/fotos-textos`);
+  assert.equal(L.caminhoDocumento(ID, { tipo: "fatura" }), `/o/${c}`);
+  assert.equal(L.caminhoDocumento("x"), null);
+  const antigo = `/o/${ID.replace(/-/g, "")}?tipo=pedido`;
+  assert.ok(L.caminhoDocumento(ID, { tipo: "pedido" }).length < antigo.length - 10, "mais curto que o antigo");
+});
+
+test("documento: a rota lê o formato novo e o antigo", () => {
+  const c = L.uuidParaBase62(ID);
+  const vazio = new URLSearchParams();
+  const pagina = `/admin/pedidos/${ID}/documento?`;
+  assert.equal(L.destinoDocumento(c, [], vazio), `${pagina}tipo=orcamento`);
+  assert.equal(L.destinoDocumento(c, ["termo"], vazio), `${pagina}tipo=termo`);
+  assert.equal(L.destinoDocumento(c, ["pedido", "fotos-textos"], vazio), `${pagina}tipo=pedido&imagens=1&descricoes=1`);
+  // Antigo: /o/<32 hex>?tipo=…&imagens=1
+  assert.equal(L.destinoDocumento(ID.replace(/-/g, ""), [], new URLSearchParams("tipo=recibo&imagens=1")), `${pagina}tipo=recibo&imagens=1`);
+  assert.equal(L.destinoDocumento(ID.replace(/-/g, "").toUpperCase(), [], vazio), `${pagina}tipo=orcamento`);
+  // Lixo não vira documento.
+  assert.equal(L.destinoDocumento("abc", [], vazio), null);
+  assert.equal(L.destinoDocumento(c, ["fatura"], vazio), null);
+  assert.equal(L.destinoDocumento(c, ["pedido", "foto"], vazio), null);
+  assert.equal(L.destinoDocumento(c, ["pedido", "fotos", "x"], vazio), null);
+});

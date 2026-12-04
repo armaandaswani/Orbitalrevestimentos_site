@@ -9,6 +9,7 @@ import { datasDoDocumento, fmtDia } from "@/lib/documento-datas";
 import { mensagemDocumento } from "@/lib/mensagem-documento";
 import { abrirPdf, aparelhoDeToque, buscarPdf, celularCompartilhaPdf, compartilharPdf } from "@/lib/documento-pdf-celular";
 import { TESTEMUNHAS } from "@/lib/assinaturas/testemunhas";
+import { caminhoDocumento } from "@/lib/link-curto";
 
 type DocumentType = "orcamento" | "pedido" | "nota" | "recibo" | "termo";
 
@@ -321,9 +322,10 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
   const legalText = legalTermsEnabled
     ? (pedido.document_notes?.trim() || (docType !== "orcamento" ? DEFAULT_NOTES : ""))
     : "";
-  // Link for the client: the short /o/<id sem traços> form. WhatsApp reads a raw UUID inside a link as a Pix
+  // Link for the client: /o/<id em base62>/<tipo> (lib/link-curto, dono 04/12/2026). WhatsApp reads a raw UUID inside a link as a Pix
   // key and the link stops opening; the short route rebuilds this same page (with the same options).
-  const documentUrl = typeof window !== "undefined" && id ? `${window.location.origin}/o/${id.replace(/-/g, "")}${window.location.search}` : "";
+  const caminhoCurto = id ? caminhoDocumento(id, { tipo: docType, imagens: includeImages, descricoes: includeDescriptions }) : null;
+  const documentUrl = typeof window !== "undefined" && caminhoCurto ? `${window.location.origin}${caminhoCurto}` : "";
 
   const docHeader = (
     <section className="doc-header">

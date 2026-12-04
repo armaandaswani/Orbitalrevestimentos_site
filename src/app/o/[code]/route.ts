@@ -1,18 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { destinoDocumento } from "@/lib/link-curto";
 
 /**
- * Short link to a quote sheet, for WhatsApp alerts: /o/<pedido id without dashes>.
- * WhatsApp reads a raw UUID inside a link as a Pix key ("Pix key copied") and the link stops opening,
- * so the assistant sends the id without dashes and this route rebuilds it. Only a redirect: the sheet
- * page decides what to show (full editor with an admin session, read-only view for the client).
+ * Link curto do documento (orçamento, pedido, nota, recibo, termo) para o cliente.
+ * Formato novo (dono, 04/12/2026): /o/<id do pedido em 22 base62>, mais o tipo em
+ * /o/<id>/<tipo>[/fotos-textos] (rota ao lado). Formato antigo, ainda aceito:
+ * /o/<id sem traços>?tipo=… — o WhatsApp lia o UUID com traços como chave Pix.
+ * Só redireciona: a página do documento decide o que mostrar (editor com sessão
+ * de admin, visão só de leitura para o cliente).
  */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const hex = code.toLowerCase();
-  if (!/^[0-9a-f]{32}$/.test(hex)) return NextResponse.redirect(new URL("/admin", req.url));
-  const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-  // Same options as the page the link was copied from (tipo, imagens…); orçamento by default.
-  const search = new URLSearchParams(req.nextUrl.search);
-  if (!search.get("tipo")) search.set("tipo", "orcamento");
-  return NextResponse.redirect(new URL(`/admin/pedidos/${id}/documento?${search.toString()}`, req.url));
+  const destino = destinoDocumento(code, [], req.nextUrl.searchParams);
+  return NextResponse.redirect(new URL(destino ?? "/admin", req.url));
 }

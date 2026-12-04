@@ -1,5 +1,5 @@
 -- ============================================================================
--- 085 — @ do Instagram do parceiro
+-- 089 — @ do Instagram do parceiro (aplicada em 04/12/2026)
 -- ============================================================================
 -- O parceiro informa o Instagram ao aceitar o convite ou no cadastro do site
 -- (campo sem asterisco: não é obrigatório). Mesma convenção de
