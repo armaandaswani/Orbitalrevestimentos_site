@@ -263,8 +263,10 @@ export default function ModeloAberto({
       t.eixo = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y";
     }
     if (t.eixo !== "x") return;
-    // Nas pontas a foto resiste: anda um terço do dedo.
-    const ponta = (dx > 0 && foto === 0) || (dx < 0 && foto === n - 1);
+    // Passou da última (ou da primeira) foto: o deslize leva ao modelo vizinho, como a seta do
+    // teclado (dono, 05/12/2026: as madeiras do Luxury têm uma foto só e não dava para passar de
+    // lado). Só resiste, andando um terço do dedo, quando não há modelo daquele lado.
+    const ponta = (dx > 0 && foto === 0 && !anterior) || (dx < 0 && foto === n - 1 && !proximo);
     setArrasto(ponta ? dx / 3 : dx);
   };
   const aoSoltar = (e: TouchEvent) => {
@@ -275,8 +277,9 @@ export default function ModeloAberto({
     const dx = e.changedTouches[0].clientX - t.x;
     const dy = e.changedTouches[0].clientY - t.y;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      if (dx < 0 && foto < n - 1) setFoto(foto + 1);
-      else if (dx > 0 && foto > 0) setFoto(foto - 1);
+      if (dx < 0) { if (foto < n - 1) setFoto(foto + 1); else proximo?.(); }
+      else if (foto > 0) setFoto(foto - 1);
+      else anterior?.();
     }
   };
 
