@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import ModeloAberto, { type ModeloCatalogo } from "@/components/pfb-catalogo/ModeloAberto";
 import { fotosDoProduto, MATERIAL_PRIME } from "@/components/pfb-catalogo/fotos";
 import { useTravaRolagem } from "@/components/pfb-catalogo/useTravaRolagem";
+import { useVoltarFecha } from "@/components/pfb-catalogo/useVoltarFecha";
 import { CATALOGO_PATH } from "@/lib/product-link";
 
 /** Uma carta do leque: a foto do estúdio, o modelo que ela mostra e a posição no leque. */
@@ -49,7 +50,6 @@ export default function AmostrasPrime({ cartas }: { cartas: readonly CartaLeque[
   const [quebradas, setQuebradas] = useState<ReadonlySet<string>>(() => new Set());
   const quebrou = useCallback((url: string) => setQuebradas((q) => (q.has(url) ? q : new Set(q).add(url))), []);
   const ultimo = useRef<string | null>(null);
-  useTravaRolagem(aberto !== null);
 
   const abrir = async (i: number) => {
     const lista = await carregarProdutos();
@@ -64,6 +64,10 @@ export default function AmostrasPrime({ cartas }: { cartas: readonly CartaLeque[
   };
 
   const fechar = useCallback(() => setAberto(null), []);
+  // Voltar do navegador fecha o detalhe em vez de sair da página.
+  useVoltarFecha(aberto !== null, fechar);
+  // Depois do useVoltarFecha: a entrada do histórico guarda a rolagem antes da trava zerá-la.
+  useTravaRolagem(aberto !== null);
   const ir = useCallback((i: number) => { setAberto(i); setFoto(0); }, []);
 
   // Ao fechar, o foco volta à carta que abriu (se o visitante passou por outros modelos, à do último visto).

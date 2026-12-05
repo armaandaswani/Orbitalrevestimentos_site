@@ -7,6 +7,7 @@ import BotaoToque from "@/components/techstone/BotaoToque";
 import { useToque } from "@/components/ds/useToque";
 import ModeloAberto, { type ApresentacaoModelo } from "@/components/pfb-catalogo/ModeloAberto";
 import { useTravaRolagem } from "@/components/pfb-catalogo/useTravaRolagem";
+import { useVoltarFecha } from "@/components/pfb-catalogo/useVoltarFecha";
 import { SITE_URL } from "@/lib/product-link";
 import {
   CATALOGO_CARBON, ESPESSURA, MEDIDA, MODELOS_CARBON, PASSO_MADEIRA, TEXTOS,
@@ -57,7 +58,6 @@ const FICHA = [
 export default function Modelos() {
   const { ref, estado, alternar, ir } = useToque<HTMLElement>(DURACAO);
   const [aberto, setAberto] = useState<number | null>(null);
-  useTravaRolagem(aberto !== null);
 
   const gesto = useRef<{ id: number; x: number; y: number; eixo: null | "x" | "y"; retomar: boolean; k: number } | null>(null);
   /** Quando o último arrasto terminou (timeStamp do evento): o clique que o navegador manda depois dele não abre a madeira. */
@@ -137,6 +137,10 @@ export default function Modelos() {
 
   const trocar = (k: number) => { focar(k); setAberto(k); };
   const fechar = useCallback(() => setAberto(null), []);
+  // Voltar do navegador fecha o detalhe em vez de sair da página.
+  useVoltarFecha(aberto !== null, fechar);
+  // Depois do useVoltarFecha: a entrada do histórico guarda a rolagem antes da trava zerá-la.
+  useTravaRolagem(aberto !== null);
 
   // Ao fechar, o foco volta à placa da madeira vista por último (e a fila fica nela).
   const ultimo = useRef<number | null>(null);
@@ -176,7 +180,7 @@ export default function Modelos() {
           <ul className="cbn-mod-fila">
             {MODELOS_CARBON.map((mod, k) => (
               <li key={mod.slug} className="cbn-mod-placa" style={{ "--a": k === 0 ? -1 : k * PASSO_MADEIRA, "--b": (k + 1) * PASSO_MADEIRA, "--k": k } as Vars}>
-                <button type="button" onClick={(e) => abrir(k, e.timeStamp)} onFocus={() => focar(k)} aria-haspopup="dialog"
+                <button type="button" onClick={(e) => abrir(k, e.timeStamp)} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) focar(k); }} aria-haspopup="dialog"
                   aria-label={`${mod.nome}: ver os detalhes`}
                   className="group block w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#B08D57]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
