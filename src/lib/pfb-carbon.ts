@@ -169,7 +169,7 @@ export const TEXTOS = {
    * Carbon acrescenta. Sem número, sem laudo e sem comparar com outro material.
    */
   bambuCarbon: {
-    titulo: "E fica ainda melhor com a tecnologia Bambu Carbon.",
+    titulo: "Agora ainda melhor com a tecnologia Bambu Carbon.",
     itens: [
       { icone: "ciclos", nome: "Mais estável em ciclos térmicos" },
       { icone: "capacidade", nome: "Maior capacidade térmica" },

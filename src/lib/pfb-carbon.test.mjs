@@ -79,7 +79,7 @@ test("pedidos do dono de 05/12/2026: corte, clima, Bambu Carbon e perguntas", ()
   assert.equal(C.TEXTOS.miolo.legenda, "Foto real da placa em corte.");
   assert.match(C.TEXTOS.clima.frases[2], /^Por isso a Orbital altera a composição dos materiais/);
   assert.equal(C.TEXTOS.clima.fecho, "Conheça o PFB Luxury, com a nova tecnologia Bambu Carbon.");
-  assert.equal(C.TEXTOS.bambuCarbon.titulo, "E fica ainda melhor com a tecnologia Bambu Carbon.");
+  assert.equal(C.TEXTOS.bambuCarbon.titulo, "Agora ainda melhor com a tecnologia Bambu Carbon.");
   assert.deepEqual(C.TEXTOS.bambuCarbon.itens.map((i) => i.nome), [
     "Mais estável em ciclos térmicos", "Maior capacidade térmica", "Mais resistente a deformações", "Maior durabilidade",
   ]);
