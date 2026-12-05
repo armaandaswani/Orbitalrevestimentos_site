@@ -1,18 +1,23 @@
 "use client";
 
-// Acabamento, uma área por vez: o nome da área com "1 de 2", as abas das linhas,
-// uma fileira de cartões grandes que rola de lado e a linha "Onde". Ajustes
-// (tipo de superfície e medidas) e Onde (descrição e o que manter igual) abrem
-// em folhas. No celular a tela inteira cabe numa altura de tela, com a faixa da
-// foto no alto e a barra de ação embaixo (alturas em globals.css › Visualizador). Só
+// Acabamento, uma área por vez. No alto, numa linha só, o nome da área ("1 de
+// 2"), o onde aplicar em texto miúdo e o botão "Onde e ajustes" (uma folha com
+// a descrição, o que manter igual, o tipo de superfície, as medidas e "Editar
+// as áreas"). O resto da etapa é a escolha do material: o produto (PFB Prime,
+// PFB Luxury, TechStone) num seletor de três partes, os filtros do produto
+// (linhas do Prime, tamanhos da TechStone) e a grade de amostras, que mostra
+// muitos modelos de uma vez e cresce para baixo com a página (nunca de lado).
+// A faixa da foto e a barra de ação mostram o modelo escolhido. Só
 // apresentação: escolher, descrever e ajustar chamam o wizard.
 import React, { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { VizProduct, Zone } from "../VisualizadorWizard";
 import CartaoAcabamento from "./CartaoAcabamento";
+import Miniatura, { urlMiniatura } from "./Miniatura";
+import { FAMILIAS, familiaDoId, type FamiliaAcabamento } from "@/lib/acabamentos-simulador";
 import Folha from "./Folha";
 import SurfaceCanvas from "./SurfaceCanvas";
 import { useProporcao } from "./EditorMarcacao";
-import { LINE_ORDER, VIZ_SPACES, type ProductLine } from "./fluxo";
+import { LINE_ORDER, VIZ_SPACES } from "./fluxo";
 
 type Analise = "idle" | "loading" | "done" | "error";
 
@@ -24,12 +29,8 @@ const LINK =
 const BOTAO_FOLHA =
   "mt-6 inline-flex min-h-12 w-full items-center justify-center bg-[#0B1F45] px-6 text-xs font-bold uppercase tracking-[0.12em] text-white hover:bg-[#2347A0]";
 
-// Aba de linha: "Todos" primeiro, as de LINE_ORDER e "Outros" (linha
-// desconhecida no catálogo).
-const TODOS = "Todos" as const;
-const OUTROS = "Outros" as const;
-type Aba = typeof TODOS | ProductLine | typeof OUTROS;
-const abaDe = (p: VizProduct): Aba => (LINE_ORDER.includes(p.linha) ? p.linha : OUTROS);
+/** Modelo escolhido na área atual, como a faixa da foto e a barra mostram. */
+export type Escolhido = { nome: string; textura: string; plana: boolean };
 
 const higienizarMedida =(v: string) => v.replace(/[^0-9.,]/g, "").replace(",", ".");
 
@@ -137,35 +138,58 @@ function useLarguraComputador(): boolean {
  * rótulos (o nome está no título logo abaixo). Na troca de área a foto desliza
  * até a nova (instantâneo com movimento reduzido).
  */
-export function FotoAcabamento({ photoData, zones, rotulos, zonaAtualId }: {
+export function FotoAcabamento({ photoData, zones, rotulos, zonaAtualId, escolhido = null }: {
   photoData: string; zones: Zone[]; rotulos: string[]; zonaAtualId: string | null;
+  /** Modelo escolhido na área atual: prévia da textura no recorte e o selo com o nome. */
+  escolhido?: Escolhido | null;
 }) {
   const computador = useLarguraComputador();
+  const textura = escolhido?.plana ? urlMiniatura(escolhido.textura, 384) : null;
   return computador
-    ? <FotoInteira photoData={photoData} zones={zones} rotulos={rotulos} zonaAtualId={zonaAtualId} />
-    : <FaixaFoto photoData={photoData} zones={zones} zonaAtualId={zonaAtualId} />;
+    ? <FotoInteira photoData={photoData} zones={zones} rotulos={rotulos} zonaAtualId={zonaAtualId} textura={textura} escolhido={escolhido} />
+    : <FaixaFoto photoData={photoData} zones={zones} zonaAtualId={zonaAtualId} textura={textura} escolhido={escolhido} />;
 }
 
-function FotoInteira({ photoData, zones, rotulos, zonaAtualId }: {
+/** Selo no canto da foto com o modelo escolhido; entra de novo a cada troca. */
+function SeloEscolhido({ escolhido }: { escolhido: Escolhido }) {
+  return (
+    <span
+      key={escolhido.nome}
+      data-viz-selo-escolhido
+      className="viz-escolha-chip pointer-events-none absolute bottom-2 left-2 z-[3] flex max-w-[calc(100%-1rem)] items-center gap-2 rounded-full bg-white/92 py-1 pl-1 pr-3 text-[12px] font-semibold text-[#0B1F45] shadow-[0_4px_14px_-6px_rgba(11,31,69,0.45)]"
+    >
+      <span className="relative block h-6 w-6 shrink-0 overflow-hidden rounded-full bg-[#eef0f2]">
+        <Miniatura src={escolhido.textura} zoom={!escolhido.plana} prioridade />
+      </span>
+      <span className="min-w-0 truncate">{escolhido.nome}</span>
+    </span>
+  );
+}
+
+function FotoInteira({ photoData, zones, rotulos, zonaAtualId, textura, escolhido }: {
   photoData: string; zones: Zone[]; rotulos: string[]; zonaAtualId: string | null;
+  textura: string | null; escolhido: Escolhido | null;
 }) {
   const proporcao = useProporcao(photoData);
   return (
     <div
-      className="viz-acab-foto mx-auto overflow-hidden"
+      className="viz-acab-foto relative mx-auto overflow-hidden"
       style={proporcao ? { width: `min(100%, calc(var(--viz-foto-h) * ${proporcao}))` } : { maxHeight: "var(--viz-foto-h)" }}
     >
       <SurfaceCanvas
         interativo={false}
         photoData={photoData} zones={zones} rotulos={rotulos} activeZoneId={zonaAtualId} setActiveZoneId={nada}
         mode="tap" onTapPhoto={nada} onDrawRect={nada} updateZone={nada}
-        retargeting={false} onConfirmQuad={nada}
+        retargeting={false} onConfirmQuad={nada} texturaAtual={textura}
       />
+      {escolhido && <SeloEscolhido escolhido={escolhido} />}
     </div>
   );
 }
 
-function FaixaFoto({ photoData, zones, zonaAtualId }: { photoData: string; zones: Zone[]; zonaAtualId: string | null }) {
+function FaixaFoto({ photoData, zones, zonaAtualId, textura, escolhido }: {
+  photoData: string; zones: Zone[]; zonaAtualId: string | null; textura: string | null; escolhido: Escolhido | null;
+}) {
   const proporcao = useProporcao(photoData);
   const centro = useCentroDaArea(zones.find((z) => z.id === zonaAtualId));
   const moldura = useRef<HTMLDivElement | null>(null);
@@ -207,9 +231,10 @@ function FaixaFoto({ photoData, zones, zonaAtualId }: { photoData: string; zones
           destaque="atual"
           photoData={photoData} zones={zones} activeZoneId={zonaAtualId} setActiveZoneId={nada}
           mode="tap" onTapPhoto={nada} onDrawRect={nada} updateZone={nada}
-          retargeting={false} onConfirmQuad={nada}
+          retargeting={false} onConfirmQuad={nada} texturaAtual={textura}
         />
       </div>
+      {escolhido && <SeloEscolhido escolhido={escolhido} />}
     </div>
   );
 }
@@ -225,6 +250,17 @@ export function AcabamentoSemAreas({ onEditarAreas }: { onEditarAreas: () => voi
   );
 }
 
+/** Filtro da grade: "todos" ou o valor (linha do Prime, formato da TechStone). */
+type Filtro = { valor: string; rotulo: string };
+const TODOS = "todos";
+const ROTULO_FORMATO: Record<string, string> = { "1200x600": "1200 × 600", "2400x1200": "2400 × 1200" };
+
+/** Recado sob o seletor, para os produtos que ainda vão chegar (um emoji só, no Luxury). */
+const RECADO: Partial<Record<FamiliaAcabamento, string>> = {
+  luxury: "Você já pode ver na sua parede ✨",
+  techstone: "Você já pode ver na sua parede.",
+};
+
 export default function EtapaAcabamento({
   zona, rotulo, indice, total, produtos, carregando, analise, erroAnalise, onTentarDeNovo, depurar, projecao = false,
   onEscolher, onAtualizar, keepText, setKeepText, onEditarAreas, abrirOnde = false, onOndeFechada,
@@ -234,7 +270,9 @@ export default function EtapaAcabamento({
   rotulo?: string;
   indice: number;
   total: number;
+  /** PFB Prime (do banco) e os modelos do PFB Luxury e da TechStone. */
   produtos: VizProduct[];
+  /** O PFB Prime ainda está chegando de /api/products. */
   carregando: boolean;
   analise: Analise;
   /** Mensagem do erro da análise, mostrada com "Tentar de novo". */
@@ -248,72 +286,72 @@ export default function EtapaAcabamento({
   keepText: string;
   setKeepText: (v: string) => void;
   onEditarAreas: () => void;
-  /** Abrir a folha Onde ao montar (vindo do aviso "Falta dizer onde aplicar…"). */
+  /** Abrir a folha Onde e ajustes ao montar (vindo do aviso "Falta dizer onde aplicar…"). */
   abrirOnde?: boolean;
-  /** A folha Onde fechou (o pedido de abrir já foi atendido). */
+  /** A folha fechou (o pedido de abrir já foi atendido). */
   onOndeFechada?: () => void;
 }) {
   const nome = rotulo || zona.label;
   const idBase = useId();
+  const escolhidoId = zona.productChosen ? zona.productId : null;
   const produtoAtual = produtos.find((p) => p.id === zona.productId) ?? null;
 
-  // Abas: "Todos" (todos os modelos, na ordem das linhas), só as linhas com
-  // modelos e "Outros" para modelos de uma linha fora de LINE_ORDER (nunca
-  // somem). Começa em "Todos" (dono, 17/11/2026); tocar numa linha mostra só ela.
-  const linhas = useMemo<Aba[]>(() => {
-    const conhecidas: Aba[] = LINE_ORDER.filter((l) => produtos.some((p) => p.linha === l));
-    const comOutros = produtos.some((p) => abaDe(p) === OUTROS) ? [...conhecidas, OUTROS] : conhecidas;
-    return comOutros.length > 0 ? [TODOS, ...comOutros] : [];
-  }, [produtos]);
-  const [linhaEscolhida, setLinhaEscolhida] = useState<Aba | null>(null);
-  const linha: Aba | null =
-    linhaEscolhida && linhas.includes(linhaEscolhida) ? linhaEscolhida : linhas[0] ?? null;
-  const lista = linha === TODOS ? produtos : linha ? produtos.filter((p) => abaDe(p) === linha) : [];
+  // Produto: abre no do modelo já escolhido nesta área (a etapa remonta a cada
+  // área), senão no PFB Prime.
+  const [familia, setFamilia] = useState<FamiliaAcabamento>(() => familiaDoId(escolhidoId));
+  const [filtro, setFiltro] = useState<string>(TODOS);
+  const daFamilia = useMemo(() => produtos.filter((p) => (p.familia ?? "prime") === familia), [produtos, familia]);
 
-  const fileira = useRef<HTMLDivElement | null>(null);
-  // Voltando a uma área com modelo escolhido, a fileira abre nele, não no começo.
-  const temLista = lista.length > 0;
-  useEffect(() => {
-    const el = fileira.current;
-    const cartao = el?.querySelector<HTMLElement>('[data-cartao][aria-pressed="true"]');
-    if (!el || !cartao) return;
-    const fora = cartao.offsetLeft + cartao.offsetWidth > el.scrollLeft + el.clientWidth || cartao.offsetLeft < el.scrollLeft;
-    if (fora) el.scrollTo({ left: cartao.offsetLeft - parseFloat(getComputedStyle(el).scrollPaddingLeft || "0"), behavior: "instant" });
-    // Só ao entrar na área (ou quando os modelos chegam), não a cada escolha.
-  }, [zona.id, temLista]);
-  const abasRef = useRef<Array<HTMLButtonElement | null>>([]);
-  const trocarLinha = (l: Aba) => {
-    setLinhaEscolhida(l);
-    fileira.current?.scrollTo({ left: 0 });
+  // Filtros só quando separam alguma coisa: as linhas do Prime (na ordem de
+  // LINE_ORDER) e os tamanhos da TechStone. O Luxury tem uma medida só.
+  const filtros = useMemo<Filtro[]>(() => {
+    if (familia === "prime") {
+      const linhas = LINE_ORDER.filter((l) => daFamilia.some((p) => p.linha === l)).map((l) => ({ valor: l, rotulo: l }));
+      return linhas.length > 1 ? [{ valor: TODOS, rotulo: "Todos" }, ...linhas] : [];
+    }
+    if (familia === "techstone") {
+      const formatos = [...new Set(daFamilia.map((p) => p.formato).filter((f): f is string => !!f))];
+      return formatos.length > 1 ? [{ valor: TODOS, rotulo: "Todos" }, ...formatos.map((f) => ({ valor: f, rotulo: ROTULO_FORMATO[f] ?? f }))] : [];
+    }
+    return [];
+  }, [familia, daFamilia]);
+  const filtroAtual = filtros.some((f) => f.valor === filtro) ? filtro : TODOS;
+  const lista = filtroAtual === TODOS
+    ? daFamilia
+    : daFamilia.filter((p) => (familia === "techstone" ? p.formato : p.linha) === filtroAtual);
+
+  const trocarFamilia = (f: FamiliaAcabamento) => {
+    setFamilia(f);
+    setFiltro(TODOS);
   };
+  const abasRef = useRef<Array<HTMLButtonElement | null>>([]);
   const teclaAba = (e: React.KeyboardEvent, i: number) => {
-    const n = linhas.length;
+    const n = FAMILIAS.length;
     const alvo = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i - 1 + n) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
     if (alvo < 0) return;
     e.preventDefault();
-    trocarLinha(linhas[alvo]);
+    trocarFamilia(FAMILIAS[alvo].id);
     abasRef.current[alvo]?.focus();
   };
-  // Computador: setas para passar a fileira com o mouse.
-  const passar = (sentido: 1 | -1) => {
-    const el = fileira.current;
-    if (!el) return;
-    el.scrollBy({ left: sentido * 232 * 2, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  };
+  const indiceFamilia = FAMILIAS.findIndex((f) => f.id === familia);
+  const aviso = FAMILIAS[indiceFamilia]?.aviso ?? null;
 
-  const [folha, setFolha] = useState<null | "onde" | "ajustes">(abrirOnde ? "onde" : null);
+  // Anúncio da escolha para leitor de tela (a moldura e o selo são visuais).
+  const escolhido = escolhidoId ? produtos.find((p) => p.id === escolhidoId) ?? null : null;
+
+  const [folha, setFolha] = useState(abrirOnde);
   // Aberta pela linha "Falta dizer onde aplicar…", a folha não tem quem a abriu
   // nesta tela (a linha some ao trocar de área): ao fechar, o foco vai para o
   // título da área. O efeito roda depois da limpeza da Folha.
   const tituloRef = useRef<HTMLHeadingElement | null>(null);
   const focarTitulo = useRef(false);
-  const fecharOnde = () => {
+  const fecharFolha = () => {
     if (abrirOnde) focarTitulo.current = true;
-    setFolha(null);
+    setFolha(false);
     onOndeFechada?.();
   };
   useEffect(() => {
-    if (folha !== null || !focarTitulo.current) return;
+    if (folha || !focarTitulo.current) return;
     focarTitulo.current = false;
     tituloRef.current?.focus({ preventScroll: true });
   }, [folha]);
@@ -324,20 +362,50 @@ export default function EtapaAcabamento({
   // desligada os cantos não entram no render, e o cliente não apaga o quad de
   // reserva da detecção. Limpa o quad da área, como o antigo "Redefinir cantos".
   const refazerCantos = (projecao || depurar) && !!produtoAtual?.render_texture_path?.trim() && !!zona.quad;
+  const semOnde = !lendo && !instrucao;
 
   return (
     <div data-viz-acabamento data-erro={analise === "error" ? "" : undefined} className="viz-area">
-      {/* Área atual e as saídas secundárias. min-h e não altura fixa: com fonte
-          grande de acessibilidade a linha cresce em vez de cobrir a linha Onde,
-          e a tela passa a rolar (de propósito; o encaixe numa tela vale para o
-          tamanho de texto padrão). O contador fica fora do corte do nome. */}
-      <div className="flex min-h-8 items-center gap-3">
-        <h2 ref={tituloRef} tabIndex={-1} className="flex min-w-0 flex-1 items-baseline font-serif text-xl leading-tight text-[#0B1F45]">
-          <span className="min-w-0 truncate">{nome}</span>
-          <span className="ml-1.5 shrink-0 whitespace-nowrap font-sans text-sm text-[#5b5f66]">· {indice + 1} de {total}</span>
-        </h2>
-        <button type="button" onClick={() => setFolha("ajustes")} className={`${LINK} -my-1.5 shrink-0`}>Ajustes</button>
-        <button type="button" onClick={onEditarAreas} className={`${LINK} -my-1.5 shrink-0`}>Editar áreas</button>
+      {/* Área atual numa linha: nome, "1 de 2" e, miúdo, onde aplicar. As
+          saídas secundárias moram na folha "Onde e ajustes". min-h e não
+          altura fixa: com fonte grande de acessibilidade a linha cresce. */}
+      <div className="flex min-h-11 items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <h2 ref={tituloRef} tabIndex={-1} className="flex items-baseline font-serif text-lg leading-tight text-[#0B1F45]">
+            <span className="min-w-0 truncate">{nome}</span>
+            <span className="ml-1.5 shrink-0 whitespace-nowrap font-sans text-[13px] text-[#5b5f66]">· {indice + 1} de {total}</span>
+          </h2>
+          <p data-viz-onde aria-live="polite" className="mt-0.5 truncate text-[12.5px] leading-4">
+            <span className="text-[#5b5f66]">Onde: </span>
+            {lendo ? (
+              <span className="text-[#0B1F45]">
+                <span aria-hidden className="viz-ponto-detectando mr-1.5 inline-block h-1.5 w-1.5 -translate-y-px rounded-full bg-[#2F5FD0] align-middle" />
+                Lendo a foto…
+              </span>
+            ) : instrucao ? (
+              <span className="text-[#43474e]">{instrucao}</span>
+            ) : (
+              <span className="font-semibold text-[#8a5a12]">Descreva onde aplicar</span>
+            )}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setFolha(true)}
+          aria-label={`Onde e ajustes de ${nome}`}
+          className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-semibold ${
+            semOnde || analise === "error"
+              ? "border-[#e8c98f] bg-[#fdf6ea] text-[#8a5a12]"
+              : "border-[#dfe2e6] text-[#0B1F45] hover:border-[#0B1F45]"
+          }`}
+        >
+          <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+            <circle cx="16" cy="7" r="2" />
+            <circle cx="10" cy="17" r="2" />
+          </svg>
+          Onde e ajustes
+        </button>
       </div>
 
       {depurar && (
@@ -353,43 +421,8 @@ export default function EtapaAcabamento({
         </p>
       )}
 
-      {/* Onde aplicar: logo abaixo do nome da área (embaixo, à direita, o balão
-          do chat cobriria o "Editar"). Se a análise falhou e a área ficou sem
-          texto, a linha inteira é um botão que abre a folha Onde. A linha toda
-          é uma região viva: "Lendo a foto…", a descrição e "Descreva onde
-          aplicar" (também no botão da falha) são anunciados ao mudar. */}
-      <div data-viz-onde aria-live="polite" className="flex min-h-11 items-center gap-3">
-        {analise === "error" && !instrucao ? (
-          <button type="button" onClick={() => setFolha("onde")} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left text-sm">
-            <span className="min-w-0 flex-1 truncate">
-              <span className="text-[#5b5f66]">Onde: </span>
-              <span className="font-semibold text-[#8a5a12]">Descreva onde aplicar</span>
-            </span>
-            <span className="shrink-0 text-[13px] font-semibold text-[#0B1F45] underline decoration-[#0B1F45]/25 underline-offset-4">Editar</span>
-          </button>
-        ) : (
-          <>
-            <p className="min-w-0 flex-1 truncate text-sm">
-              <span className="text-[#5b5f66]">Onde: </span>
-              {lendo ? (
-                <span className="text-[#0B1F45]">
-                  <span aria-hidden className="viz-ponto-detectando mr-1.5 inline-block h-1.5 w-1.5 -translate-y-px rounded-full bg-[#2F5FD0] align-middle" />
-                  Lendo a foto…
-                </span>
-              ) : instrucao ? (
-                <span className="text-[#0B1F45]">{instrucao}</span>
-              ) : (
-                <span className="font-semibold text-[#8a5a12]">Descreva onde aplicar</span>
-              )}
-            </p>
-            <button type="button" onClick={() => setFolha("onde")} aria-label="Editar onde aplicar" className={`${LINK} shrink-0`}>
-              Editar
-            </button>
-          </>
-        )}
-      </div>
       {analise === "error" && (
-        <div className="-mt-2 flex items-center gap-3 text-[13px] text-[#8a5a12]">
+        <div className="flex items-center gap-3 text-[13px] text-[#8a5a12]">
           <p className="min-w-0 flex-1 truncate">{erroAnalise || "Não foi possível ler a foto."}</p>
           {onTentarDeNovo && (
             <button type="button" onClick={onTentarDeNovo} className="inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-2">
@@ -399,85 +432,115 @@ export default function EtapaAcabamento({
         </div>
       )}
 
-      {/* Linhas */}
-      <div className="mt-1 flex items-end border-b border-[#ececea]">
-        <div role="tablist" aria-label="Linhas de acabamento" className="flex min-w-0 flex-1 gap-5">
-          {linhas.map((l, i) => {
-            const atual = l === linha;
+      {/* Produto: três partes iguais, que cabem em 320 px. O fundo branco
+          desliza até a parte escolhida (parado com movimento reduzido). */}
+      <div
+        role="tablist"
+        aria-label="Produto"
+        className="viz-segmentos relative mt-3 grid grid-cols-3 rounded-full bg-[#eef0f2] p-1"
+        style={{ "--i": indiceFamilia, "--n": FAMILIAS.length } as React.CSSProperties}
+      >
+        <span aria-hidden className="viz-segmentos-indicador absolute bottom-1 left-1 top-1 rounded-full bg-white shadow-[0_1px_4px_rgba(11,31,69,0.16)]" />
+        {FAMILIAS.map((f, i) => {
+          const atual = f.id === familia;
+          return (
+            <button
+              key={f.id}
+              ref={(el) => { abasRef.current[i] = el; }}
+              type="button"
+              role="tab"
+              id={`${idBase}-produto-${f.id}`}
+              aria-selected={atual}
+              aria-controls={`${idBase}-modelos`}
+              tabIndex={atual ? 0 : -1}
+              onClick={() => trocarFamilia(f.id)}
+              onKeyDown={(e) => teclaAba(e, i)}
+              className={`relative z-[1] min-h-11 min-w-0 truncate rounded-full px-1 text-[13px] ${
+                atual ? "font-bold text-[#0B1F45]" : "font-medium text-[#5b5f66] hover:text-[#0B1F45]"
+              }`}
+            >
+              {f.nome}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Disponibilidade (Luxury e TechStone) e filtros do produto. Os filtros
+          quebram linha se faltar espaço, nunca vazam de lado. */}
+      {aviso && (
+        <p data-viz-aviso-produto className="mt-2.5 flex items-start gap-2 text-[13px] leading-5 text-[#43474e]">
+          <span aria-hidden className="mt-[7px] inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#36A35C]" />
+          <span><span className="font-semibold text-[#0B1F45]">{aviso}.</span> {RECADO[familia]}</span>
+        </p>
+      )}
+      {filtros.length > 0 && (
+        <div role="group" aria-label={familia === "techstone" ? "Tamanho da placa" : "Linha"} className="mt-1.5 flex flex-wrap gap-x-1.5">
+          {filtros.map((f) => {
+            const atual = f.valor === filtroAtual;
             return (
               <button
-                key={l}
-                ref={(el) => { abasRef.current[i] = el; }}
+                key={f.valor}
                 type="button"
-                role="tab"
-                id={`${idBase}-aba-${l}`}
-                aria-selected={atual}
-                aria-controls={`${idBase}-modelos`}
-                tabIndex={atual ? 0 : -1}
-                onClick={() => trocarLinha(l)}
-                onKeyDown={(e) => teclaAba(e, i)}
-                className={`relative -mb-px h-11 min-w-11 border-b-2 text-[13px] ${
-                  atual ? "border-[#0B1F45] font-semibold text-[#0B1F45]" : "border-transparent text-[#5b5f66] hover:text-[#0B1F45]"
-                }`}
+                aria-pressed={atual}
+                onClick={() => setFiltro(f.valor)}
+                className="group inline-flex min-h-11 items-center"
               >
-                {l}
+                <span
+                  className={`rounded-full border px-3 py-1.5 text-[12.5px] leading-4 ${
+                    atual
+                      ? "border-[#0B1F45] bg-[#0B1F45] font-semibold text-white"
+                      : "border-[#dfe2e6] text-[#43474e] group-hover:border-[#0B1F45] group-hover:text-[#0B1F45]"
+                  }`}
+                >
+                  {f.rotulo}
+                </span>
               </button>
             );
           })}
         </div>
-        <div className="hidden shrink-0 gap-1 pb-1.5 lg:flex">
-          {([-1, 1] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => passar(s)}
-              aria-label={s < 0 ? "Modelos anteriores" : "Mais modelos"}
-              className="grid h-11 w-11 place-items-center rounded-full border border-[#dfe2e6] text-[#0B1F45] hover:border-[#0B1F45]"
-            >
-              <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d={s < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} />
-              </svg>
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
-      {/* Modelos da linha: fileira que rola de lado (no celular, até a borda da tela) */}
+      {/* Modelos: grade que cresce para baixo (3 colunas no celular, mais no
+          tablet e no computador). Só a grade do produto escolhido existe. */}
       <div
-        ref={fileira}
         id={`${idBase}-modelos`}
         role="tabpanel"
-        aria-labelledby={linha ? `${idBase}-aba-${linha}` : undefined}
-        aria-busy={carregando || undefined}
-        className="viz-cartoes -mx-4 mt-1 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 py-1.5 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:scroll-px-1 lg:px-1"
+        aria-labelledby={`${idBase}-produto-${familia}`}
+        aria-busy={(familia === "prime" && carregando) || undefined}
+        className={filtros.length > 0 || aviso ? "mt-1.5" : "mt-4"}
       >
-        {carregando ? (
-          [0, 1].map((i) => (
-            <span key={i} aria-hidden className="block w-[70vw] max-w-[320px] shrink-0 lg:w-[220px]">
-              <span className="viz-cartao-foto block rounded-sm bg-[#eef0f2]" />
-              <span className="mt-2 block h-5 w-2/3 rounded-sm bg-[#eef0f2]" />
-            </span>
-          ))
+        {familia === "prime" && carregando ? (
+          <div className="viz-grade" aria-hidden>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <span key={i} className="block">
+                <span className="block aspect-square rounded-[6px] bg-[#eef0f2]" />
+                <span className="mt-1.5 block h-3.5 w-3/4 rounded-sm bg-[#eef0f2]" />
+              </span>
+            ))}
+          </div>
         ) : lista.length === 0 ? (
-          <p className="viz-cartao-foto flex items-center text-sm text-[#5b5f66]">
-            Não foi possível carregar os acabamentos. Recarregue a página para tentar de novo.
+          <p className="py-6 text-sm text-[#5b5f66]">
+            Não foi possível carregar o PFB Prime agora. Recarregue a página, ou veja o PFB Luxury e a TechStone.
           </p>
         ) : (
-          lista.map((p, i) => (
-            <CartaoAcabamento
-              key={p.id}
-              produto={p}
-              adiar={i >= 2}
-              linha={linha === TODOS ? p.linha : undefined}
-              selecionado={!!zona.productChosen && zona.productId === p.id}
-              onEscolher={() => onEscolher(p.id)}
-            />
-          ))
+          <div key={`${familia}-${filtroAtual}`} data-viz-grade={familia} className="viz-grade viz-grade-entra">
+            {lista.map((p, i) => (
+              <CartaoAcabamento
+                key={p.id}
+                produto={p}
+                prioridade={i < 6}
+                selecionado={escolhidoId === p.id}
+                onEscolher={() => onEscolher(p.id)}
+              />
+            ))}
+          </div>
         )}
       </div>
+      <p aria-live="polite" className="sr-only">
+        {escolhido ? `Escolhido: ${escolhido.nomeCompleto ?? escolhido.name}` : ""}
+      </p>
 
-
-      <Folha aberta={folha === "onde"} titulo="Onde aplicar" onFechar={fecharOnde}>
+      <Folha aberta={folha} titulo="Onde e ajustes" onFechar={fecharFolha}>
         <label htmlFor={`${idBase}-onde`} className={ROTULO}>Onde aplicar em {nome}</label>
         <textarea
           id={`${idBase}-onde`}
@@ -508,11 +571,8 @@ export default function EtapaAcabamento({
           className={`${CAMPO} mt-1.5 resize-none`}
         />
         <p className="mt-1.5 text-[13px] text-[#5b5f66]">Vale para a foto inteira.</p>
-        <button type="button" onClick={fecharOnde} className={BOTAO_FOLHA}>Pronto</button>
-      </Folha>
 
-      <Folha aberta={folha === "ajustes"} titulo="Ajustes" onFechar={() => setFolha(null)}>
-        <label htmlFor={`${idBase}-tipo`} className={ROTULO}>Tipo de superfície</label>
+        <label htmlFor={`${idBase}-tipo`} className={`${ROTULO} mt-6`}>Tipo de superfície</label>
         <select
           id={`${idBase}-tipo`}
           value={zona.surface}
@@ -532,7 +592,7 @@ export default function EtapaAcabamento({
           />
         )}
         <p className={`${ROTULO} mt-5`}>
-          Medidas <span className="font-normal normal-case tracking-normal">(opcional)</span>
+          Medidas
         </p>
         <div className="mt-1.5 grid grid-cols-2 gap-2">
           <input
@@ -557,7 +617,14 @@ export default function EtapaAcabamento({
             Refazer os cantos
           </button>
         )}
-        <button type="button" onClick={() => setFolha(null)} className={BOTAO_FOLHA}>Pronto</button>
+        <button
+          type="button"
+          onClick={() => { fecharFolha(); onEditarAreas(); }}
+          className={`${LINK} mt-4`}
+        >
+          Editar as áreas marcadas
+        </button>
+        <button type="button" onClick={fecharFolha} className={BOTAO_FOLHA}>Pronto</button>
       </Folha>
     </div>
   );

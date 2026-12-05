@@ -11,6 +11,7 @@ import {
   type FinishKind,
 } from "@/lib/render-prompt";
 import { OpenAIImageError, openaiConfigured, openaiEditImage } from "@/lib/openai-image";
+import { acabamentoExtra } from "@/lib/acabamentos-simulador";
 
 // Gemini image generation ("nano-banana"): takes the client's wall photo +
 // the chosen PFB panel reference image and renders the panel applied to that
@@ -43,6 +44,23 @@ interface RenderProduct {
 // found, migration 011 not yet applied, etc.) so the caller falls back to the
 // legacy per-line prompt instead of breaking the render.
 async function loadRenderProduct(productId: string): Promise<RenderProduct | null> {
+  // PFB Luxury e TechStone não estão na tabela: o id com prefixo resolve pela
+  // lista do site (acabamentos-simulador), com a textura de lá (nunca a URL do
+  // cliente). A linha só escolhe a regra de acabamento do prompt (Elegance =
+  // madeira fosca, Classic = fosco); o resto do prompt é o mesmo do Prime.
+  const extra = acabamentoExtra(productId);
+  if (extra) {
+    return {
+      image_path: null,
+      render_texture_path: extra.referencia,
+      linha: extra.acabamento === "wood" ? "Elegance" : "Classic",
+      render_finish_description: null,
+      render_panel_width_m: extra.placaLarguraM,
+      render_panel_height_m: extra.placaAlturaM,
+      render_context_image_path: null,
+      render_extra_notes: null,
+    };
+  }
   try {
     const sb = supabaseAdmin();
     const { data, error } = await sb
@@ -134,7 +152,8 @@ export async function POST(req: NextRequest) {
   if (Array.isArray(body.areas)) return renderAreas(req, body.photo, body.areas, body.keep, body.stream === true, body.maskImage);
 
   const { photo, productId } = body;
-  const finish: FinishKind = body.finish ?? "matte";
+  // Luxury e TechStone: o acabamento vem da lista do site (madeira ou fosco).
+  const finish: FinishKind = acabamentoExtra(productId)?.acabamento ?? body.finish ?? "matte";
   const isRelight = body.mode === "relight";
 
   if (!photo) return NextResponse.json({ error: "Foto da parede obrigatória." }, { status: 400 });

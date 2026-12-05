@@ -14,7 +14,7 @@ export type ZoneMode = "tap" | "draw";
 
 export default function SurfaceCanvas({
   photoData, zones, activeZoneId, setActiveZoneId, mode: modoPedido, onTapPhoto, onDrawRect, updateZone, retargeting, onConfirmQuad,
-  interativo, rotulos, destaque = "todas",
+  interativo, rotulos, destaque = "todas", texturaAtual = null,
 }: {
   photoData: string; zones: Zone[]; activeZoneId: string | null; setActiveZoneId: (id: string | null) => void;
   mode: ZoneMode; onTapPhoto: (nx: number, ny: number) => void; onDrawRect: (rect: Rect) => void;
@@ -29,6 +29,12 @@ export default function SurfaceCanvas({
    * rótulo de texto (faixa da foto do Acabamento no celular). Padrão "todas".
    */
   destaque?: "todas" | "atual";
+  /**
+   * Textura plana do acabamento escolhido para a área ativa (Acabamento): uma
+   * prévia dentro do recorte da área (máscara, polígono ou caixa), só para o
+   * cliente ver que a escolha pegou. O resultado de verdade vem do gerador.
+   */
+  texturaAtual?: string | null;
 }) {
   const soAtual = destaque === "atual";
   // Sem interação não há desenho: as caixas ficam paradas e sem alças.
@@ -100,6 +106,22 @@ export default function SurfaceCanvas({
         <img key={z.id} src={z.maskUrl} alt="" data-zona-atual={z.id === activeZoneId ? "" : undefined}
           className={`absolute inset-0 w-full h-full pointer-events-none transition-opacity ${z.id === activeZoneId ? "opacity-100" : soAtual ? "opacity-15" : "opacity-75"}`} />
       ) : null)}
+      {texturaAtual && (() => {
+        const z = zones.find((x) => x.id === activeZoneId);
+        if (!z) return null;
+        const fundo: React.CSSProperties = { backgroundImage: `url("${texturaAtual}")`, backgroundSize: "auto 55%", backgroundRepeat: "repeat" };
+        let forma: React.CSSProperties | null = null;
+        if (z.maskUrl) {
+          const m = `url("${z.maskUrl}")`;
+          forma = { inset: 0, maskImage: m, WebkitMaskImage: m, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" };
+        } else if (z.polygon && z.polygon.length >= 3) {
+          forma = { inset: 0, clipPath: `polygon(${z.polygon.map(([x, y]) => `${(x * 100).toFixed(2)}% ${(y * 100).toFixed(2)}%`).join(", ")})` };
+        } else if (z.rect && !z.point) {
+          forma = { left: `${z.rect.x * 100}%`, top: `${z.rect.y * 100}%`, width: `${z.rect.w * 100}%`, height: `${z.rect.h * 100}%` };
+        }
+        if (!forma) return null;
+        return <span key={texturaAtual} aria-hidden data-viz-previa-textura className="viz-previa-textura pointer-events-none absolute z-[1]" style={{ ...forma, ...fundo }} />;
+      })()}
       <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="absolute inset-0 w-full h-full pointer-events-none">
         {zones.map((z, i) => {
           if (!z.polygon || z.polygon.length < 3) return null;
@@ -127,7 +149,7 @@ export default function SurfaceCanvas({
             style={z.point
               ? { left: `calc(${(z.rect.x + z.rect.w / 2) * 100}% + 16px)`, top: `${(z.rect.y + z.rect.h / 2) * 100}%`, background: color }
               : { left: `${z.rect.x * 100}%`, top: `${z.rect.y * 100}%`, background: color }}
-            className="absolute -translate-y-1/2 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-sm pointer-events-none">
+            className="absolute z-[2] -translate-y-1/2 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-sm pointer-events-none">
             {rotulos?.[i] ?? z.label}
           </span>
           )

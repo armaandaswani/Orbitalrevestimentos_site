@@ -20,6 +20,7 @@ import {
   LINE_ORDER, VIZ_SPACES, type ProductLine,
 } from "./visualizador/fluxo";
 import EtapaAcabamento, { AcabamentoSemAreas, FotoAcabamento } from "./visualizador/EtapaAcabamento";
+import { ACABAMENTOS_EXTRAS, type FamiliaAcabamento } from "@/lib/acabamentos-simulador";
 import SurfaceCanvas, { type ZoneMode } from "./visualizador/SurfaceCanvas";
 import EditorMarcacao, { FotoMarcavel, PainelMarcacao, marcaNoLugar, useMarcacaoNoLugar, useProporcao } from "./visualizador/EditorMarcacao";
 
@@ -40,7 +41,45 @@ export interface VizProduct {
   // Flat, front-on, glare-free slab texture for the deterministic pixel-exact
   // projection. When absent, the zone falls back to the generative render path.
   render_texture_path?: string | null;
+  /** Produto do acabamento; ausente = PFB Prime (de /api/products). */
+  familia?: FamiliaAcabamento;
+  /** Produto e modelo ("TechStone Imbuia") para mensagens e resultado; o Prime usa o name. */
+  nomeCompleto?: string;
+  /** Linha curta sob o nome na grade (medida da placa). */
+  detalhe?: string;
+  /** Miniatura leve para a grade (Luxury e TechStone). */
+  miniatura?: string;
+  /** Página do modelo no catálogo (Luxury e TechStone; o Prime usa o código). */
+  catalogo?: string;
+  /** Formato da placa da TechStone (filtro da grade). */
+  formato?: string | null;
 }
+
+// PFB Luxury e TechStone no simulador: os modelos das fontes do site (não do
+// banco), com id de prefixo que o render resolve no servidor. Sem código de
+// produto (o código é do Prime). A linha só decide a regra de acabamento do
+// render, como no servidor: Elegance = madeira fosca, Classic = fosco.
+const PRODUTOS_EXTRAS: VizProduct[] = ACABAMENTOS_EXTRAS.map((a, i) => ({
+  id: a.id,
+  code: "",
+  name: a.nome,
+  linha: a.acabamento === "wood" ? "Elegance" : "Classic",
+  finish: "",
+  price: 0,
+  image_path: a.miniatura,
+  is_active: true,
+  sort_order: i,
+  render_texture_path: a.referencia,
+  familia: a.familia,
+  nomeCompleto: a.nomeCompleto,
+  detalhe: a.detalhe,
+  miniatura: a.miniatura,
+  catalogo: a.catalogo,
+  formato: a.formato,
+}));
+
+/** Nome para mensagens, resultado e consultor: com o produto no Luxury e na TechStone. */
+const nomeComercial = (p: VizProduct) => p.nomeCompleto ?? p.name;
 
 // LINE_ORDER e VIZ_SPACES moram em visualizador/fluxo (o Acabamento também usa,
 // sem importar valores daqui).
@@ -1101,7 +1140,10 @@ export default function VisualizadorWizard() {
   }, []);
 
   // ── Zone management ───────────────────────────────────────────────────────
-  const productById = useCallback((id: string) => products.find((p) => p.id === id) ?? null, [products]);
+  // Prime (do banco) e, depois, Luxury e TechStone. O prefill do Simulador e o
+  // modelo padrão de uma área nova continuam só no Prime (products).
+  const catalogoViz = useMemo(() => [...products, ...PRODUTOS_EXTRAS], [products]);
+  const productById = useCallback((id: string) => catalogoViz.find((p) => p.id === id) ?? null, [catalogoViz]);
 
   const resolveZonePrefill = useCallback(
     (zoneIdx: number): { productId: string; surface: string; customLabel: string; width: string; height: string; chosen: boolean } => {
@@ -1555,6 +1597,12 @@ export default function VisualizadorWizard() {
   // Acabamento: a área mostrada e a seguinte (null na última).
   const zonaAtual: Zone | undefined = zones[areaAtual];
   const proximaArea = areaSeguinte(areaAtual, zones.length);
+  // Modelo escolhido na área atual: a faixa da foto e a barra de ação mostram ele.
+  const produtoAtual = zonaAtual?.productChosen ? productById(zonaAtual.productId) : null;
+  const escolhidoAtual = produtoAtual
+    ? { nome: nomeComercial(produtoAtual), textura: produtoAtual.miniatura ?? (produtoAtual.render_texture_path?.trim() || produtoAtual.image_path), plana: !!(produtoAtual.miniatura || produtoAtual.render_texture_path?.trim()) }
+    : null;
+
   const irParaProximaArea = useCallback(() => {
     if (proximaArea !== null) irParaArea(proximaArea);
   }, [proximaArea, irParaArea]);
@@ -1813,7 +1861,7 @@ export default function VisualizadorWizard() {
       const items = zs.map((z) => {
         const p = productById(z.productId);
         const local = (VIZ_SPACES.find((s) => s.id === z.surface)?.label ?? z.customLabel) || "Área";
-        return { local, productName: p?.name ?? null, productCode: p?.code ?? null };
+        return { local, productName: p ? nomeComercial(p) : null, productCode: p?.code || null };
       });
       try {
         const sr = await fetch("/api/visualizador/save-render", {
@@ -1823,8 +1871,8 @@ export default function VisualizadorWizard() {
             id: vizRenderIdRef.current || undefined,
             image: current,
             local: localLabel,
-            productName: firstProd?.name ?? null,
-            productCode: firstProd?.code ?? null,
+            productName: firstProd ? nomeComercial(firstProd) : null,
+            productCode: firstProd?.code || null,
             name: pendingLeadRef.current.name || undefined,
             phone: pendingLeadRef.current.phone || undefined,
             items,
@@ -1889,8 +1937,8 @@ export default function VisualizadorWizard() {
           key: `${z.id}-${Date.now()}`,
           spaceId: z.surface === "__custom__" ? null : z.surface,
           local, width: parseDim(z.width), height: parseDim(z.height),
-          productCode: prod?.code ?? "", productName: prod?.name ?? "",
-          productImage: prod?.image_path ?? "", thumb, isRender,
+          productCode: prod?.code ?? "", productName: prod ? nomeComercial(prod) : "",
+          productImage: prod?.miniatura ?? prod?.image_path ?? "", thumb, isRender,
         };
       }),
     [zones, productById]
@@ -2007,8 +2055,8 @@ export default function VisualizadorWizard() {
         : !zonaAtual
           ? { rotulo: "Marcar as áreas", onClick: editarAreas }
           : proximaArea !== null
-            ? { rotulo: "Próxima área", onClick: irParaProximaArea, desabilitada: !podeIrParaProximaArea(zonaAtual) }
-            : { rotulo: "Gerar visualização", onClick: generate, desabilitada: !podeGerarAgora, tom: "verde", aviso: avisoGerar };
+            ? { rotulo: "Próxima área", onClick: irParaProximaArea, desabilitada: !podeIrParaProximaArea(zonaAtual), escolha: escolhidoAtual ?? undefined }
+            : { rotulo: "Gerar visualização", onClick: generate, desabilitada: !podeGerarAgora, tom: "verde", aviso: avisoGerar, escolha: escolhidoAtual ?? undefined };
 
   // Consultor ou orçamento, nunca os dois (regra de 7078a52): com o orçamento
   // instantâneo escondido (pivô), "Falar com um consultor"; com ele visível, só
@@ -2024,7 +2072,7 @@ export default function VisualizadorWizard() {
       const p = z.productId ? productById(z.productId) : null;
       if (!p || vistos.has(p.id)) continue;
       vistos.add(p.id);
-      lista.push({ nome: p.name, code: p.code || null });
+      lista.push({ nome: nomeComercial(p), code: p.code || null, href: p.catalogo });
     }
     return lista;
   }, [zones, productById]);
@@ -2068,7 +2116,10 @@ export default function VisualizadorWizard() {
             alturaMax="calc(100dvh - 15rem)"
           />
         ) : noAcabamento && photoData ? (
-          <FotoAcabamento photoData={photoData} zones={zones} rotulos={rotulos} zonaAtualId={zonaAtual?.id ?? null} />
+          <FotoAcabamento
+            photoData={photoData} zones={zones} rotulos={rotulos} zonaAtualId={zonaAtual?.id ?? null}
+            escolhido={escolhidoAtual}
+          />
         ) : undefined}
       >
         {step === "upload" && (
@@ -2105,7 +2156,7 @@ export default function VisualizadorWizard() {
             rotulo={rotulos[areaAtual]}
             indice={areaAtual}
             total={zones.length}
-            produtos={products}
+            produtos={catalogoViz}
             carregando={loadingProducts}
             analise={analysis.status}
             erroAnalise={analysis.error}

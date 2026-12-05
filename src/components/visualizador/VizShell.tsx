@@ -4,6 +4,7 @@
 // ação principal embaixo. Só apresentação; o estado e o motor ficam no wizard.
 import React, { useEffect, useRef, useState } from "react";
 import { ETAPAS, type EtapaVisivel } from "./fluxo";
+import Miniatura from "./Miniatura";
 
 export type AcaoShell = {
   rotulo: string;
@@ -12,6 +13,11 @@ export type AcaoShell = {
   tom?: "primaria" | "verde";
   /** Linha curta acima do botão dizendo o que falta; toda ela é um botão. */
   aviso?: { texto: string; onClick: () => void };
+  /**
+   * Acabamento escolhido na área atual, ao lado do botão: a escolha continua à
+   * vista mesmo com a grade rolada e a foto fora da tela.
+   */
+  escolha?: { nome: string; textura: string; plana: boolean };
 };
 
 function prefereMenosMovimento(): boolean {
@@ -212,14 +218,26 @@ export default function VizShell({
                     </svg>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={acao.onClick}
-                  disabled={acao.desabilitada}
-                  className={`inline-flex min-h-12 w-full items-center justify-center gap-2 px-6 text-xs font-bold uppercase tracking-[0.12em] lg:w-auto lg:min-w-[280px] ${botao}`}
-                >
-                  {acao.rotulo}
-                </button>
+                <div className="flex items-center gap-3">
+                  {acao.escolha && (
+                    <p data-viz-escolha className="flex min-w-0 shrink-0 items-center gap-2.5 sm:shrink lg:max-w-[260px]">
+                      <span key={acao.escolha.textura} className="viz-escolha-mini relative block h-12 w-12 shrink-0 overflow-hidden rounded-sm bg-[#eef0f2] shadow-[0_0_0_1px_#e2e4e8]">
+                        <Miniatura src={acao.escolha.textura} zoom={!acao.escolha.plana} prioridade />
+                      </span>
+                      <span className="sr-only sm:not-sr-only sm:min-w-0 sm:truncate sm:text-[13px] sm:font-semibold sm:text-[#0B1F45]">
+                        <span className="sr-only">Escolhido: </span>{acao.escolha.nome}
+                      </span>
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    onClick={acao.onClick}
+                    disabled={acao.desabilitada}
+                    className={`inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 px-6 text-xs font-bold uppercase tracking-[0.12em] lg:w-auto lg:min-w-[280px] lg:flex-none ${botao}`}
+                  >
+                    {acao.rotulo}
+                  </button>
+                </div>
               </div>
             )}
           </div>

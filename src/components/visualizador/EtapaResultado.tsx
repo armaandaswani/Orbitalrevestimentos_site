@@ -29,7 +29,8 @@ const LINK =
   "inline-flex min-h-11 items-center text-[13px] font-semibold text-[#0B1F45] underline decoration-[#0B1F45]/25 underline-offset-4 hover:text-[#2347A0] hover:decoration-[#2347A0]/40";
 const BORRADO: React.CSSProperties = { filter: "blur(14px)", transform: "scale(1.06)" };
 
-export type ModeloEscolhido = { nome: string; code: string | null };
+/** href: página do modelo no catálogo do Luxury ou da TechStone (o Prime usa o código). */
+export type ModeloEscolhido = { nome: string; code: string | null; href?: string };
 
 /** Um WhatsApp de verdade tem de 8 a 13 dígitos (local, com DDD ou com o código do país). */
 function telefoneValido(v: string): { digitos: number; valido: boolean } {
@@ -333,7 +334,7 @@ export default function EtapaResultado({
                   Quero este acabamento
                 </button>
                 <Link
-                  href={umModelo?.code ? catalogoPath({ modelo: umModelo.code }) : catalogoPath({})}
+                  href={umModelo?.href ?? (umModelo?.code ? catalogoPath({ modelo: umModelo.code }) : catalogoPath({}))}
                   className={`${LINK} justify-center lg:justify-start`}
                 >
                   {umModelo ? `Ver o ${umModelo.nome} no catálogo` : "Ver os modelos no catálogo"}
