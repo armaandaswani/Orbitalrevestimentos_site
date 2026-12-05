@@ -205,8 +205,10 @@ export default function Jornada() {
               ))}
             </div>
             {/* Seis traços que enchem com o tempo; tocar num traço vai à etapa. Pausa à
-                esquerda (a direita é do botão do chat, fixo no canto). */}
-            <div className="jr-controles mt-3 flex items-center gap-4">
+                esquerda (a direita é do botão do chat, fixo no canto). Abaixo do computador os
+                traços param antes do botão do chat: com a seção centrada, ele caía em cima
+                das etapas 5 e 6 nos celulares baixos. */}
+            <div className="jr-controles mt-3 flex items-center gap-4 pr-20 lg:pr-0">
               <BotaoToque estado={estado} alternar={alternar} nome="Da fábrica até a sua obra" posicao="relative shrink-0" />
               <div className="jr-progresso flex flex-1 gap-1.5">
                 {ETAPAS.map((e, i) => (
