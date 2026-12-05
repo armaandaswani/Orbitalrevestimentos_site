@@ -100,6 +100,10 @@ export function FotoMarcavel({
       return null;
     })
     .filter((p): p is { id: string; x: number; y: number } => !!p);
+  // Dono, 05/12/2026: sem nada mudar na tela, o cliente tocava várias vezes e cada toque
+  // virava uma área nova (render mais caro e confuso). Enquanto a área é analisada, a foto
+  // esbranquiça, aparece "Analisando a parede…" e novos toques não valem.
+  const analisando = zones.some((z) => z.detecting);
 
   return (
     <div className="relative" style={alturaMax && proporcao ? { width: `min(100%, calc(${alturaMax} * ${proporcao}))` } : undefined}>
@@ -111,7 +115,7 @@ export function FotoMarcavel({
         activeZoneId={activeZoneId}
         setActiveZoneId={setActiveZoneId}
         mode={modo}
-        onTapPhoto={(nx, ny) => { setToque({ x: nx, y: ny }); onTapPhoto(nx, ny); }}
+        onTapPhoto={(nx, ny) => { if (analisando) return; setToque({ x: nx, y: ny }); onTapPhoto(nx, ny); }}
         onDrawRect={onDrawRect}
         updateZone={updateZone}
         retargeting={retargeting}
@@ -126,6 +130,15 @@ export function FotoMarcavel({
           className="viz-pulso pointer-events-none absolute"
         />
       ))}
+      {analisando && (
+        <div data-viz-analisando className="viz-analisando absolute inset-0 z-10 flex items-center justify-center bg-white/40 touch-none"
+          onPointerDown={(e) => e.preventDefault()}>
+          <p role="status" className="inline-flex items-center gap-2.5 rounded-full bg-white px-4 py-2.5 text-[15px] font-medium text-[#0B1F45] shadow-[0_6px_24px_rgba(7,18,42,0.18)]">
+            <span aria-hidden className="viz-analisando-giro h-4 w-4 rounded-full border-2 border-[#0B1F45]/25 border-t-[#0B1F45]" />
+            Analisando a parede…
+          </p>
+        </div>
+      )}
     </div>
   );
 }

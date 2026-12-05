@@ -221,6 +221,19 @@ export default function EtapaResultado({
               Pronta
             </span>
           )}
+          {/* Dono, 05/12/2026: dizer na própria foto o que falta para ela aparecer. */}
+          {aguardandoContato && (
+            <div data-viz-liberar className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center text-white [text-shadow:0_1px_12px_rgba(7,18,42,0.55)]">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+                <rect x="5" y="11" width="14" height="9" rx="1.5" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+              </svg>
+              <p className="font-serif text-[1.375rem] leading-tight">Falta só um passo ✨</p>
+              <p className="text-[15px] leading-snug text-white/90">Preencha seu nome e WhatsApp abaixo para ver</p>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="mt-1 viz-liberar-seta">
+                <path d="M12 5v14M5 12l7 7 7-7" />
+              </svg>
+            </div>
+          )}
         </div>
       )}
 

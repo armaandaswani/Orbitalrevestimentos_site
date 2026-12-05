@@ -313,11 +313,11 @@ export default function ProjetoGaleria({ projeto, inicio, onFechar, vizinhos }: 
 
       {/* ── Faixa de baixo: legenda, contador e outros projetos ─────────────── */}
       <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#07122A]/90 via-[#07122A]/55 to-transparent pt-10 pb-[max(env(safe-area-inset-bottom),0.375rem)] pointer-events-none">
-        {modoEfetivo === "carrossel" && item && (item.category !== "geral" || item.description || total > 1) && (
+        {modoEfetivo === "carrossel" && item && (item.category !== "geral" || item.description || (total > 1 && !vizinhos)) && (
           <div className="flex items-center gap-3 px-4 sm:px-6 pb-1.5 pointer-events-auto">
             <Selo cat={item.category} />
             {item.description && <p className="text-white/85 text-sm leading-snug flex-1 min-w-0 line-clamp-2">{item.description}</p>}
-            {total > 1 && <p data-contador className="text-white/80 text-sm ml-auto tabular-nums" aria-live="polite">{atual + 1} / {total}</p>}
+            {total > 1 && !vizinhos && <p data-contador className="text-white/80 text-sm ml-auto tabular-nums" aria-live="polite">{atual + 1} / {total}</p>}
           </div>
         )}
         {/* Projeto anterior / próximo, sem fechar a galeria. */}
@@ -330,7 +330,11 @@ export default function ProjetoGaleria({ projeto, inicio, onFechar, vizinhos }: 
                 <span className="block text-sm truncate">{vizinhos.anterior.title}</span>
               </span>
             </button>
-            <p className="text-white/60 text-[13px] tabular-nums"><span className="sr-only">Projeto </span>{vizinhos.posicao}</p>
+            {/* No meio, quantas fotos este projeto tem (dono, 05/12/2026: a posição do projeto
+                entre todos, "1 / 24", não dizia nada). */}
+            {modoEfetivo === "carrossel" && total > 1
+              ? <p data-contador className="text-white/80 text-[13px] tabular-nums" aria-live="polite"><span className="sr-only">Foto </span>{atual + 1} / {total}</p>
+              : <span aria-hidden />}
             <button type="button" onClick={() => vizinhos.onIr(vizinhos.proximo)} className="flex items-center justify-end gap-2 min-h-11 px-2 text-right text-white/85 hover:text-white min-w-0">
               <span className="min-w-0">
                 <span className="block text-[12px] leading-tight text-white/60">Próximo</span>

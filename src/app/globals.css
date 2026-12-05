@@ -2904,9 +2904,12 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
 .pj-barra { transform-origin: left center; transform: scaleX(0); }
 .pj-barra[data-feita] { transform: scaleX(1); }
 [data-vivo] .pj-barra[data-ativa] { animation: pj-encher var(--pj-dur, 6s) linear forwards; }
-.pj-foto { opacity: 0; transition: opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1); }
-.pj-foto[data-ativa] { opacity: 1; }
-.pj-foto[data-ativa][data-cheia] .pj-img { animation: pj-zoom 4s cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
+/* Fusão: a foto que sai esmaece enquanto a nova aparece (dono, 05/12/2026: mais lenta).
+   Só a foto à vista recebe o toque: as outras ficam empilhadas por cima e, transparentes,
+   abriam o último destaque no lugar do que estava na tela (dono, 05/12/2026). */
+.pj-foto { opacity: 0; pointer-events: none; transition: opacity 1200ms ease-in-out; }
+.pj-foto[data-ativa] { opacity: 1; pointer-events: auto; }
+.pj-foto[data-ativa][data-cheia] .pj-img { animation: pj-zoom 5.6s cubic-bezier(0.2, 0.6, 0.3, 1) forwards; }
 .pj-img { transition: opacity 300ms ease; }
 [data-pausado] .pj-barra[data-ativa], [data-pausado] .pj-foto[data-ativa] .pj-img { animation-play-state: paused; }
 /* Movimento reduzido (dono, 02/12/2026): os destaques passam sozinhos no mesmo
@@ -2921,3 +2924,17 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
    o cabeçalho e as barras presas da página (as linhas do catálogo do Prime). */
 html:has([data-barra-catalogo]) .ds-sob-cabecalho { top: 8.5rem; }
 html:has([data-barra-catalogo]):has(header[data-site][data-oculto="1"]) .ds-sob-cabecalho { top: 3.5rem; }
+
+/* Simulador (dono, 05/12/2026): ao tocar na parede, a foto esbranquiça e mostra
+   "Analisando a parede…" até a área chegar (EditorMarcacao › FotoMarcavel). */
+.viz-analisando { animation: viz-analisando-entra 220ms ease-out both; }
+@keyframes viz-analisando-entra { from { opacity: 0; } to { opacity: 1; } }
+.viz-analisando-giro { animation: viz-giro 0.9s linear infinite; }
+@keyframes viz-giro { to { transform: rotate(360deg); } }
+/* Resultado pronto e borrado: a seta aponta para o formulário logo abaixo. */
+.viz-liberar-seta { animation: viz-liberar 1.6s ease-in-out infinite; }
+@keyframes viz-liberar { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .viz-analisando, .viz-liberar-seta { animation: none; }
+  .viz-analisando-giro { animation-duration: 2.4s; }
+}

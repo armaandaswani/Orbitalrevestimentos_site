@@ -277,7 +277,7 @@ function Conteudo({
     <>
       {/* ── Projetos: título, barra presa e grade ─────────────────────────── */}
       <section ref={secao} id="obras" aria-labelledby="todos-titulo" className="scroll-mt-20 bg-white pb-[clamp(3.5rem,2rem+4.5vw,6rem)]">
-        <div className={`ds-wrap pb-5 lg:pb-7 ${comDestaques ? "pt-[clamp(2.25rem,1.75rem+1.5vw,3.5rem)]" : "pt-[clamp(2rem,1.25rem+2.5vw,3.75rem)]"}`}>
+        <div className={`ds-wrap pb-5 lg:pb-7 ${comDestaques ? "pt-[clamp(3rem,2rem+2.5vw,4.5rem)]" : "pt-[clamp(2rem,1.25rem+2.5vw,3.75rem)]"}`}>
           <TituloGrade id="todos-titulo" tabIndex={-1} className="outline-none font-serif text-primary text-t1 font-normal tracking-[-0.02em]">Todos os projetos</TituloGrade>
           <p className="text-on-surface-variant text-lead mt-3 max-w-2xl text-pretty">
             Obras entregues em Manaus com o Painel Flexível em Fibra de Bambu (PFB).

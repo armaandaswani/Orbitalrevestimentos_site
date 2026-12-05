@@ -5,9 +5,12 @@ import Image from "next/image";
 import { TRAVA_SEGURANCA } from "@/lib/movimento/introTempo";
 import type { Projeto } from "@/lib/projetos-tipos";
 
-/** Quanto cada destaque fica na tela (dono, 01/12/2026): 3 s; o primeiro, ao chegar, 1,5 s. */
-const DURACAO_MS = 3000;
-const PRIMEIRO_MS = 1500;
+/**
+ * Quanto cada destaque fica na tela. Dono, 01/12/2026: 3 s, o primeiro 1,5 s;
+ * dono, 05/12/2026: 40% mais lento (4,2 s; o primeiro 2,1 s), com fusão mais longa.
+ */
+const DURACAO_MS = 4200;
+const PRIMEIRO_MS = 2100;
 /**
  * Corte máximo da foto: se encher o quadro cortaria mais que isto da largura
  * ou da altura, a foto aparece inteira sobre ela mesma desfocada (dono: no
@@ -183,7 +186,7 @@ export default function EntradaProjetos({
       data-pausado={pausado ? "" : undefined} data-vivo={vivo ? "" : undefined}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") setSegurando(true); }}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") setSegurando(false); }}
-      className="relative bg-white pt-20">
+      className="relative bg-[#0B1F45] pt-20 pb-[clamp(2.75rem,1.75rem+3vw,4.5rem)] lg:pb-0">
       <h1 id="projetos-titulo" className="sr-only">Projetos</h1>
 
       <div className="relative lg:min-h-[clamp(24rem,calc(100svh-5rem-7.5rem),50rem)] lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -237,7 +240,7 @@ export default function EntradaProjetos({
 
         {/* ── Texto: embaixo da foto no celular, ao lado no computador. ── */}
         {/* Margem esquerda igual à do ds-wrap (a da grade logo abaixo): o texto começa na mesma linha. */}
-        <div className="px-[clamp(1rem,4.2vw,4rem)] pt-5 text-primary
+        <div className="px-[clamp(1rem,4.2vw,4rem)] pt-6 text-white
           lg:col-start-1 lg:row-start-1 lg:flex lg:flex-col lg:justify-center lg:py-10 lg:pl-[calc(max(0px,(100vw-80rem)/2)+clamp(1rem,4.2vw,4rem))] lg:pr-12">
           {/* Todos os nomes na mesma célula, só o atual visível: a altura é a do nome mais
               comprido e nada embaixo pula quando um nome de duas linhas entra. */}
@@ -245,22 +248,22 @@ export default function EntradaProjetos({
             {destaques.map((d, i) => {
               const linhaD = linha(d);
               return (
-                <div key={d.id} className={`[grid-area:1/1] ${i === atual ? "" : "invisible"}`} aria-hidden={i !== atual}>
+                <div key={d.id} className={`[grid-area:1/1] transition-[opacity,visibility] duration-[900ms] ease-in-out motion-reduce:transition-none ${i === atual ? "opacity-100" : "opacity-0 invisible"}`} aria-hidden={i !== atual}>
                   <h2 className="font-serif font-normal leading-[1.06] tracking-[-0.02em] text-balance text-[clamp(1.625rem,1.15rem+2.6vw,3.75rem)] max-w-[24ch] lg:max-w-none lg:[@media(max-height:760px)]:text-[2.5rem]">
                     <a href={hrefProjeto(d)} onClick={(e) => abrir(e, d)} tabIndex={i === atual ? undefined : -1} className="outline-none focus-visible:underline">{d.title}</a>
                   </h2>
-                  {linhaD && <p className="mt-1.5 lg:mt-3 text-on-surface-variant text-corpo">{linhaD}</p>}
+                  {linhaD && <p className="mt-1.5 lg:mt-3 text-white/70 text-corpo">{linhaD}</p>}
                 </div>
               );
             })}
           </div>
           <div className="mt-4 lg:mt-8 lg:[@media(max-height:760px)]:mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
             <a href={hrefProjeto(p)} data-ver-projeto onClick={(e) => abrir(e, p)}
-              className="ds-botao bg-primary text-white hover:bg-[#13285a] min-h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              className="ds-botao bg-white text-primary hover:bg-[#EEF2FA] min-h-12 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               Ver projeto
             </a>
             <a href="#obras" data-todos-projetos onClick={(e) => { if (!onTodos) return; e.preventDefault(); onTodos(); }}
-              className="inline-flex items-center gap-2 min-h-11 text-legenda underline decoration-1 underline-offset-4 text-primary decoration-primary/30 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
+              className="inline-flex items-center gap-2 min-h-11 text-legenda underline decoration-1 underline-offset-4 text-white decoration-white/40 hover:decoration-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
               Ver as {total} obras
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 5v14M5 12l7 7 7-7" /></svg>
             </a>
@@ -273,14 +276,14 @@ export default function EntradaProjetos({
                 {destaques.map((d, i) => (
                   <li key={d.id}>
                     <button type="button" onClick={() => ir(i)} aria-current={i === atual ? "true" : undefined} data-capitulo={d.slug}
-                      className={`group w-full text-left py-2.5 lg:[@media(max-height:760px)]:py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${i === atual ? "text-primary" : "text-on-surface-variant hover:text-primary"}`}>
+                      className={`group w-full text-left py-2.5 lg:[@media(max-height:760px)]:py-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${i === atual ? "text-white" : "text-white/60 hover:text-white"}`}>
                       <span className="block text-legenda font-medium truncate">{d.title}</span>
-                      {barra(i, "mt-2 h-[3px] bg-[#e8e6e1] text-primary")}
+                      {barra(i, "mt-2 h-[3px] bg-white/20 text-white")}
                     </button>
                   </li>
                 ))}
               </ol>
-              {botaoPausa("mt-2 -ml-3 text-primary focus-visible:outline-primary")}
+              {botaoPausa("mt-2 -ml-3 text-white focus-visible:outline-white")}
             </div>
           )}
         </div>

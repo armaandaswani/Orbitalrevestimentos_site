@@ -71,16 +71,18 @@ export default function CatalogoTechStone({ inicial }: { inicial: FiltroCatalogo
         </div>
 
         {/* Filtro, não abas: botões de alternância (aria-pressed), que o teclado percorre com Tab. */}
-        <div role="group" aria-label="Filtrar por tamanho" className="mt-10 grid grid-cols-3 gap-2 sm:gap-3 max-w-3xl">
+        {/* No celular o "mm" sai do botão (cortava o "2400 × 1200 mm", dono 05/12/2026) e fica aqui. */}
+        <p className="mt-10 text-legenda text-[#6B6158] sm:hidden">Tamanho da placa, em milímetros</p>
+        <div role="group" aria-label="Filtrar por tamanho" className="mt-3 sm:mt-10 grid grid-cols-3 gap-2 sm:gap-3 max-w-3xl">
           {ABAS.map((a) => {
             const ativo = a.value === filtro;
             return (
               <button key={a.value} id={`tsc-aba-${a.value}`} type="button" aria-pressed={ativo}
                 onClick={() => escolher(a.value)}
-                className={`text-left px-3 py-3.5 sm:px-5 sm:py-4 border transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22201C] ${
+                className={`min-w-0 text-left px-3 py-3.5 sm:px-5 sm:py-4 border transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22201C] ${
                   ativo ? "bg-[#22201C] border-[#22201C] text-white" : "border-[#22201C]/20 text-[#22201C] hover:border-[#22201C]/50"
                 }`}>
-                <span className="block font-serif text-[0.9375rem] min-[400px]:text-[1.0625rem] sm:text-t3 leading-tight whitespace-nowrap tabular-nums">{a.rotulo}</span>
+                <span className="block font-serif text-[0.9375rem] min-[400px]:text-[1.0625rem] sm:text-t3 leading-tight whitespace-nowrap tabular-nums">{a.rotulo.replace(/ mm$/, "")}<span className="hidden sm:inline">{/ mm$/.test(a.rotulo) ? " mm" : ""}</span></span>
                 <span className={`mt-1 block text-legenda ${ativo ? "text-white/70" : "text-[#6B6158]"}`}>{a.detalhe}</span>
               </button>
             );

@@ -7,7 +7,8 @@ import ContatoCta from "@/components/ContatoCta";
 import { PRODUTOS, SITUACAO_ROTULO } from "@/lib/linhas";
 import { ROTAS } from "@/lib/rotas-produtos";
 
-// O botão "Catálogo" abre o catálogo do site (dono, 02/12/2026); o PDF fica dentro dele.
+// "Catálogo" abre o catálogo do site (dono, 02/12/2026); o PDF fica dentro dele. Dono, 05/12/2026:
+// é uma palavra da navegação como as outras, sem caixa na barra nem botão repetido no menu.
 const CATALOGO = ROTAS.catalogo;
 
 /**
@@ -21,6 +22,7 @@ const CATALOGO = ROTAS.catalogo;
  */
 const navLinks = [
   { href: "/produtos", label: "Produtos" },
+  { href: CATALOGO, label: "Catálogo" },
   { href: "/projetos", label: "Projetos" },
   { href: "/parcerias", label: "Parcerias" },
   // "Revenda": onde o cliente compra (as lojas) e, no fim da página, o cadastro de quem quer revender.
@@ -37,8 +39,6 @@ export default function Navbar() {
   const [oculto, setOculto] = useState(false);
   const botao = useRef<HTMLButtonElement>(null);
   const ativo = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  // No catálogo (/catalogo/...) acende só o botão "Catálogo".
-  const noCatalogo = ativo(ROTAS.catalogo);
 
   // Recolhe ao descer, volta ao subir. Escreve estado só quando muda.
   useEffect(() => {
@@ -137,28 +137,12 @@ export default function Navbar() {
           <Link href="/parceiro" className={`${link} inline-flex items-center min-h-11 px-3 text-[#74777f] hover:text-[#0B1F45]`}>
             Portal Parceiro
           </Link>
-          <Link href={CATALOGO} aria-current={noCatalogo ? "page" : undefined}
-            className={`${link} inline-flex items-center gap-1.5 min-h-11 px-4 border border-[#e2e2e2] text-[#0B1F45] hover:border-[#0B1F45] transition-colors`}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
-            </svg>
-            Catálogo
-          </Link>
           <ContatoCta className={`${link} inline-flex items-center min-h-11 px-5 bg-[#0B1F45] text-white hover:bg-[#2347A0]`}>
             Falar com um consultor
           </ContatoCta>
         </div>
 
-        {/* Celular e tablet: Catálogo direto na barra, ao lado do menu (dono, 04/12/2026:
-            dentro do menu ficava escondido demais). */}
         <div className="xl:hidden flex items-center justify-end gap-2">
-          <Link href={CATALOGO} data-catalogo-barra aria-current={noCatalogo ? "page" : undefined}
-            className={`${link} inline-flex items-center gap-1.5 min-h-11 px-3 border ${noCatalogo ? "border-[#0B1F45]" : "border-[#e2e2e2]"} text-[#0B1F45]`}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
-            </svg>
-            Catálogo
-          </Link>
           <button ref={botao} type="button" onClick={() => setMobileOpen((v) => !v)}
             aria-expanded={mobileOpen} aria-controls="menu-site" aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
             className="w-11 h-11 -mr-2 flex items-center justify-center text-[#0B1F45]">
@@ -222,12 +206,6 @@ export default function Navbar() {
           <ContatoCta onClick={() => setMobileOpen(false)} className="ds-botao ds-botao-cheio w-full sm:w-auto">
             Falar com um consultor
           </ContatoCta>
-          <Link href={CATALOGO} onClick={() => setMobileOpen(false)} className="ds-botao ds-botao-vazado w-full sm:w-auto">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
-            </svg>
-            Ver o catálogo
-          </Link>
         </div>
         <p className="px-4 sm:px-8 pb-5 font-serif italic text-[#0B1F45]/70 text-legenda">Novas possibilidades para seus projetos.</p>
       </div>
