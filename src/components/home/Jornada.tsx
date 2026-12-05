@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type CSSProperties } from "react";
-import { useProgresso } from "@/components/ds/useProgresso";
+import { useEffect, useRef, type CSSProperties, type PointerEvent as PointerReact } from "react";
+import { useToque } from "@/components/ds/useToque";
+import BotaoToque from "@/components/techstone/BotaoToque";
 import { relogio } from "@/lib/movimento/relogio";
 import Revelar from "@/components/projetos/Revelar";
 import { MAPA_ALTURA, MAPA_LARGURA, MAPA_PONTOS } from "./mapaPontos";
@@ -52,9 +53,43 @@ const CSS_SEM_JS = `
 .jr .jr-parada-halo{opacity:0}
 `;
 
+/**
+ * Toca sozinha ao chegar (dono, 05/12/2026: "não ser scroll, e sim uma
+ * animação automática"), no mesmo ritmo da entrada de /projetos: 4,2 s por
+ * etapa. O --p agora vem do tempo (useToque) e o CSS da rota continua igual.
+ */
+const POR_ETAPA_MS = 4200;
+/** Onde cada etapa começa no --p: o ponto sai da parada anterior e viaja até a dela. */
+const inicioEtapa = (i: number) => (i === 0 ? 0 : i / TOTAL);
+
 export default function Jornada() {
-  const secaoRef = useProgresso<HTMLElement>();
+  const { ref: secaoRef, estado, alternar, ir } = useToque<HTMLElement>(POR_ETAPA_MS * TOTAL, { limiar: 0.45 });
   const svgRef = useRef<SVGSVGElement>(null);
+  const pRef = () => Number(secaoRef.current?.style.getPropertyValue("--p")) || 0;
+
+  /** Vai para a etapa i e segue tocando dali (traços e arrasto de lado). */
+  const irEtapa = (i: number) => {
+    const alvo = Math.min(TOTAL - 1, Math.max(0, i));
+    ir(inicioEtapa(alvo));
+    alternar();
+  };
+  const etapaAtual = () => Math.min(TOTAL - 1, Math.floor(pRef() * TOTAL + 1e-6));
+
+  // Arrastar para o lado troca a etapa; a rolagem vertical continua nativa (touch-action: pan-y no CSS).
+  const inicioToque = useRef<{ x: number; y: number } | null>(null);
+  const aoTocar = (e: PointerReact) => {
+    if (e.pointerType === "mouse") return;
+    inicioToque.current = { x: e.clientX, y: e.clientY };
+  };
+  const aoSoltar = (e: PointerReact) => {
+    const ini = inicioToque.current;
+    inicioToque.current = null;
+    if (!ini) return;
+    const dx = e.clientX - ini.x;
+    const dy = e.clientY - ini.y;
+    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    irEtapa(etapaAtual() + (dx < 0 ? 1 : -1));
+  };
 
   useEffect(() => {
     const secao = secaoRef.current;
@@ -100,12 +135,12 @@ export default function Jornada() {
       const pt = rota.getPointAtLength(d * totalRota);
       ponto.setAttribute("transform", `translate(${pt.x.toFixed(2)} ${pt.y.toFixed(2)})`);
     };
-    // Movimento reduzido ou tela baixa demais para o quadro preso: rota inteira, ponto na obra.
-    if (window.matchMedia("(prefers-reduced-motion: reduce), (max-height: 480px)").matches) {
+    // Tela deitada e baixa (layout parado): rota inteira, ponto na obra.
+    if (window.matchMedia("(max-height: 480px)").matches) {
       colocar(1);
       return () => ro.disconnect();
     }
-    // Assina depois do useProgresso (o efeito dele é declarado antes), então lê
+    // Assina depois do useToque (o efeito dele é declarado antes), então lê
     // o --p que ele acabou de escrever no mesmo quadro. Nunca segura o laço acordado.
     let ultimo = "";
     const ler = () => {
@@ -132,12 +167,15 @@ export default function Jornada() {
     <section
       ref={secaoRef}
       aria-labelledby="jornada-titulo"
-      className="jr relative h-[420svh] bg-[#0B1F45] text-white ds-escuro"
+      className="jr relative bg-[#0B1F45] text-white ds-escuro"
       style={VARS_SECAO}
+      onPointerDown={aoTocar}
+      onPointerUp={aoSoltar}
+      onPointerCancel={() => { inicioToque.current = null; }}
     >
       {/* Sem JavaScript: só em motor sem `scripting: none` (veja o CSS_SEM_JS). Inerte com JS. */}
       <noscript><style dangerouslySetInnerHTML={{ __html: CSS_SEM_JS }} /></noscript>
-      <div className="jr-quadro sticky top-0 h-[100svh] overflow-hidden flex items-center pt-20 lg:pt-0">
+      <div className="jr-quadro relative overflow-hidden flex items-center">
         {/*
           Grade com áreas: no celular e no tablet, título → mapa → palco; no
           computador, título e palco numa coluna à esquerda (globals.css) e o
@@ -152,9 +190,9 @@ export default function Jornada() {
             </p>
           </Revelar>
 
-          {/* Palco: a etapa da vez, escolhida pela rolagem. É encenação; a versão lida é a lista. */}
-          <div className="jr-palco [grid-area:palco] lg:self-end" aria-hidden>
-            <div className="grid">
+          {/* Palco: a etapa da vez, que anda sozinha. É encenação; a versão lida é a lista. */}
+          <div className="jr-palco [grid-area:palco] lg:self-end">
+            <div className="grid" aria-hidden>
               {ETAPAS.map((e, i) => (
                 <div
                   key={e.titulo}
@@ -166,14 +204,24 @@ export default function Jornada() {
                 </div>
               ))}
             </div>
-            {/* Onde a rolagem está: seis traços que enchem, sem número nem clique. */}
-            <div className="jr-progresso mt-6 flex gap-1.5">
-              {ETAPAS.map((e, i) => (
-                <span key={e.titulo} className="relative h-px flex-1">
-                  <span className="absolute inset-0 bg-white opacity-30" />
-                  <span className="jr-enche absolute inset-0 bg-white origin-left" style={{ "--i": i } as Vars} />
-                </span>
-              ))}
+            {/* Seis traços que enchem com o tempo; tocar num traço vai à etapa. Pausa à
+                esquerda (a direita é do botão do chat, fixo no canto). */}
+            <div className="jr-controles mt-3 flex items-center gap-4">
+              <BotaoToque estado={estado} alternar={alternar} nome="Da fábrica até a sua obra" posicao="relative shrink-0" />
+              <div className="jr-progresso flex flex-1 gap-1.5">
+                {ETAPAS.map((e, i) => (
+                  <button
+                    key={e.titulo}
+                    type="button"
+                    onClick={() => irEtapa(i)}
+                    aria-label={`Etapa ${i + 1}: ${e.titulo}`}
+                    className="jr-traco-botao relative h-11 flex-1 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  >
+                    <span className="absolute inset-x-0 top-1/2 h-px bg-white opacity-30" />
+                    <span className="jr-enche absolute inset-x-0 top-1/2 h-px bg-white origin-left" style={{ "--i": i } as Vars} />
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

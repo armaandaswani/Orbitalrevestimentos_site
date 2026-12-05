@@ -8,16 +8,18 @@ import type { EstadoToque } from "@/lib/movimento/toque";
  * movimento reduzido: a seção toca sozinha (só em fusões) e precisa de pausa
  * (dono, 02/12/2026). Some sem JavaScript e onde a seção vira layout parado.
  */
-export default function BotaoToque({ estado, alternar, nome }: {
+export default function BotaoToque({ estado, alternar, nome, posicao = "absolute z-10 left-[clamp(1rem,3vw,2.5rem)] bottom-[max(1.25rem,3svh)]" }: {
   estado: EstadoToque;
   alternar: () => void;
   /** Nome da seção, para o leitor de tela. */
   nome: string;
+  /** Onde o botão fica. Padrão: canto inferior esquerdo da seção; a jornada da home o põe ao lado dos traços. */
+  posicao?: string;
 }) {
   const acao = estado === "tocando" ? "Pausar" : estado === "fim" ? "Ver de novo" : estado === "pausado" ? "Continuar" : "Tocar";
   return (
     <button type="button" onClick={alternar} aria-label={`${acao}: ${nome}`} title={acao}
-      className="ts-botao-toque absolute z-10 left-[clamp(1rem,3vw,2.5rem)] bottom-[max(1.25rem,3svh)] grid place-items-center size-11 rounded-full border border-white/35 bg-[#141210]/35 text-white backdrop-blur-sm hover:bg-[#141210]/60 active:bg-[#141210]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+      className={`ts-botao-toque ${posicao} grid place-items-center size-11 rounded-full border border-white/35 bg-[#141210]/35 text-white backdrop-blur-sm hover:bg-[#141210]/60 active:bg-[#141210]/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white`}>
       <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
         {estado === "tocando" ? (
           <path d="M5.5 3.5v9M10.5 3.5v9" />

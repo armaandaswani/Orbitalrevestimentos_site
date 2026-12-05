@@ -136,9 +136,11 @@ html[data-mv-nivel="leve"] { --mv-sobe: 12px; --mv-fator: 0.5; }
 @utility ds-botao-vazado { border: 1px solid #0B1F45; color: #0B1F45; &:hover { background: #0B1F45; color: #fff; } }
 @utility ds-botao-claro { background: #fff; color: #0B1F45; &:hover { background: #F6F5F2; } }
 @utility ds-botao-linha { border: 1px solid rgba(255,255,255,0.45); color: #fff; &:hover { background: rgba(255,255,255,0.1); border-color: #fff; } }
-/* Espaço vertical de uma seção (capítulo). */
+/* Espaço vertical de uma seção (capítulo). Dono, 05/12/2026: "não tem zona de
+   respirar, fica tudo muito colado": 80 px no celular, até 144 px no computador
+   (era 56 a 112). A jornada da home usa o mesmo valor. */
 @utility ds-secao {
-  padding-block: clamp(3.5rem, 2rem + 4.5vw, 7rem);
+  padding-block: clamp(5rem, 3.25rem + 6vw, 9rem);
 }
 
 @layer base {
@@ -896,7 +898,8 @@ html[data-pdv-abertura="1"] [data-pdv-pino] {
     --text-lead: 1rem;
     --text-lead--line-height: 1.55;
   }
-  .escala-contida .ds-secao { padding-block: 3rem; }
+  /* 80 px, não 48: o dono achou tudo colado no iPhone (05/12/2026). */
+  .escala-contida .ds-secao { padding-block: 5rem; }
 }
 
 /* ── Profundidade (components/movimento/Profundidade) ─────────────────────
@@ -2050,11 +2053,11 @@ html[data-mv-nivel="leve"] .ts-galeria-foto { transform: none !important; }
 }
 
 /* ── Home: jornada da fábrica até a obra (components/home/Jornada) ────────
-   Seção alta (420svh) com um quadro preso. O useProgresso escreve na seção o
-   --p (0 → 1, já suavizado pelo relógio compartilhado) e daqui sai tudo, sem
-   JavaScript por quadro: o traço da rota (stroke-dashoffset), o ponto
-   (offset-distance), as paradas que acendem e a etapa da vez. Nada anda sem
-   rolagem. Seis batidas iguais de --p (1/6 cada): na batida k o ponto viaja de
+   Seção de uma tela que toca sozinha (dono, 05/12/2026: animação automática,
+   não rolagem). O useToque escreve na seção o --p (0 → 1 em 6 × 4,2 s) e daqui
+   sai tudo, sem JavaScript por quadro: o traço da rota (stroke-dashoffset), o
+   ponto (offset-distance), as paradas que acendem e a etapa da vez. Tocar num
+   traço ou arrastar para o lado troca a etapa. Seis batidas iguais de --p (1/6 cada): na batida k o ponto viaja de
    k/6 + 0.012 até k/6 + 0.102 com suavização na saída e na chegada
    (smoothstep) e descansa na parada; --jr-l0…--jr-l5 (estilo da seção,
    calculado em jornadaRota.ts) são as frações da rota de cada trecho. Os
@@ -2065,6 +2068,10 @@ html[data-mv-nivel="leve"] .ts-galeria-foto { transform: none !important; }
    vector-effect: non-scaling-stroke (o Chrome mediria o tracejado na escala
    da tela e o traço correria na frente do ponto); a espessura fixa em px vem
    de --jr-inv. */
+/* Respiro: a seção não encosta na vizinha (dono, 05/12/2026: "não tem zona de
+   respirar"). pan-y: o arrasto vertical rola a página, o lateral troca a etapa. */
+.jr { touch-action: pan-y; }
+.jr-quadro { padding-block: clamp(5rem, 3.25rem + 6vw, 9rem); }
 .jr {
   --jr-t0: clamp(0, (var(--p, 0) - 0.012) / 0.09, 1);
   --jr-t1: clamp(0, (var(--p, 0) - 0.17867) / 0.09, 1);
@@ -2164,12 +2171,13 @@ html[data-mv-nivel="leve"] .ts-galeria-foto { transform: none !important; }
    jornadaRota.ts): a que sai apaga antes de a próxima começar, então nunca
    há duas na tela. */
 .jr-palco { pointer-events: none; }
+.jr-controles { pointer-events: auto; }
 .jr-etapa {
   align-self: end;
   opacity: min(clamp(0, (var(--p, 0) - var(--a)) / 0.018, 1), clamp(0, (var(--b) - var(--p, 0)) / 0.018, 1));
   transform: translate3d(0, calc((1 - clamp(0, (var(--p, 0) - var(--a)) / 0.04, 1)) * 0.75rem), 0);
 }
-/* Seis traços que enchem com a rolagem (passivos, sem clique). */
+/* Seis traços que enchem com o tempo; cada um é um botão que vai à etapa. */
 .jr-enche { transform: scaleX(clamp(0, var(--p, 0) * 6 - var(--i, 0), 1)); }
 
 .jr[data-ativo] .jr-terra { will-change: transform; }
@@ -2182,12 +2190,20 @@ html[data-mv-nivel="leve"] .ts-galeria-foto { transform: none !important; }
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
-/* Movimento reduzido, ou tela deitada e baixa (altura até 480px, onde o quadro
-   preso não cabe): a seção volta ao fluxo normal, com a rota inteira, todas as
-   paradas acesas e a lista no lugar do palco. */
-@media (prefers-reduced-motion: reduce), (max-height: 480px) {
-  .jr { height: auto; }
-  .jr-quadro { position: static; height: auto; padding-block: clamp(3.5rem, 2rem + 4.5vw, 7rem); }
+/* Movimento reduzido: toca igual, no mesmo tempo, só em fusões (dono,
+   02/12/2026). A rota fica desenhada inteira e parada, sem o ponto que viaja;
+   as paradas acendem e a etapa troca só em opacidade. */
+@media (prefers-reduced-motion: reduce) {
+  .jr-traco { stroke-dashoffset: 0; opacity: 0.55; }
+  .jr-ponto { display: none !important; }
+  .jr-parada-halo { transform: scale(var(--jr-inv, 1)); }
+  .jr-etapa { transform: none; }
+}
+
+/* Tela deitada e baixa (altura até 480px, onde mapa e texto não cabem juntos
+   numa tela): a seção fica parada, com a rota inteira, todas as paradas acesas
+   e a lista no lugar do palco. */
+@media (max-height: 480px) {
   .jr-palco { display: none; }
   .jr-lista {
     position: static; width: auto; height: auto; margin: 0;
