@@ -10,8 +10,8 @@
 // webhook: cria (ou mostra, se já existe) o webhook transacional dos eventos
 //          hard_bounce, invalidEmail, spam e unsubscribed para
 //          <site>/api/emails-arquitetos/devolvido, com auth bearer BREVO_WEBHOOK_TOKEN.
-// teste:   manda 1 e-mail igual ao da campanha (List-Unsubscribe incluído) para conferir
-//          a chegada, o selo "Sent with Brevo" e o botão de descadastro do Gmail.
+// teste:   manda 1 e-mail como o da campanha (sem List-Unsubscribe, decisão do dono
+//          em 04/12/2026) para conferir a chegada e o selo "Sent with Brevo".
 // Nunca imprime chave nem token.
 
 const API = 'https://api.brevo.com/v3';
@@ -48,7 +48,11 @@ if (cmd === 'conta') {
   const token = process.env.BREVO_WEBHOOK_TOKEN;
   if (!token) { console.error('BREVO_WEBHOOK_TOKEN ausente.'); process.exit(2); }
   const url = `${site}/api/emails-arquitetos/devolvido`;
-  const lista = await brevo('/webhooks?type=transactional');
+  // Conta sem nenhum webhook: o Brevo responde 400 document_not_found em vez de lista vazia.
+  const lista = await brevo('/webhooks?type=transactional').catch((e) => {
+    if (String(e.message).includes('document_not_found')) return { webhooks: [] };
+    throw e;
+  });
   const ja = (lista.webhooks ?? []).find((w) => w.url === url);
   if (ja) {
     console.log(`Já existe: id ${ja.id}, eventos ${ja.events.join(', ')}`);
@@ -74,12 +78,8 @@ if (cmd === 'conta') {
       to: [{ email: arg }],
       replyTo: { email: 'orbitalrevestimentos@gmail.com' },
       subject: 'Teste do envio pelo Brevo (e-mails aos arquitetos)',
-      htmlContent: '<p>Teste do envio da campanha pelo Brevo. Confira se aparece o selo "Sent with Brevo" e o botão de descadastro do Gmail ao lado do remetente.</p>',
+      htmlContent: '<p>Teste do envio da campanha pelo Brevo. Confira se aparece o selo "Sent with Brevo".</p>',
       textContent: 'Teste do envio da campanha pelo Brevo.',
-      headers: {
-        'List-Unsubscribe': '<https://orbitalrevestimentos.com.br/>, <mailto:orbitalrevestimentos@gmail.com?subject=Sair%20da%20lista>',
-        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-      },
     }),
   });
   console.log('Enviado, messageId:', r.messageId ?? r.messageIds?.[0]);

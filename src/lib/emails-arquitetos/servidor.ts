@@ -273,10 +273,8 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
           subject: it.assunto,
           html: personaliza(it.html, c.nome, links),
           text: personaliza(it.texto, c.nome, links),
-          headers: {
-            "List-Unsubscribe": `<${sair}>, <mailto:${replyTo}?subject=Sair%20da%20lista>`,
-            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
-          },
+          // Sem cabeçalho List-Unsubscribe por decisão do dono (04/12/2026): a saída
+          // fica só no link "Sair da lista" do rodapé.
         });
       }),
     );
