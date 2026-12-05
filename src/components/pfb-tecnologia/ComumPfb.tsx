@@ -6,7 +6,9 @@ import BotaoToque from "@/components/techstone/BotaoToque";
 import { SELOS } from "@/lib/pfb-textos";
 import { TEXTOS_TECNOLOGIA as T } from "@/lib/pfb-tecnologia-textos";
 
-const DURACAO = 7000;
+// 3,5 s: dono, 05/12/2026 ("muito lenta em loading... agilizar em 50%"); eram 7 s e o fecho só
+// aparecia inteiro perto dos 6,8 s, depois que a pessoa já tinha passado para a seção seguinte.
+const DURACAO = 3500;
 
 const REDUZIDO = "(prefers-reduced-motion: reduce)";
 function assinar(aviso: () => void) {
