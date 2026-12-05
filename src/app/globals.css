@@ -954,6 +954,10 @@ html[data-mv-nivel="leve"] .mv-camada { --mv-fe: calc((var(--mv-f) + 1) / 2); }
   html.ts-encaixe .ts-encaixe-ponto { scroll-snap-align: start; scroll-snap-stop: always; }
   html.ts-encaixe footer { scroll-snap-align: start; }
 }
+/* PFB Luxury no celular: os selos e o Bambu Carbon viram duas telas (SelosLuxury.tsx). */
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) and (max-width: 639.98px) {
+  html.ts-encaixe .cbn-bambu-ponto { scroll-snap-align: start; scroll-snap-stop: always; }
+}
 @media (scripting: none) {
   .ts-botao-toque { display: none; }
 }

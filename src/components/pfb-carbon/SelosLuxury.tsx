@@ -64,9 +64,13 @@ const ICONES: Record<IconeBambu, ReactNode> = {
  */
 export default function SelosLuxury() {
   return (
-    <section aria-labelledby="cbn-selos-titulo" className="ts-encaixe-ponto flex min-h-[100svh] flex-col justify-center bg-[#131211] pt-28 pb-20 lg:pt-24 lg:pb-16">
-      {/* Uma tela inteira com ponto de encaixe, como as outras seções do PFB Luxury (Encaixe). */}
+    <section aria-labelledby="cbn-selos-titulo" className="ts-encaixe-ponto flex min-h-[100svh] flex-col justify-center bg-[#131211] pt-28 pb-20 lg:pt-24 lg:pb-16 max-sm:block max-sm:py-0">
+      {/* Uma tela inteira com ponto de encaixe, como as outras seções do PFB Luxury (Encaixe).
+          No celular são duas telas, cada uma centrada e com o seu ponto de encaixe (selos;
+          Bambu Carbon): juntas mediam tela e meia, o encaixe parava no meio, com os selos
+          cortados em cima e os cartões cortados embaixo, sob o botão do chat (dono, 05/12/2026). */}
       <div className="ds-wrap">
+        <div className="max-sm:flex max-sm:min-h-[100svh] max-sm:flex-col max-sm:justify-center max-sm:py-24">
         <Revelar>
           <h2 id="cbn-selos-titulo" className="font-serif font-normal text-t2 text-[#F2EEE6] max-w-[24ch]">
             A mesma tecnologia do Painel Flexível em Fibra de Bambu.
@@ -84,8 +88,10 @@ export default function SelosLuxury() {
             </Revelar>
           ))}
         </ul>
+        </div>
 
-        <div aria-labelledby="cbn-bambu-titulo" role="group" className="mt-20 border-t border-[#B08D57]/50 pt-12 lg:mt-16 lg:pt-12">
+        <div aria-labelledby="cbn-bambu-titulo" role="group" className="cbn-bambu-ponto mt-20 lg:mt-16 max-sm:mt-0 max-sm:flex max-sm:min-h-[100svh] max-sm:flex-col max-sm:justify-center max-sm:py-24">
+          <div className="border-t border-[#B08D57]/50 pt-12 lg:pt-12">
           <Revelar>
             <h3 id="cbn-bambu-titulo" className="font-serif font-normal text-t2 text-[#F2EEE6] max-w-[26ch] text-balance">
               {TEXTOS.bambuCarbon.titulo}
@@ -107,6 +113,7 @@ export default function SelosLuxury() {
               </Revelar>
             ))}
           </ul>
+          </div>
         </div>
       </div>
     </section>
