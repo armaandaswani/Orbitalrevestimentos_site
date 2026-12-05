@@ -63,7 +63,7 @@ const POR_ETAPA_MS = 4200;
 const inicioEtapa = (i: number) => (i === 0 ? 0 : i / TOTAL);
 
 export default function Jornada() {
-  const { ref: secaoRef, estado, alternar, ir } = useToque<HTMLElement>(POR_ETAPA_MS * TOTAL, { limiar: 0.45 });
+  const { ref: secaoRef, estado, alternar, ir } = useToque<HTMLElement>(POR_ETAPA_MS * TOTAL, { limiar: 0.45, centrar: ".jr-grade" });
   const svgRef = useRef<SVGSVGElement>(null);
   const pRef = () => Number(secaoRef.current?.style.getPropertyValue("--p")) || 0;
 

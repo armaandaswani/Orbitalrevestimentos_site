@@ -25,12 +25,20 @@ export function useToque<T extends HTMLElement>(
     limiar?: number;
     /** A cada quadro com o progresso novo, para quem desenha em React e não só em CSS (teste de água do PFB). */
     aoAndar?: (p: number) => void;
+    /**
+     * Seletor (dentro da seção) do quadro a centrar na tela quando a rolagem para
+     * com a seção à vista: a página desliza sozinha até o quadro ficar inteiro e
+     * no meio, e a seção toca. Uma vez por chegada (dono, 05/12/2026: "quando vir
+     * essa área, auto centralize e auto play; ninguém vai clicar no play").
+     */
+    centrar?: string;
   },
 ) {
   const ref = useRef<T>(null);
   const toqueRef = useRef<Toque | null>(null);
   const [estado, setEstado] = useState<EstadoToque>("parado");
   const limiar = opcoes?.limiar ?? 0.6;
+  const centrar = opcoes?.centrar;
   const aoAndar = useRef(opcoes?.aoAndar);
   useEffect(() => { aoAndar.current = opcoes?.aoAndar; });
 
@@ -44,6 +52,53 @@ export function useToque<T extends HTMLElement>(
     let cobreTela = 0;
     let rolando = false;
     let parada = 0;
+    /** Já centrou nesta chegada: só centra de novo depois que a seção sai da tela. */
+    let centrado = false;
+    /** Dedo na tela: a página nunca desliza sozinha embaixo dele. */
+    let dedo = false;
+
+    /**
+     * Mede a seção agora. O IntersectionObserver só avisa nos limiares, então a
+     * fração guardada pode estar velha quando a rolagem para entre dois deles
+     * (seção alta: o limiar de 60% da tela passava sem ninguém ver).
+     */
+    const medir = () => {
+      const r = el.getBoundingClientRect();
+      const vh = window.innerHeight;
+      const visivel = Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+      fracao = r.height > 0 ? visivel / r.height : 0;
+      cobreTela = vh > 0 ? visivel / vh : 0;
+    };
+
+    /**
+     * Desliza a página até o quadro ficar no meio da área livre da tela. Descendo,
+     * o cabeçalho se recolhe (Navbar.tsx), então a área livre é a tela toda;
+     * subindo, ele volta e ocupa o alto. Quadro mais alto que a área livre: encosta
+     * o pé dele no pé da tela, para o mapa, a etapa e a pausa ficarem à vista.
+     * Devolve true se começou a deslizar.
+     */
+    const centralizar = () => {
+      if (!centrar || centrado || dedo || cobreTela < 0.4) return false;
+      const quadro = el.querySelector<HTMLElement>(centrar);
+      if (!quadro) return false;
+      centrado = true;
+      const vh = window.innerHeight;
+      const r = quadro.getBoundingClientRect();
+      const cabecalho = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
+      const alvoCom = (topoLivre: number) => {
+        const livre = vh - topoLivre;
+        const margem = 16;
+        return r.height <= livre - 2 * margem
+          ? r.top - topoLivre - (livre - r.height) / 2
+          : r.bottom - vh + margem;
+      };
+      let delta = alvoCom(0);
+      if (delta < 0) delta = alvoCom(cabecalho);
+      if (Math.abs(delta) < 12) return false;
+      const reduzido = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: window.scrollY + delta, behavior: reduzido ? "instant" : "smooth" });
+      return true;
+    };
 
     const escrever = (p: number) => {
       el.style.setProperty("--p", p.toFixed(4));
@@ -84,9 +139,12 @@ export function useToque<T extends HTMLElement>(
       // Só zera com a seção praticamente fora da tela (menos de 2%): com um pedaço à
       // vista, a volta ao primeiro quadro apareceria na saída. Não dá para esperar o
       // isIntersecting falso: seção encostada na borda da tela ainda conta como dentro.
-      if (fracao < 0.02 && toque.estado !== "parado") {
-        toque.zerar();
-        escrever(0);
+      if (fracao < 0.02) {
+        centrado = false;
+        if (toque.estado !== "parado") {
+          toque.zerar();
+          escrever(0);
+        }
       }
       talvezTocar();
     }, { threshold: [0, 0.02, 0.3, 0.45, 0.6, 0.75, 0.9, 1] });
@@ -107,11 +165,22 @@ export function useToque<T extends HTMLElement>(
     const parou = () => {
       window.clearTimeout(parada);
       rolando = false;
+      medir();
+      // Centrar rola a página de novo: o fim dessa rolagem chama parou outra vez e aí toca.
+      if (!naIntro() && centralizar()) return;
       talvezTocar();
     };
     const voltou = () => { if (!document.hidden) relogio.acordar(); };
+    // Soltou o dedo: conta de novo a parada (a inércia pode continuar a rolagem).
+    const pos = () => { dedo = true; };
+    const soltou = (e: TouchEvent) => { if (e.touches.length === 0) { dedo = false; rolou(); } };
     window.addEventListener("scroll", rolou, { passive: true });
     window.addEventListener("scrollend", parou);
+    if (centrar) {
+      window.addEventListener("touchstart", pos, { passive: true });
+      window.addEventListener("touchend", soltou, { passive: true });
+      window.addEventListener("touchcancel", soltou, { passive: true });
+    }
     window.addEventListener("orbital:intro-fim", talvezTocar);
     document.addEventListener("visibilitychange", voltou);
     // Primeira escrita: põe o data-toque (as varreduras procuram por ele) e o --p no começo.
@@ -127,12 +196,15 @@ export function useToque<T extends HTMLElement>(
       window.clearTimeout(fimDaEspera);
       window.removeEventListener("scroll", rolou);
       window.removeEventListener("scrollend", parou);
+      window.removeEventListener("touchstart", pos);
+      window.removeEventListener("touchend", soltou);
+      window.removeEventListener("touchcancel", soltou);
       window.removeEventListener("orbital:intro-fim", talvezTocar);
       document.removeEventListener("visibilitychange", voltou);
       delete el.dataset.ativo;
       toqueRef.current = null;
     };
-  }, [duracaoMs, limiar]);
+  }, [duracaoMs, limiar, centrar]);
 
   /** Botão de pausa: pausa, continua ou, no fim, toca de novo. */
   const alternar = useCallback(() => {
