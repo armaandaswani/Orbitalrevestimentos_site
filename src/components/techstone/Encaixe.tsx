@@ -78,7 +78,15 @@ export default function Encaixe() {
       if (i === null) {
         // Numa tela (ou por dentro de uma mais alta) ela passa a ser a de saída;
         // no texto solto não há tela de saída, e nenhuma vizinha tem preferência.
-        if (direcao !== 0) ultima = telaAtual(telas, vh);
+        // Mas a tela de onde a rolagem acabou de sair, ainda à vista, continua
+        // sendo a de saída: logo depois do fim de uma tela mais alta que a
+        // janela, a próxima rolagem a puxaria de volta e a roda ficava presa
+        // nela (Ideias com o respiro de 05/12/2026).
+        if (direcao !== 0) {
+          const saida = ultima === null ? undefined : telas[ultima];
+          const aindaAparece = !!saida && saida.topo < vh && saida.topo + saida.altura > 0;
+          ultima = telaAtual(telas, vh) ?? (aindaAparece ? ultima : null);
+        }
         return;
       }
       // Foco do teclado fora da tela escolhida: deslizar o tiraria da vista.

@@ -40,6 +40,8 @@ export function useToque<T extends HTMLElement>(
     const toque = criarToque(duracaoMs);
     toqueRef.current = toque;
     let fracao = 0;
+    /** Quanto da altura da tela a seção ocupa: seção mais alta que a tela (janela larga e baixa) nunca chegaria ao limiar pela fração dela. */
+    let cobreTela = 0;
     let rolando = false;
     let parada = 0;
 
@@ -69,7 +71,7 @@ export function useToque<T extends HTMLElement>(
     const fimDaEspera = window.setTimeout(() => { esperaIntro = false; talvezTocar(); }, TRAVA_SEGURANCA + 250);
     const naIntro = () => esperaIntro && document.documentElement.dataset.intro === "1";
     const talvezTocar = () => {
-      if (rolando || naIntro() || toque.estado !== "parado" || fracao < limiar) return;
+      if (rolando || naIntro() || toque.estado !== "parado" || (fracao < limiar && cobreTela < 0.6)) return;
       toque.tocar();
       escrever(toque.p);
       relogio.acordar();
@@ -78,6 +80,7 @@ export function useToque<T extends HTMLElement>(
     const io = new IntersectionObserver((entradas) => {
       const entrada = entradas[entradas.length - 1];
       fracao = entrada.intersectionRatio;
+      cobreTela = entrada.intersectionRect.height / (entrada.rootBounds?.height || window.innerHeight);
       // Só zera com a seção praticamente fora da tela (menos de 2%): com um pedaço à
       // vista, a volta ao primeiro quadro apareceria na saída. Não dá para esperar o
       // isIntersecting falso: seção encostada na borda da tela ainda conta como dentro.
