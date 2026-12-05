@@ -38,6 +38,7 @@ import {
 import { BAIRROS_DISTANTES, FRETE_DISTANTE, FRETE_PADRAO } from "@/lib/frete-pedido";
 import ComunicadoMetropolitano from "./ComunicadoMetropolitano";
 import { PasskeyCard, PasskeyConvite, PasskeyLoginButton } from "@/components/Passkey";
+import { voltaDoLoginAdmin } from "@/lib/projeto-parceiro";
 
 // ─── Sidebar IA ───────────────────────────────────────────────────────────────
 // Ordered as the business actually flows, top to bottom: what needs attention
@@ -821,6 +822,14 @@ export default function AdminPage() {
       })
       .catch(() => {});
   }, []);
+
+  // /admin?voltar=/p/<código>: depois de entrar, volta ao projeto do parceiro
+  // (só esse formato, nada de redirecionamento aberto).
+  useEffect(() => {
+    if (!authed) return;
+    const volta = voltaDoLoginAdmin(new URLSearchParams(window.location.search).get("voltar"));
+    if (volta) window.location.replace(volta);
+  }, [authed]);
 
   useEffect(() => {
     if (!authed) return;

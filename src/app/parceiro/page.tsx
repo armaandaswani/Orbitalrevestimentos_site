@@ -5,6 +5,8 @@ import ComissoesLista, { type ComissaoItem } from "@/components/ComissoesLista";
 import Image from "next/image";
 import { PasskeyCard, PasskeyConvite, PasskeyLoginButton } from "@/components/Passkey";
 import { caminhoSimulacao } from "@/lib/link-curto";
+import EnviarProjetoSheet from "@/components/parceiro/EnviarProjetoSheet";
+import ProjetosEnviados from "@/components/parceiro/ProjetosEnviados";
 
 interface PartnerInfo {
   id: string;
@@ -1097,6 +1099,13 @@ export default function ParceiroPage() {
       {/* ── Meu Portal tab ── */}
       {portalTab === "portal" && (
         <div className="max-w-5xl mx-auto px-4 sm:px-8 py-8">
+
+          {/* ── Enviar projeto à Orbital + Projetos enviados ── */}
+          <EnviarProjetoSheet
+            partner={partner}
+            onSessaoExpirada={() => { localStorage.removeItem(SESSION_KEY); setPartner(null); setUses([]); }}
+          />
+          <ProjetosEnviados />
 
           {/* ── Performance Dashboard ── */}
           {uses.length > 0 && (() => {
