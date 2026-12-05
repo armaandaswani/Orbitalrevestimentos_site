@@ -3,9 +3,10 @@
 import Image from "next/image";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { catalogoPath, linhaDaUrl, normalizeProductCode } from "@/lib/product-link";
-import { LINHAS_PFB } from "@/lib/pfb-linhas";
 import Revelar from "@/components/projetos/Revelar";
 import ModeloAberto from "@/components/pfb-catalogo/ModeloAberto";
+import { fotosDoProduto, MATERIAL_PRIME } from "@/components/pfb-catalogo/fotos";
+import { useTravaRolagem } from "@/components/pfb-catalogo/useTravaRolagem";
 
 const CATALOGUE_URL =
   "https://drive.google.com/file/d/1zhm5MgKGSDRThqk8FqqwfX-WijI7K-iD/view?usp=drive_link";
@@ -42,23 +43,9 @@ const linhas: { key: Linha; label: string; desc: string }[] = [
 ];
 
 /** "1,20 × 2,90 m × 5 mm · Mármore fosco": a medida fica no painel Detalhes, não em cada cartão. */
-const MATERIAL = Object.fromEntries(
-  LINHAS_PFB.map(({ chave, acabamento }) => [chave, `1,20 × 2,90 m × 5 mm · ${acabamento}`]),
-) as Record<"Classic" | "Brilliance" | "Elegance", string>;
-
-// All images for a product: cover first, then gallery sorted
-function allImages(product: Product): string[] {
-  const gallery = (product.product_images ?? [])
-    .slice()
-    .sort((a, b) => a.sort_order - b.sort_order)
-    .map((img) => img.image_path);
-  const seen = new Set<string>();
-  const result: string[] = [];
-  for (const url of [product.image_path, ...gallery]) {
-    if (url && !seen.has(url)) { seen.add(url); result.push(url); }
-  }
-  return result;
-}
+const MATERIAL = MATERIAL_PRIME;
+// Todas as fotos de um produto: a capa primeiro, depois a galeria na ordem (as amostras da página do Prime usam a mesma).
+const allImages = fotosDoProduto;
 
 export default function ProdutosPage() {
   const [activeLinha, setActiveLinha] = useState<Linha>("todos");
@@ -193,35 +180,9 @@ export default function ProdutosPage() {
     return () => window.removeEventListener("popstate", onPop);
   }, [products, open, close]);
 
-  /**
-   * Trava o catálogo ao fundo sem perder onde o visitante estava.
-   *
-   * `overflow: hidden` no body NÃO segura o Safari do iPhone — a página
-   * continuava rolando atrás do modal. `position: fixed` segura, mas zera o
-   * scroll; por isso guardamos a posição e a devolvemos ao fechar.
-   *
-   * Efeito SEPARADO e dependente só de "tem produto aberto?": junto com o
-   * teclado ele re-executaria a cada troca de imagem, e o travar/destravar
-   * repetido produziria justamente o salto de posição que queremos evitar.
-   */
-  const hasSelection = !!selected;
-  useEffect(() => {
-    if (!hasSelection) return;
-    const y = window.scrollY;
-    const body = document.body;
-    const prev = { position: body.style.position, top: body.style.top, width: body.style.width, overflow: body.style.overflow };
-    body.style.position = "fixed";
-    body.style.top = `-${y}px`;
-    body.style.width = "100%";
-    body.style.overflow = "hidden";
-    return () => {
-      body.style.position = prev.position;
-      body.style.top = prev.top;
-      body.style.width = prev.width;
-      body.style.overflow = prev.overflow;
-      window.scrollTo(0, y);
-    };
-  }, [hasSelection]);
+  // Trava o catálogo ao fundo sem perder onde o visitante estava (o porquê do
+  // position: fixed está em useTravaRolagem, o mesmo do Luxury e do Prime).
+  useTravaRolagem(!!selected);
 
   /**
    * Ao fechar (botão, Esc ou voltar do navegador), o foco volta ao cartão do

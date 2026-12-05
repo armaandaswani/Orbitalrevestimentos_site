@@ -10,10 +10,11 @@ import Modelos from "./Modelos";
 import Encaixe from "@/components/techstone/Encaixe";
 import Revelar from "@/components/projetos/Revelar";
 import ListaEsperaSheet from "@/components/ListaEsperaSheet";
+import ContatoCta from "@/components/ContatoCta";
 import { CATALOGO_ESPERA_CARBON, FOTO_MIOLO, TEXTOS } from "@/lib/pfb-carbon";
 
 /**
- * Página do PFB Luxury (Luxury Line, pré-lançamento), montada como
+ * Página do PFB Luxury (pré-lançamento), montada como
  * apresentação: cada seção encaixa na tela (Encaixe) e as de quadro tocam
  * sozinhas (useToque). Ordem: abertura → o miolo (foto real) → as camadas →
  * o clima da Amazônia → a placa em números → as madeiras → lista de espera →
@@ -41,6 +42,8 @@ export default function PfbCarbon() {
       <section aria-labelledby="cbn-miolo-titulo" className="ts-encaixe-ponto flex min-h-[100svh] flex-col justify-center bg-[#131211] pt-28 pb-16 lg:pt-24">
         <Revelar className="ds-wrap w-full">
           <h2 id="cbn-miolo-titulo" className="font-serif font-normal text-t1 text-[#F2EEE6] max-w-[16ch] text-balance">{TEXTOS.miolo.titulo}</h2>
+          {/* Dono, 05/12/2026: a linha logo abaixo do título. */}
+          <p className="mt-4 text-lead text-[#D9B98A] max-w-[34ch] text-balance lg:mt-5">{TEXTOS.miolo.evolucao}</p>
         </Revelar>
         <Revelar efeito="surge" className="mt-8 lg:mt-10">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -105,6 +108,14 @@ export default function PfbCarbon() {
                   <span aria-hidden className="text-2xl leading-none text-[#8A6A3B] transition-transform motion-reduce:transition-none group-open:rotate-45">+</span>
                 </summary>
                 <p className="pb-6 text-corpo text-[#4A4540] max-w-[62ch]">{p.a}</p>
+                {"consultor" in p && p.consultor && (
+                  // O pré-contato do site, o caminho de todo WhatsApp (o mesmo dos outros botões do consultor).
+                  <ContatoCta origem="luxury-perguntas"
+                    className="-mt-3 mb-5 inline-flex min-h-11 items-center gap-1.5 text-corpo font-semibold text-[#8A6A3B] hover:text-[#1C1A18] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8A6A3B]">
+                    <span className="underline decoration-[#8A6A3B]/40 underline-offset-4">{p.consultor}</span>
+                    <span aria-hidden>→</span>
+                  </ContatoCta>
+                )}
               </details>
             ))}
           </div>

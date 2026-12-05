@@ -2625,6 +2625,14 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
    Carbon: movimento reduzido", dono, 02/12/2026). O encaixe e o botão de
    pausa são os da TechStone (.ts-encaixe-ponto, .ts-botao-toque). */
 .cbn { background: #131211; color: #F2EEE6; }
+/* Nada da página do Luxury passa da largura da tela (dono, 05/12/2026: no iPhone
+   a página inteira andou de lado ao arrastar a fila de madeiras; não reproduzido
+   no Chromium). O clip do html/body vira o da janela, que o Safari do iPhone
+   pode não segurar no gesto; o da própria página é de um elemento comum e corta
+   em todo navegador, uma segunda rede além da fila (abaixo). "clip" (não
+   "hidden") não cria contêiner de rolagem: o sticky e o encaixe seguem iguais. */
+.cbn { overflow-x: clip; }
+@media (pointer: coarse) { html:has(.cbn) { overscroll-behavior-x: none; } }
 @media (scripting: none) { .cbn-toca { --p: 1; } }
 
 /* Rótulo da linha: versalete espaçado. O padding devolve o centro que o
@@ -2805,7 +2813,12 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
    dela e, de 0,9 em diante, todas ficam acesas. Em tela estreita a fila
    desliza: --i é a madeira no centro (0 a 4, com passagem de 0,06) e, no fim,
    volta duas casas para a do meio. De 1280 px para cima as cinco cabem e a
-   fila fica parada. */
+   fila fica parada.
+   Dedo (05/12/2026): a fila corta o que passa dela (clip, que nem o foco nem
+   script rolam; contain: paint, que corta também a camada do transform) e só
+   deixa o gesto vertical com o navegador (pan-y): o lateral é do Modelos.tsx,
+   que troca de madeira. Enquanto o dedo arrasta, --arrasto empurra a fila; ao
+   soltar (data-solta) ela desliza até a madeira nova. */
 .cbn-modelos {
   --h: min(52svh, 34rem); --w: calc(var(--h) * 3 / 7); --vao: clamp(0.75rem, 1.6vw, 1.5rem);
   --i: calc(
@@ -2814,11 +2827,13 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
     - 2 * clamp(0, (var(--p, 0) - 0.92) / 0.06, 1)
   );
 }
-.cbn-mod-trilho { overflow: hidden; }
+.cbn-mod-trilho { overflow: hidden; overflow: clip; contain: paint; touch-action: pan-y; }
 .cbn-mod-fila {
   display: flex; gap: var(--vao); width: max-content; margin-left: calc(50% - var(--w) / 2);
-  transform: translate3d(calc(var(--i) * -1 * (var(--w) + var(--vao))), 0, 0);
+  transform: translate3d(calc(var(--i) * -1 * (var(--w) + var(--vao)) + var(--arrasto, 0px)), 0, 0);
 }
+.cbn-mod-img { -webkit-user-drag: none; user-select: none; -webkit-touch-callout: none; }
+.cbn-modelos[data-solta] .cbn-mod-fila { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1); }
 .cbn-mod-placa, .cbn-mod-marca {
   --vez: min(clamp(0, (var(--p, 0) - var(--a)) / 0.04, 1), clamp(0, (var(--b) - var(--p, 0)) / 0.04, 1));
   --lit: max(var(--vez), clamp(0, (var(--p, 0) - 0.9) / 0.05, 1));
@@ -2879,6 +2894,11 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
     --vis: clamp(0, 1.5 - 2 * var(--d), 1);
     opacity: var(--vis); z-index: calc(var(--vis) * 2);
   }
+  /* Arrasto com o dedo: a madeira nova chega em fusão, sem a fila correr. */
+  .cbn-modelos[data-solta] .cbn-mod-placa { transition: opacity 420ms ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cbn-modelos[data-solta] .cbn-mod-fila { transition: none; }
 }
 
 /* Sem JavaScript a abertura já abre no convite: a primeira frase, com o nome
@@ -2897,7 +2917,7 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
   .cbn-cl-titulo { font-size: var(--text-t1); }
   .cbn-cl-madeira { opacity: 0.14; }
   .cbn-cl-bruma, .cbn-cl-calor { opacity: 0; }
-  .cbn-mod-trilho { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .cbn-mod-trilho { overflow-x: auto; overscroll-behavior-x: contain; touch-action: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   .cbn-mod-trilho::-webkit-scrollbar { display: none; }
   .cbn-mod-fila { margin-left: 0; padding-inline: 1rem; transform: none; }
   .cbn-mod-img, .cbn-mod-nome { opacity: 1; }

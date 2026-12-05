@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import QRCode from "qrcode";
 import { supabaseAdmin } from "@/lib/supabase";
-import { normalizeProductCode, productUrl } from "@/lib/product-link";
+import { normalizeProductCode, productUrl, SITE_URL } from "@/lib/product-link";
+import { linkModelo, modeloDoCodigo } from "@/lib/pfb-carbon";
 
 export const runtime = "nodejs";
 
@@ -29,20 +30,26 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
   // cresce sem necessidade.
   const size = Math.min(4096, Math.max(128, Number(url.searchParams.get("size")) || 1024));
 
-  const db = supabaseAdmin();
-  const { data, error } = await db
-    .from("products")
-    .select("code, is_active")
-    .ilike("code", normalized)
-    .maybeSingle();
+  // PFB Luxury (luxury-jatoba): os modelos não moram no banco, e sim em lib/pfb-carbon.
+  // O QR leva ao modelo no catálogo do Luxury.
+  const luxury = modeloDoCodigo(normalized);
+  let target: string;
+  if (luxury) target = `${SITE_URL}${linkModelo(luxury)}`;
+  else {
+    const db = supabaseAdmin();
+    const { data, error } = await db
+      .from("products")
+      .select("code, is_active")
+      .ilike("code", normalized)
+      .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  if (!data) return NextResponse.json({ error: "Modelo não encontrado." }, { status: 404 });
-  if ((data as { is_active?: boolean }).is_active === false) {
-    return NextResponse.json({ error: "Modelo inativo — o QR Code não é gerado." }, { status: 409 });
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!data) return NextResponse.json({ error: "Modelo não encontrado." }, { status: 404 });
+    if ((data as { is_active?: boolean }).is_active === false) {
+      return NextResponse.json({ error: "Modelo inativo — o QR Code não é gerado." }, { status: 409 });
+    }
+    target = productUrl((data as { code: string }).code);
   }
-
-  const target = productUrl((data as { code: string }).code);
 
   const opts = {
     errorCorrectionLevel: "Q" as const,

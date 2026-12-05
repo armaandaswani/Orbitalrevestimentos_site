@@ -51,6 +51,45 @@ export function texturaDownload(m: ModeloCarbon): string {
 }
 
 /**
+ * Código do modelo no detalhe (ModeloAberto) e no QR Code: /api/product-qr/luxury-jatoba
+ * aponta para o modelo no catálogo do Luxury (o Luxury não mora no banco).
+ */
+export function codigoLuxury(m: ModeloCarbon): string {
+  return `luxury-${m.slug}`;
+}
+
+/** O modelo de um código do QR ("luxury-jatoba"), ou nada. */
+export function modeloDoCodigo(codigo: string): ModeloCarbon | undefined {
+  const c = codigo.trim().toLowerCase();
+  return MODELOS_CARBON.find((m) => codigoLuxury(m) === c);
+}
+
+/** Endereço curto do modelo: o catálogo do Luxury, já no cartão dele. */
+export function linkModelo(m: ModeloCarbon): string {
+  return `${CATALOGO_CARBON}#${m.slug}`;
+}
+
+/**
+ * Fila de madeiras (pfb-carbon/Modelos): cada madeira ocupa PASSO_MADEIRA do
+ * --p. As frações fixas de --i em globals.css (PFB Luxury: modelos) saem daqui:
+ * se mudar, mude lá também.
+ */
+export const PASSO_MADEIRA = 0.18;
+
+/** Ponto do --p em que a madeira k fica no centro, acesa e parada (marcas e arrasto). */
+export function pontoDaMadeira(k: number): number {
+  return k * PASSO_MADEIRA + 0.065;
+}
+
+/** Madeira no centro da fila num ponto do --p: a mesma conta do --i do CSS, arredondada. */
+export function madeiraNoCentro(p: number): number {
+  const c = (x: number) => Math.min(1, Math.max(0, x));
+  const i = c((p - 0.18) / 0.06) + c((p - 0.36) / 0.06) + c((p - 0.54) / 0.06) + c((p - 0.72) / 0.06)
+    - 2 * c((p - 0.92) / 0.06);
+  return Math.round(i);
+}
+
+/**
  * Imagens do miolo (dono, 15/11/2026). `faixa` e `grao` são a foto real do corte,
  * só com cor e recorte tratados. `estudio` é ilustrativa: o canto da placa em
  * fundo escuro, montado com a foto real do miolo (trocou a foto da mão).
@@ -88,7 +127,9 @@ export const TEXTOS = {
     modelos: "Ver os modelos",
   },
   miolo: {
-    titulo: "Esta é a placa por dentro.",
+    titulo: "O núcleo Bambu Carbon.",
+    // Dono, 05/12/2026: a linha logo abaixo do título.
+    evolucao: "A evolução do PFB, feita para o calor e a umidade da Amazônia.",
     texto: "O miolo escuro é fibra de bambu carbonizado. É ele que deixa a placa mais estável quando a temperatura sobe.",
     legenda: "Foto real da placa em corte.",
     alt: "Placa do PFB Luxury em corte: miolo escuro de fibra de bambu carbonizado entre duas camadas claras de SPC",
@@ -102,9 +143,9 @@ export const TEXTOS = {
     frases: [
       "A umidade fica alta o ano inteiro.",
       "O calor também.",
-      "Por isso a Orbital muda a composição dos materiais, para ficarem cada vez mais resistentes ao clima amazônico.",
+      "Por isso a Orbital altera a composição dos materiais, para ficarem cada vez mais resistentes ao clima amazônico.",
     ],
-    fecho: "No PFB Luxury, isso virou bambu carbonizado e SPC dos dois lados.",
+    fecho: "Conheça o PFB Luxury, com a nova tecnologia Bambu Carbon.",
   },
   numeros: {
     titulo: "A placa em números.",
@@ -119,6 +160,22 @@ export const TEXTOS = {
   modelos: {
     titulo: "Cinco madeiras.",
     link: "Ver o catálogo",
+    /** Detalhe de um modelo (o mesmo ModeloAberto do catálogo do PFB Prime). */
+    rotulo: "PFB Luxury · Tecnologia Bambu Carbon",
+    atributos: ["Tecnologia Bambu Carbon", "Feito para o clima da Amazônia", "Paredes e tetos internos", "Disponível em fevereiro de 2027"],
+  },
+  /**
+   * Subseção depois dos seis selos (dono, 05/12/2026): o que a tecnologia Bambu
+   * Carbon acrescenta. Sem número, sem laudo e sem comparar com outro material.
+   */
+  bambuCarbon: {
+    titulo: "E fica ainda melhor com a tecnologia Bambu Carbon.",
+    itens: [
+      { icone: "ciclos", nome: "Mais estável em ciclos térmicos" },
+      { icone: "capacidade", nome: "Maior capacidade térmica" },
+      { icone: "deformacao", nome: "Mais resistente a deformações" },
+      { icone: "durabilidade", nome: "Maior durabilidade" },
+    ],
   },
   lista: {
     titulo: "Quer saber quando chegar?",
@@ -139,12 +196,16 @@ export const TEXTOS = {
       a: "O PFB Luxury é a variante de luxo do Painel Flexível em Fibra de Bambu. O substrato é de fibra de bambu carbonizado e a placa leva SPC dos dois lados, o que a deixa mais estável em temperaturas altas. O PFB Prime continua em pronta-entrega em Manaus.",
     },
     {
+      // Dono, 05/12/2026: responde só a pergunta, sem dizer quem instala. A única
+      // resposta que pode dizer "cola" (o nome do produto de instalação).
       q: "Como é instalado?",
-      a: "A Orbital fornece o material e a aplicação fica com o profissional da sua escolha. Um consultor tira suas dúvidas antes da compra.",
+      a: "É feito para instalar de forma rápida e prática. Na parede, a placa é colada direto com cola PU-40 de alta aderência, sem quebradeira. No teto, a fixação é com cola de contato e parafusos.",
     },
     {
       q: "Qual o valor?",
       a: "Os valores são passados por um consultor.",
+      // Abre o pré-contato (ContatoCta), o caminho de todo WhatsApp do site.
+      consultor: "Falar com um consultor",
     },
     {
       q: "Posso usar as texturas no meu projeto?",

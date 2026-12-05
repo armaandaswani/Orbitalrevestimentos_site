@@ -1,22 +1,23 @@
-import Image from "next/image";
 import Link from "next/link";
 import { CATALOGO_PATH, catalogoPath } from "@/lib/product-link";
 import { LINHAS } from "@/lib/pfb-textos";
 import EntradaPfb from "./EntradaPfb";
+import AmostrasPrime, { type CartaLeque } from "./AmostrasPrime";
 
 /**
  * As cinco amostras do leque, da esquerda para a direita (spec, Tabela, linha
  * 7: as mesmas de `ConhecaPfb`). `r` em graus, `x` em px no celular (o CSS
  * multiplica por `--escala`, 1,4 no computador) e `par` a distância ao centro,
- * que a abertura do leque (Tarefa 7) usa para escalonar.
+ * que a abertura do leque (Tarefa 7) usa para escalonar. `nome` é o modelo no
+ * catálogo: o código no nome do arquivo é antigo e não casa com o do banco.
  */
-const CARTAS = [
-  { arquivo: "classic-bege-travertino-orb001", r: -16, x: -80, par: 2 },
-  { arquivo: "brilliance-bronze-armani-orb005", r: -8, x: -40, par: 1 },
-  { arquivo: "elegance-imbuia-orb002", r: 0, x: 0, par: 0 },
-  { arquivo: "brilliance-gris-pietra-orb009", r: 8, x: 40, par: 1 },
-  { arquivo: "classic-branco-calacatta-orb006", r: 16, x: 80, par: 2 },
-] as const;
+const CARTAS: readonly CartaLeque[] = [
+  { arquivo: "classic-bege-travertino-orb001", nome: "Bege Travertino", r: -16, x: -80, par: 2 },
+  { arquivo: "brilliance-bronze-armani-orb005", nome: "Bronze Armani", r: -8, x: -40, par: 1 },
+  { arquivo: "elegance-imbuia-orb002", nome: "Imbuia", r: 0, x: 0, par: 0 },
+  { arquivo: "brilliance-gris-pietra-orb009", nome: "Gris Pietra", r: 8, x: 40, par: 1 },
+  { arquivo: "classic-branco-calacatta-orb006", nome: "Branco Calacatta", r: 16, x: 80, par: 2 },
+];
 
 /**
  * Capítulo 7 da página do PFB: as três linhas (spec 2026-11-07-pfb-experiencia,
@@ -29,8 +30,8 @@ const CARTAS = [
  * não há `animation-timeline`, por tempo, pelas classes do `EntradaPfb`, que é o
  * próprio contêiner. Sem JavaScript, com movimento reduzido ou no nível leve, o
  * leque fica parado, aberto: o estado final. O contêiner é da largura da tela,
- * com `overflow-x: clip`, para as cartas de fora nunca abrirem rolagem lateral;
- * as cartas são decorativas (`aria-hidden`, `alt=""`).
+ * com `overflow-x: clip`, para as cartas de fora nunca abrirem rolagem lateral.
+ * Tocar numa carta abre o modelo como no catálogo (AmostrasPrime, dono, 05/12/2026).
  *
  * Embaixo, as três linhas, cada uma um link para o catálogo da linha (nome em
  * t3, a frase em legenda e a seta), empilhadas no celular e numa fileira no
@@ -50,28 +51,7 @@ export default function LinhasPfb() {
         </h2>
       </div>
       <EntradaPfb className="pfb-leque relative mt-6 h-[200px] lg:mt-8 lg:h-[280px]">
-        {CARTAS.map(({ arquivo, r, x, par }, i) => (
-          <div
-            key={arquivo}
-            data-carta={i}
-            aria-hidden="true"
-            className="pfb-leque-carta absolute left-1/2 bottom-6 -ml-16 h-[171px] w-32 overflow-hidden border-[3px] border-white bg-[#F6F5F2] lg:bottom-8 lg:-ml-[90px] lg:h-[240px] lg:w-[180px]"
-            style={{ "--r": `${r}deg`, "--x": `${x}px`, "--par": par, zIndex: 3 - par } as React.CSSProperties}
-          >
-            {/* A placa ocupa a metade do meio da foto do estúdio (52% 50%).
-                Ampliada 1,5× a partir da borda de dentro da carta, ela vai para a
-                faixa de fora, a que as cartas de dentro deixam à vista: cada carta
-                mostra a placa e a textura, não o fundo cinza (a do centro amplia
-                pelo meio). Só a imagem muda; o transform da carta é o do CSS. */}
-            <Image
-              src={`/images/catalogue/${arquivo}.jpeg`}
-              alt=""
-              fill
-              sizes="(min-width: 1024px) 270px, 192px"
-              className={`object-cover object-[52%_50%] scale-150 ${r < 0 ? "origin-right" : r > 0 ? "origin-left" : "origin-center"}`}
-            />
-          </div>
-        ))}
+        <AmostrasPrime cartas={CARTAS} />
       </EntradaPfb>
       <div className="ds-wrap mt-6 lg:mt-10">
         <ul className="lg:grid lg:grid-cols-3 lg:gap-8">

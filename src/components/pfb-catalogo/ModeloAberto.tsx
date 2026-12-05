@@ -1,21 +1,39 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import ContatoCta from "@/components/ContatoCta";
 import Lupa from "@/components/movimento/Lupa";
 import BaixarTextura from "@/components/textura/BaixarTextura";
 import { urlOtimizada } from "@/lib/movimento/lente";
+import type { ProdutoContato } from "@/lib/contato";
 import { productQrUrl, productUrl } from "@/lib/product-link";
 
 export interface ModeloCatalogo {
   code: string;
   name: string;
-  linha: "Classic" | "Brilliance" | "Elegance";
+  // "Classic" | "Brilliance" | "Elegance" no PFB Prime.
+  linha: string;
   description: string;
   image_path: string;
   // Textura plana (subida no painel): o arquivo que o arquiteto baixa para o 3D.
   render_texture_path?: string | null;
+}
+
+/**
+ * O que muda de um produto para outro (PFB Luxury, 05/12/2026). Sem isto vale o
+ * PFB Prime: rótulo "Linha X · código", a ficha e os atributos do Prime, o link
+ * do modelo no catálogo do Prime e o nome de arquivo da textura com o código.
+ */
+export interface ApresentacaoModelo {
+  rotulo?: string;
+  ficha?: ReadonlyArray<{ label: string; value: string }>;
+  atributos?: ReadonlyArray<{ texto: string; icone: ReactNode }>;
+  /** Endereço absoluto do "Compartilhar modelo". */
+  link?: string;
+  nomeTextura?: string;
+  /** O modelo como chega ao pré-contato. */
+  contato?: ProdutoContato;
 }
 
 const FICHA = [
@@ -77,7 +95,7 @@ const Xis = () => (
  * existe no diálogo para o leitor de tela e para o verificador do PFB.
  */
 export default function ModeloAberto({
-  modelo, fotos, foto, setFoto, material, posicao, total, anterior, proximo, fechar, quebrou,
+  modelo, fotos, foto, setFoto, material, posicao, total, anterior, proximo, fechar, quebrou, apresentacao,
 }: {
   modelo: ModeloCatalogo;
   /** Fotos que carregam, capa primeiro (as quebradas já saíram). */
@@ -93,6 +111,7 @@ export default function ModeloAberto({
   proximo?: () => void;
   fechar: () => void;
   quebrou: (url: string) => void;
+  apresentacao?: ApresentacaoModelo;
 }) {
   const raizRef = useRef<HTMLDivElement>(null);
   const painelRef = useRef<HTMLDivElement>(null);
@@ -265,10 +284,15 @@ export default function ModeloAberto({
   // Baixada por fetch (BaixarTextura) para funcionar fora do domínio, onde o
   // atributo `download` é ignorado.
   const texturaUrl = modelo.render_texture_path?.trim() || atual || modelo.image_path;
-  const texturaNome = `Orbital_${modelo.code}_${modelo.name}_textura`;
+  const texturaNome = apresentacao?.nomeTextura ?? `Orbital_${modelo.code}_${modelo.name}_textura`;
+  const ficha = apresentacao?.ficha ?? FICHA;
+  const atributos = apresentacao?.atributos ?? ATRIBUTOS;
+  const contato: ProdutoContato = apresentacao?.contato ?? { code: modelo.code, name: modelo.name, linha: modelo.linha, image: modelo.image_path };
+  // "Linha Classic · ORB-003" (o código vem do banco: data-texto-banco).
+  const rotulo = apresentacao?.rotulo ?? <>Linha {modelo.linha} · <span data-texto-banco>{modelo.code}</span></>;
 
   const compartilhar = async () => {
-    const link = productUrl(modelo.code);
+    const link = apresentacao?.link ?? productUrl(modelo.code);
     // No celular, o menu nativo; no computador, a área de transferência.
     if (navigator.share) {
       try { await navigator.share({ title: `${modelo.name}, Orbital Revestimentos`, url: link }); return; } catch { /* cancelado */ }
@@ -403,7 +427,7 @@ export default function ModeloAberto({
           <div className="min-h-0 overflow-hidden">
           <div data-teste="linha-consultor" className="pointer-events-auto flex flex-wrap items-center gap-x-3 gap-y-3 max-w-2xl">
             <p className="basis-full text-legenda text-white/80">
-              Linha {modelo.linha} · <span data-texto-banco>{modelo.code}</span>
+              {rotulo}
             </p>
             <h2 id="modal-modelo-titulo" data-texto-banco
               className="basis-full -mt-1 font-serif font-normal text-white text-[clamp(1.75rem,1.25rem+2.2vw,3rem)] leading-[1.08] tracking-[-0.01em] text-balance">
@@ -413,7 +437,7 @@ export default function ModeloAberto({
                 com o consultor pelo WhatsApp já dizendo qual revestimento quer. */}
             <ContatoCta
               origem="catalogo-modelo"
-              produtos={[{ code: modelo.code, name: modelo.name, linha: modelo.linha, image: modelo.image_path }]}
+              produtos={[contato]}
               className="ds-botao ds-botao-claro min-h-12 px-5 gap-2 grow sm:grow-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -442,7 +466,7 @@ export default function ModeloAberto({
                   className="min-w-0 flex-1 sm:flex-none sm:mr-4 flex items-center gap-2 min-h-11 py-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
                   <span className="min-w-0">
                     <span className="block truncate font-serif text-[1.0625rem] leading-tight text-white">{modelo.name}</span>
-                    <span className="block truncate text-sobre text-white/70">{modelo.linha} · {modelo.code}</span>
+                    <span className="block truncate text-sobre text-white/70">{apresentacao?.rotulo ?? `${modelo.linha} · ${modelo.code}`}</span>
                   </span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="flex-none text-white/80">
                     <path d="M18 15l-6-6-6 6" />
@@ -450,7 +474,7 @@ export default function ModeloAberto({
                 </button>
                 <ContatoCta
                   origem="catalogo-modelo"
-                  produtos={[{ code: modelo.code, name: modelo.name, linha: modelo.linha, image: modelo.image_path }]}
+                  produtos={[contato]}
                   className="ds-botao ds-botao-claro flex-none min-h-11 w-11 !px-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -531,7 +555,7 @@ export default function ModeloAberto({
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:px-7">
           <p className="text-legenda text-[#43474e]">
-            Linha {modelo.linha} · <span data-texto-banco>{modelo.code}</span>
+            {rotulo}
           </p>
           <p className="mt-1 text-legenda text-[#43474e]">{material}</p>
 
@@ -541,7 +565,7 @@ export default function ModeloAberto({
 
           {/* Ficha em linhas (rótulo e valor): cabe em 320 px sem quebrar a medida. */}
           <dl className="mt-5 border-t border-[#e2e0da]">
-            {FICHA.map(({ label, value }) => (
+            {ficha.map(({ label, value }) => (
               <div key={label} className="flex items-baseline justify-between gap-4 border-b border-[#e2e0da] py-2.5">
                 <dt className="text-legenda text-[#74777f]">{label}</dt>
                 <dd className="text-[0.9375rem] tabular-nums whitespace-nowrap">{value}</dd>
@@ -550,7 +574,7 @@ export default function ModeloAberto({
           </dl>
 
           <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-            {ATRIBUTOS.map(({ texto, icone }) => (
+            {atributos.map(({ texto, icone }) => (
               <li key={texto} className="flex items-start gap-2 text-legenda text-[#0B1F45]">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="mt-0.5 flex-none">
                   {icone}
@@ -594,12 +618,12 @@ export default function ModeloAberto({
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={productQrUrl(modelo.code, "svg", 512)}
-                alt={`QR Code do modelo ${modelo.name} (${modelo.code})`}
+                alt={apresentacao?.rotulo ? `QR Code do modelo ${modelo.name}` : `QR Code do modelo ${modelo.name} (${modelo.code})`}
                 data-texto-banco
                 className="w-40 h-40 border border-[#e2e0da] bg-white"
               />
               <p className="mt-2 text-sobre text-[#74777f] text-center">
-                Aponte a câmera para abrir este modelo · <span data-texto-banco>{modelo.code}</span>
+                Aponte a câmera para abrir este modelo · {apresentacao?.rotulo ? modelo.name : <span data-texto-banco>{modelo.code}</span>}
               </p>
             </div>
           )}

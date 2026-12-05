@@ -26,7 +26,7 @@ export const TEXTOS_TECNOLOGIA = {
       "Para paredes e tetos de ambientes internos.",
     ],
     // fonte: vault 03 Produto, nota do PFB Luxury ("A mensagem que o dono quer martelar").
-    fecho: "A Orbital muda a composição dos materiais para resistirem cada vez mais ao clima amazônico.",
+    fecho: "A Orbital altera a composição dos materiais para resistirem cada vez mais ao clima amazônico.",
   },
   escolha: {
     titulo: "Duas variantes, a mesma tecnologia.",
