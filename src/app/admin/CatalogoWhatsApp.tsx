@@ -34,7 +34,7 @@ export default function CatalogoWhatsApp() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[#0B1F45] text-sm font-semibold">Catálogo do WhatsApp</p>
-          <p className="text-[#74777f] text-xs mt-0.5">Os modelos do catálogo do site com preço aparecem no WhatsApp Business, com foto, preço por placa e link do modelo. Atualiza sozinho uma vez por dia.</p>
+          <p className="text-[#74777f] text-xs mt-0.5">Os modelos do PFB Prime do catálogo do site aparecem no WhatsApp Business, com foto, preço por placa e link do modelo. Atualiza sozinho uma vez por dia.</p>
         </div>
         {!aberto && <button type="button" onClick={mostrar} className={btnGhost}>Mostrar link</button>}
       </div>
@@ -46,10 +46,10 @@ export default function CatalogoWhatsApp() {
           </div>
           <ol className="mt-3 text-xs text-[#43474e] list-decimal pl-5 space-y-1">
             <li>No computador, abra o <strong>Commerce Manager</strong> do Meta e crie um catálogo de <strong>E-commerce</strong> chamado Orbital.</li>
-            <li>Em <strong>Fontes de dados</strong>, escolha <strong>Feed de dados</strong> → <strong>Feed agendado</strong>, cole este link e marque atualização <strong>diária</strong>, moeda <strong>BRL</strong>.</li>
-            <li>No celular, no WhatsApp Business: <strong>Ferramentas comerciais</strong> → <strong>Catálogo</strong> → <strong>Connect a catalog from Meta Business Suite</strong> e escolha o catálogo Orbital.</li>
+            <li>No catálogo, adicione os itens por <strong>feed de dados</strong> com link agendado: cole este link, atualização <strong>diária</strong>, moeda <strong>BRL</strong>.</li>
+            <li>No celular, no catálogo do WhatsApp Business, toque em <strong>Connect a catalog from Meta Business Suite</strong> e escolha o catálogo Orbital. Antes, tire um print dos itens atuais: eles podem ser trocados pelos do site.</li>
           </ol>
-          <p className="mt-2 text-[11px] text-[#74777f]">Entra só modelo ativo, visível no catálogo, com foto e preço. Para tirar um modelo, desmarque &quot;Exibir no catálogo público&quot; ou deixe o preço vazio. O link é secreto: não compartilhe.</p>
+          <p className="mt-2 text-[11px] text-[#74777f]">Entra só modelo do PFB Prime ativo, visível no catálogo, com foto e preço. Para tirar um modelo, desmarque &quot;Exibir no catálogo público&quot; ou deixe o preço vazio. O link é secreto: não compartilhe.</p>
         </div>
       )}
     </div>

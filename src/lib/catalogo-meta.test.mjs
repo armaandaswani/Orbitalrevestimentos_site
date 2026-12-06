@@ -68,6 +68,10 @@ test("fica de fora: sem preço, preço zero, inativo, fora do catálogo, produto
     { ...base, code: "ORB-PU" },
     { ...base, sale_unit: "tubo" },
     { ...base, image_path: "" },
+    // Por ora só o PFB Prime: o link do modelo abre o catálogo do Prime, e Luxury/TechStone
+    // estão em lista de espera ou "Em breve" no site.
+    { ...base, linha: "Carbon", name: "PFB Luxury — Imbuia" },
+    { ...base, linha: "TechStone", name: "TechStone — Taj Mahal" },
   ]) assert.equal(itemMeta(p, link), null, JSON.stringify({ code: p.code, price: p.price }));
 });
 

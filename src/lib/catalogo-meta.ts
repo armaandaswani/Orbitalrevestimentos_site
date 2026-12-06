@@ -6,7 +6,7 @@
  * e preço por placa. O preço vai só para o Meta: o dono aceitou mostrar preço no
  * WhatsApp (06/12/2026); o site público continua sem preço.
  *
- * Entra só o que o catálogo do site mostra E tem preço: ativo, visível, vendido por
+ * Entra só o PFB Prime que o catálogo do site mostra e tem preço: ativo, visível, vendido por
  * placa, com foto e preço maior que zero. Custo e estoque em número nunca saem daqui.
  * Módulo puro, sem import: roda também no node --test.
  */
@@ -37,7 +37,6 @@ const PRIME: Record<string, { acabamento: string; tipo: string }> = {
   Brilliance: { acabamento: "Mármore polido", tipo: "Brilliance, mármore polido" },
   Elegance: { acabamento: "Madeira texturizada", tipo: "Elegance, madeira texturizada" },
 };
-const OUTRAS: Record<string, string> = { Carbon: "PFB Luxury", TechStone: "TechStone" };
 
 const num = (v: unknown): number | null => {
   const n = typeof v === "number" ? v : typeof v === "string" ? parseFloat(v) : NaN;
@@ -62,22 +61,21 @@ export function itemMeta(p: Produto, linkDoModelo: (code: string) => string): It
   if ((texto(p.sale_unit) || "placa") !== "placa") return null;
   if (preco === null || preco <= 0 || !ehImagem(foto)) return null;
 
-  const linha = texto(p.linha);
-  const prime = PRIME[linha];
+  // Por ora só o PFB Prime: o link do modelo abre /catalogo/prime, e Luxury e TechStone
+  // estão em lista de espera ou "Em breve" no site.
+  const prime = PRIME[texto(p.linha)];
+  if (!prime) return null;
   const w = num(p.render_panel_width_m);
   const h = num(p.render_panel_height_m);
-  const medida = w && h ? `placa de ${br(w)} × ${br(h)} m${prime ? " × 5 mm" : ""} (${br(w * h)} m²)` : "";
+  const medida = w && h ? `placa de ${br(w)} × ${br(h)} m × 5 mm (${br(w * h)} m²)` : "";
   const finish = texto(p.finish);
 
-  const frases = [texto(p.description)];
-  if (prime) {
-    frases.push("Painel Flexível em Fibra de Bambu, PFB Prime.");
-    frases.push(`${prime.acabamento}${medida ? ` · ${medida}` : ""}.`);
-  } else {
-    if (OUTRAS[linha]) frases.push(`${OUTRAS[linha]}.`);
-    if (medida) frases.push(`${medida.charAt(0).toUpperCase()}${medida.slice(1)}.`);
-  }
-  frases.push("Preço por placa.");
+  const frases = [
+    texto(p.description),
+    "Painel Flexível em Fibra de Bambu, PFB Prime.",
+    `${prime.acabamento}${medida ? ` · ${medida}` : ""}.`,
+    "Preço por placa.",
+  ];
 
   const extras = (p.product_images ?? [])
     .slice()
@@ -88,7 +86,7 @@ export function itemMeta(p: Produto, linkDoModelo: (code: string) => string): It
 
   return {
     id: code,
-    title: prime ? `${nome} · PFB Prime${finish ? ` ${finish}` : ""}` : nome,
+    title: `${nome} · PFB Prime${finish ? ` ${finish}` : ""}`,
     description: frases.filter(Boolean).join(" "),
     availability: (num(p.stock_on_hand) ?? 0) > 0 ? "in stock" : "out of stock",
     condition: "new",
@@ -97,7 +95,7 @@ export function itemMeta(p: Produto, linkDoModelo: (code: string) => string): It
     image_link: foto,
     additional_image_link: extras.join(","),
     brand: "Orbital Revestimentos",
-    product_type: prime ? `PFB Prime > ${prime.tipo}` : OUTRAS[linha] ?? linha,
+    product_type: `PFB Prime > ${prime.tipo}`,
   };
 }
 
