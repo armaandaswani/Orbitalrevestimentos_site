@@ -22,10 +22,29 @@ test("só terça e quinta, sem feriado e fora do recesso", () => {
   assert.ok(emRecesso("2027-01-05") && !emRecesso("2027-01-06"));
 });
 
-test("datas de dezembro/2026 e janeiro/2027", () => {
-  assert.deepEqual(datasDoMes("2026-12"), ["2026-12-10", "2026-12-15", "2026-12-17"]);
+test("datas de dezembro/2026 e janeiro/2027: feriado vai para o dia útil anterior", () => {
+  // Terça 8/12 é feriado (Conceição): o envio passa para segunda 7/12 (dono, 06/12/2026).
+  assert.deepEqual(datasDoMes("2026-12"), ["2026-12-07", "2026-12-10", "2026-12-15", "2026-12-17"]);
   assert.deepEqual(datasDoMes("2027-01"), ["2027-01-07", "2027-01-12", "2027-01-14", "2027-01-19", "2027-01-21", "2027-01-26", "2027-01-28"]);
-  assert.ok(!datasDoMes("2027-02").includes("2027-02-09"));
+  // Carnaval 2027: segunda, terça e quarta são feriado; a terça 9/2 não tem dia útil vizinho e fica sem envio.
+  assert.ok(!datasDoMes("2027-02").some((d) => d >= "2027-02-08" && d <= "2027-02-10"));
+  // Corpus Christi (quinta 27/5/2027) vira quarta 26/5.
+  assert.ok(datasDoMes("2027-05").includes("2027-05-26") && !datasDoMes("2027-05").includes("2027-05-27"));
+  // A troca respeita o início do mês de envio (dia 6).
+  assert.ok(!datasDoMes("2026-12", "2026-12-08").includes("2026-12-07"));
+});
+
+test("feriado e recesso não mandam nada, nem continuação", async () => {
+  const { diaSemEnvio } = await import("./calendario.ts");
+  assert.ok(diaSemEnvio("2026-12-08") && diaSemEnvio("2026-12-25") && diaSemEnvio("2026-12-21"));
+  assert.ok(!diaSemEnvio("2026-12-07") && !diaSemEnvio("2026-12-09"));
+});
+
+test("o mês só sai com o OK do dono (silêncio não aprova)", async () => {
+  const { liberado } = await import("./servidor.ts");
+  const base = { mes: "2026-12", token: "t", revisao_enviada_em: "2026-12-02T14:00:00Z", lembrete_enviado_em: "2026-12-04T14:00:00Z", aprovado_por: null };
+  assert.equal(liberado({ ...base, aprovado_em: null }), false);
+  assert.equal(liberado({ ...base, aprovado_em: "2026-12-06T12:00:00Z", aprovado_por: "dono" }), true);
 });
 
 test("hoje em Manaus vira o dia às 4h UTC", () => {
@@ -48,37 +67,57 @@ const PROIBIDO = [
   /manual t[eé]cnico/i, /Painel Flex[ií]vel Fibra de Bambu/, /Painel Flex[ií]vel de Fibra/i, /Placa Flex[ií]vel/i,
 ];
 
+const textoDe = (e) =>
+  [
+    e.preview, e.pilar, ...e.manchete, e.abertura, e.foto?.alt ?? "",
+    ...(e.blocos ?? []).flatMap((b) => [b.titulo, b.texto]),
+    ...(e.destaque ? [e.destaque.titulo, e.destaque.texto ?? "", ...e.destaque.numeros.flatMap((n) => [n.valor, n.rotulo])] : []),
+    e.convite.titulo, e.convite.texto, e.convite.botao, e.convite.outro?.texto ?? "", e.nota ?? "",
+  ].join(" \n ");
+
 test("nenhum e-mail fere as regras da marca", () => {
   for (const e of JORNADA) {
-    const tudo = [e.assunto, e.preview, e.titulo, ...e.paragrafos, ...(e.lista ?? []), e.imagem?.legenda ?? "", e.cta.texto].join(" \n ");
-    for (const re of PROIBIDO) {
-      // "PVC" aparece só como nome de camada na composição (ficha técnica): permitido nesse e-mail.
-      if (String(re) === String(/\bPVC\b(?! com)/) && e.slug === "cinco-milimetros") continue;
-      assert.ok(!re.test(tudo), `${e.slug} fere ${re}`);
-    }
+    const tudo = textoDe(e);
+    for (const re of PROIBIDO) assert.ok(!re.test(tudo), `${e.slug} fere ${re}`);
+    assert.ok(!/Instalado em horas/i.test(tudo), `${e.slug}: frase vetada pelo dono`);
   }
 });
 
-test("PFB por extenso em todo e-mail, travessão fora de assunto e prévia, asterisco com nota", () => {
+test("formato do dono: PFB por extenso na abertura, manchete de 2 linhas curtas, prévia sem travessão, asterisco com nota", () => {
   for (const e of JORNADA) {
-    const corpo = e.paragrafos.join(" ") + (e.lista ?? []).join(" ");
-    assert.ok(corpo.includes("Painel Flexível em Fibra de Bambu (PFB)"), `${e.slug}: PFB por extenso`);
-    assert.ok(!/[—–]/.test(e.assunto + e.preview), `${e.slug}: travessão no assunto/prévia`);
-    assert.ok(e.assunto.length <= 60, `${e.slug}: assunto longo (${e.assunto.length})`);
-    if (/horas\*/.test(corpo)) assert.equal(e.nota, NOTA_TEMPO, `${e.slug}: falta a nota do asterisco`);
+    assert.ok(e.abertura.includes("Painel Flexível em Fibra de Bambu (PFB)"), `${e.slug}: PFB por extenso na abertura`);
+    assert.equal(e.manchete.length, 2);
+    for (const l of e.manchete) assert.ok(l.length <= 28, `${e.slug}: linha da manchete longa (${l})`);
+    assert.ok(!/[—–]/.test(e.preview + textoDe(e)), `${e.slug}: travessão`);
+    assert.ok(e.preview.length >= 50 && e.preview.length <= 110, `${e.slug}: prévia com ${e.preview.length} letras`);
+    assert.ok((e.blocos ?? []).length <= 4, `${e.slug}: blocos demais`);
+    const comIcone = (e.blocos ?? []).filter((b) => b.icone).length;
+    assert.ok(comIcone === 0 || comIcone === e.blocos.length, `${e.slug}: ícone em uns blocos e não em outros`);
+    if (e.destaque) assert.ok(e.destaque.numeros.length >= 1 && e.destaque.numeros.length <= 3);
+    if (/horas\*/.test(textoDe(e))) assert.equal(e.nota, NOTA_TEMPO, `${e.slug}: falta a nota do asterisco`);
   }
 });
 
-test("HTML: marcadores trocados, link de saída, UTM e pré-contato", () => {
+test("HTML: marcadores trocados, link de saída, UTM, pré-contato, assinatura e alinhamento", () => {
   const e = JORNADA[0];
   const html = personaliza(renderEmail(e), "Ana Letícia Miranzi (MIRANZI ARQUITETURA)", { sair: "https://x/sair", utilSim: "https://x/s", utilNao: "https://x/n" });
   assert.ok(html.includes("Oi, Ana!"));
   assert.ok(html.includes("https://x/sair") && html.includes("Sair da lista"));
   assert.ok(!/\{\{[A-Z_]+\}\}/.test(html), "sobrou marcador");
   assert.ok(html.includes("utm_campaign=por-que-existimos"));
+  assert.ok(html.includes("Orbital Revestimentos |<br>Novas possibilidades para seus projetos"));
+  assert.ok(!/text-align:\s*center|&middot;|&#8594;/.test(html), "centralizado, pontinho ou seta");
   assert.equal(linkComUtm("/?contato", "x"), "https://orbitalrevestimentos.com.br/?contato&utm_source=email&utm_medium=arquitetos&utm_campaign=x");
-  const texto = renderTexto(JORNADA[1]);
-  assert.ok(texto.includes("- ") && texto.includes("{{SAIR_URL}}"));
+  for (const x of JORNADA) {
+    const t = renderTexto(x);
+    assert.ok(t.includes("{{SAIR_URL}}") && t.includes("{{SAUDACAO}}") && !/<[a-z]/i.test(t), `${x.slug}: texto puro`);
+  }
+});
+
+test("assunto único em todos os e-mails", async () => {
+  const { ASSUNTO } = await import("./render.ts");
+  assert.equal(ASSUNTO, "Novas possibilidades para seus projetos");
+  for (const e of JORNADA) assert.ok(renderEmail(e).includes(`<title>${ASSUNTO}</title>`));
 });
 
 test("saudação: pessoa, escritório, vazio", () => {

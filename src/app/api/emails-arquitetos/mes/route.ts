@@ -6,7 +6,7 @@
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { lerMes, itensDoMes, type Mes } from "@/lib/emails-arquitetos/servidor.ts";
-import { dataCurta, nomeDoMes, DIA_APROVACAO_SILENCIOSA } from "@/lib/emails-arquitetos/calendario.ts";
+import { dataCurta, nomeDoMes } from "@/lib/emails-arquitetos/calendario.ts";
 import { pagina, escapaHtml } from "@/lib/emails-arquitetos/paginas.ts";
 
 async function mesValido(m: string | null, t: string | null): Promise<Mes | null> {
@@ -18,8 +18,8 @@ async function mesValido(m: string | null, t: string | null): Promise<Mes | null
 async function tela(mes: Mes, aviso = ""): Promise<Response> {
   const itens = await itensDoMes(supabaseAdmin(), mes.mes);
   const status = mes.aprovado_em
-    ? `<p class="ok">Mês aprovado ${mes.aprovado_por === "silencio" ? "(sem resposta até o dia " + DIA_APROVACAO_SILENCIOSA + ")" : "por você"}.</p>`
-    : `<p>Se não fizer nada, a fila sai sozinha a partir do dia ${DIA_APROVACAO_SILENCIOSA}.</p>
+    ? `<p class="ok">Mês aprovado ${mes.aprovado_por === "silencio" ? "(sem resposta)" : "por você"}.</p>`
+    : `<p>Nada sai sem a sua aprovação.</p>
        <form method="post"><input type="hidden" name="acao" value="aprovar"><button>Aprovar o mês</button></form>`;
   const linhas = itens
     .map((i) => {
@@ -30,14 +30,14 @@ async function tela(mes: Mes, aviso = ""): Promise<Response> {
           : fora
             ? `<form method="post" style="margin-top:8px"><input type="hidden" name="acao" value="voltar"><input type="hidden" name="id" value="${i.id}"><button class="leve">Voltar para a fila</button></form>`
             : `<span class="ok">${i.status === "enviado" ? `Enviado a ${i.enviados}` : escapaHtml(i.status)}</span>`;
-      return `<tr><td class="data">${dataCurta(i.envio_em)}</td><td class="${fora ? "riscado" : ""}"><strong>${escapaHtml(i.assunto)}</strong><br>${escapaHtml(i.preview)}<br>
+      return `<tr><td class="data">${dataCurta(i.envio_em)}</td><td class="${fora ? "riscado" : ""}"><strong>${escapaHtml(i.preview)}</strong><br>
         <a href="/api/emails-arquitetos/ver?id=${i.id}&t=${mes.token}" target="_blank">Ver o e-mail</a>${acao}</td></tr>`;
     })
     .join("");
   return pagina(
     `E-mails de ${nomeDoMes(mes.mes)}`,
     `<h1>E-mails aos arquitetos de ${nomeDoMes(mes.mes)}</h1>${aviso}${status}<table>${linhas}</table>
-     <p style="font-size:13px;color:#74777f">Saem às terças e quintas, às 10h de Manaus. Um e-mail tirado da fila volta para a jornada no mês seguinte.</p>`,
+     <p style="font-size:13px;color:#74777f">Saem às terças e quintas, às 10h de Manaus; em feriado, no dia útil anterior. Um e-mail tirado da fila volta para a jornada no mês seguinte.</p>`,
   );
 }
 

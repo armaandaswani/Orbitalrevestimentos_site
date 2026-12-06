@@ -3,8 +3,8 @@
  *
  * - A partir do dia 2: monta a fila do mês e manda a revisão ao dono (uma vez).
  * - Dia 4: lembrete, se o mês ainda não foi aprovado.
- * - Terça e quinta: envia o e-mail do dia, se o mês estiver aprovado (pelo
- *   dono ou pelo silêncio a partir do dia 5, com pelo menos 72 h de revisão).
+ * - Dia de envio (terça e quinta; feriado vai para o dia útil anterior): envia
+ *   o e-mail do dia, só se o dono aprovou o mês. Feriado não manda nada.
  *
  * Substitui /api/cron/weekly-campaign (aprovação semanal que nunca saía).
  */

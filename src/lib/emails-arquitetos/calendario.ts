@@ -2,12 +2,13 @@
  * Calendário dos e-mails aos arquitetos.
  *
  * Regra do dono (02/12/2026): duas mensagens por semana, aprovadas uma vez por
- * mês. No dia 2 o sistema monta a fila do mês e manda a revisão; até o dia 5
- * o dono pode aprovar ou tirar e-mails da fila; no dia 5 o silêncio vale como
- * aprovação. Os envios do mês começam no dia 6.
+ * mês. No dia 2 o sistema monta a fila do mês e manda a revisão; no dia 4 vai
+ * um lembrete. Nada sai sem o OK do dono (desde 06/12/2026 o silêncio não
+ * aprova mais). Os envios do mês começam no dia 6.
  *
- * Dias: terça e quinta, 10h em Manaus (14h UTC). Meio de semana, de manhã,
- * longe da segunda (resumos semanais) e da quarta (lembrete de orçamentos).
+ * Dias: terça e quinta, 10h em Manaus (14h UTC). Feriado não recebe nada
+ * (dono, 06/12/2026): o envio passa para o dia útil anterior e, se não der,
+ * para o seguinte. Ex.: terça 8/12 (Conceição) vira segunda 7/12.
  *
  * Tudo aqui é puro (sem banco), para testar com `node --test`.
  */
@@ -16,8 +17,6 @@
 export const DIA_REVISAO = 2;
 /** Dia do lembrete, se o mês ainda não foi aprovado. */
 export const DIA_LEMBRETE = 4;
-/** A partir deste dia o silêncio vale como aprovação. */
-export const DIA_APROVACAO_SILENCIOSA = 5;
 /** Primeiro dia do mês em que um e-mail pode sair. */
 export const PRIMEIRO_DIA_DE_ENVIO = 6;
 /** Terça (2) e quinta (4), como em Date.getUTCDay(). */
@@ -103,9 +102,22 @@ export function diaDeEnvio(diaIso: string): boolean {
   return !emRecesso(diaIso);
 }
 
+/** Dia em que a campanha não manda nada, nem continuação: feriado ou recesso. */
+export function diaSemEnvio(diaIso: string): boolean {
+  return feriados(Number(diaIso.slice(0, 4))).has(diaIso) || emRecesso(diaIso);
+}
+
+/** Dia útil: segunda a sexta, sem feriado e fora do recesso. */
+function diaUtil(diaIso: string): boolean {
+  const dow = new Date(`${diaIso}T00:00:00Z`).getUTCDay();
+  return dow >= 1 && dow <= 5 && !diaSemEnvio(diaIso);
+}
+
 /**
  * Datas de envio de um mês ("AAAA-MM"), a partir de `aPartirDe` (inclusive).
- * Por padrão, do dia 6 ao fim do mês.
+ * Por padrão, do dia 6 ao fim do mês. Terça ou quinta de feriado vai para o
+ * dia útil anterior ou, se não der, para o seguinte, dentro do mesmo mês e
+ * sem cair em outra terça ou quinta. No recesso não há troca: não sai nada.
  */
 export function datasDoMes(mes: string, aPartirDe?: string): string[] {
   const [ano, m] = mes.split("-").map(Number);
@@ -113,9 +125,18 @@ export function datasDoMes(mes: string, aPartirDe?: string): string[] {
   const out: string[] = [];
   for (let d = data(ano, m, 1); d.getUTCMonth() === m - 1; d = somaDias(d, 1)) {
     const s = iso(d);
-    if (s >= inicio && diaDeEnvio(s)) out.push(s);
+    if (!(DIAS_DA_SEMANA as readonly number[]).includes(d.getUTCDay())) continue;
+    if (diaDeEnvio(s)) {
+      if (s >= inicio) out.push(s);
+      continue;
+    }
+    if (emRecesso(s)) continue;
+    const troca = [iso(somaDias(d, -1)), iso(somaDias(d, 1))].find(
+      (t) => t.slice(0, 7) === mes && t >= inicio && diaUtil(t) && !diaDeEnvio(t) && !out.includes(t),
+    );
+    if (troca) out.push(troca);
   }
-  return out;
+  return out.sort();
 }
 
 /** "2027-01-07" → "qui., 7 de jan." (para a revisão do dono). */

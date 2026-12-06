@@ -1,23 +1,20 @@
 /**
  * Lado servidor dos e-mails aos arquitetos: monta a fila do mês, manda a
- * revisão ao dono, aplica a aprovação por silêncio e envia o e-mail do dia.
+ * revisão ao dono e envia o e-mail do dia, só com o mês aprovado pelo dono.
  * Chamado pelo cron diário (/api/cron/emails-arquitetos) e pelas rotas de
  * aprovação. Regras de calendário em ./calendario.ts.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Resend } from "resend";
 import { JORNADA } from "./jornada.ts";
-import { renderEmail, renderTexto, personaliza, SITE } from "./render.ts";
-import { datasDoMes, dataCurta, nomeDoMes, DIA_APROVACAO_SILENCIOSA, PRIMEIRO_DIA_DE_ENVIO } from "./calendario.ts";
+import { renderEmail, renderTexto, personaliza, SITE, ASSUNTO } from "./render.ts";
+import { datasDoMes, dataCurta, nomeDoMes, diaSemEnvio, PRIMEIRO_DIA_DE_ENVIO } from "./calendario.ts";
 import { juntaDestinatarios, type Contato } from "./destinatarios.ts";
 import { linkSair, linksUtil } from "./links.ts";
 import { cotaDoDia, itemDaVez } from "./cota.ts";
 import type { Enviador } from "./brevo.ts";
 
 export const REMETENTE = "Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>";
-
-/** Silêncio só vale como aprovação se a revisão foi enviada há pelo menos 72 h. */
-const JANELA_MINIMA_MS = 72 * 3600e3;
 
 export interface Mes {
   mes: string;
@@ -76,7 +73,7 @@ export async function montarMes(db: SupabaseClient, mes: string, aPartirDe?: str
   const datas = datasDoMes(mes, aPartirDe);
   const linhas = datas.slice(0, proximos.length).map((envio_em, i) => {
     const e = proximos[i];
-    return { mes, slug: e.slug, envio_em, assunto: e.assunto, preview: e.preview, html: renderEmail(e), texto: renderTexto(e) };
+    return { mes, slug: e.slug, envio_em, assunto: ASSUNTO, preview: e.preview, html: renderEmail(e), texto: renderTexto(e) };
   });
   if (linhas.length) {
     const { error: e3 } = await db.from("arq_email_fila").insert(linhas);
@@ -94,13 +91,13 @@ export function htmlRevisao(m: Mes, itens: ItemFila[], destinatarios: number, fa
   const ativos = itens.filter((i) => i.status !== "retirado");
   const nome = nomeDoMes(m.mes);
   const assunto = lembrete
-    ? `Lembrete: os e-mails de ${nome} aos arquitetos saem no dia ${DIA_APROVACAO_SILENCIOSA}`
+    ? `Lembrete: os e-mails de ${nome} aos arquitetos esperam a sua aprovação`
     : `E-mails aos arquitetos de ${nome}: ${ativos.length} na fila`;
   const linhas = ativos
     .map(
       (i) => `<tr>
   <td style="padding:12px 0;border-bottom:1px solid #eee;font:13px Arial,sans-serif;color:#74777f;white-space:nowrap;vertical-align:top;">${dataCurta(i.envio_em)}</td>
-  <td style="padding:12px 0 12px 14px;border-bottom:1px solid #eee;font:15px Arial,sans-serif;color:#0B1F45;vertical-align:top;"><strong>${i.assunto}</strong><br><span style="font-size:13px;color:#43474e;">${i.preview}</span><br>
+  <td style="padding:12px 0 12px 14px;border-bottom:1px solid #eee;font:15px Arial,sans-serif;color:#0B1F45;vertical-align:top;"><strong>${i.preview}</strong><br>
   <a href="${SITE}/api/emails-arquitetos/ver?id=${i.id}&t=${m.token}" style="font-size:13px;color:#2347A0;">Ver o e-mail</a></td>
 </tr>`,
     )
@@ -113,7 +110,7 @@ export function htmlRevisao(m: Mes, itens: ItemFila[], destinatarios: number, fa
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;"><tr><td style="padding:28px 30px;">
 <p style="margin:0 0 6px;font:11px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#2347A0;font-weight:700;">E-mails aos arquitetos · ${nome}</p>
 <h1 style="margin:0 0 14px;font:normal 24px Georgia,serif;color:#0B1F45;">${ativos.length} e-mails na fila, para ${destinatarios} pessoas</h1>
-<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem às terças e quintas, às 10h. Se estiver tudo certo, aprove o mês. Se não fizer nada, a fila sai sozinha a partir do dia ${DIA_APROVACAO_SILENCIOSA}. Para tirar um e-mail, abra a revisão.</p>
+<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem às terças e quintas, às 10h; em feriado, no dia útil anterior. Nada sai sem a sua aprovação. Assunto de todos: “${ASSUNTO}”. Para tirar um e-mail, abra a revisão.</p>
 ${aviso}
 <p style="margin:0 0 22px;"><a href="${linkRevisao(m)}" style="display:inline-block;background:#0B1F45;color:#fff;text-decoration:none;padding:13px 22px;font:700 13px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;">Revisar e aprovar o mês</a></p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhas}</table>
@@ -146,17 +143,13 @@ export async function destinatarios(db: SupabaseClient): Promise<Contato[]> {
   return juntaDestinatarios([listaAniv, listaParc, listaExtra], bloqueados);
 }
 
-/** O mês está liberado para enviar hoje? Aplica a aprovação por silêncio. */
-export async function liberado(db: SupabaseClient, m: Mes, hoje: string, agora = new Date()): Promise<boolean> {
-  if (m.aprovado_em) return true;
-  const dia = Number(hoje.slice(8, 10));
-  const revisaoHa = m.revisao_enviada_em ? agora.getTime() - new Date(m.revisao_enviada_em).getTime() : -1;
-  if (dia >= DIA_APROVACAO_SILENCIOSA && revisaoHa >= JANELA_MINIMA_MS) {
-    const { error } = await db.from("arq_email_meses").update({ aprovado_em: agora.toISOString(), aprovado_por: "silencio" }).eq("mes", m.mes).is("aprovado_em", null);
-    if (error) throw new Error(error.message);
-    return true;
-  }
-  return false;
+/**
+ * O mês está liberado para enviar? Só com o OK do dono. A aprovação por
+ * silêncio saiu em 06/12/2026: o dono não recebeu a revisão de dezembro e a
+ * fila teria saído sem ele ver.
+ */
+export function liberado(m: Mes): boolean {
+  return !!m.aprovado_em;
 }
 
 /**
@@ -194,6 +187,8 @@ export const EM_PARALELO = 5;
  * duas vezes se o cron rodar de novo. Limite do provedor: para e continua amanhã.
  */
 export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota = cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA), paralelo = EM_PARALELO) {
+  // Feriado e recesso: nem o e-mail do dia nem a continuação de um que já começou (dono, 06/12/2026).
+  if (diaSemEnvio(hoje)) return { enviado: false, motivo: "feriado ou recesso" } as const;
   const feitos: Exclude<Awaited<ReturnType<typeof enviarItem>>, { motivo: string }>[] = [];
   let resta = cota;
   const vistos = new Set<string>();
@@ -232,7 +227,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
   if (!it) return { enviado: false, motivo: "nada para hoje" } as const;
   vistos.add(it.id);
   const m = await lerMes(db, it.mes);
-  if (!m || !(await liberado(db, m, hoje))) return { enviado: false, motivo: "mês não aprovado" } as const;
+  if (!m || !liberado(m)) return { enviado: false, motivo: "mês não aprovado" } as const;
 
   if (it.status === "na_fila") {
     await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
