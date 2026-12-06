@@ -1,0 +1,57 @@
+"use client";
+
+import { useState } from "react";
+import { btnGhost, btnPrimary, cardCls, inputCls } from "./ui";
+
+/**
+ * Link secreto da lista de produtos para o catálogo do WhatsApp Business (dono,
+ * 06/12/2026). O Meta Commerce Manager lê o link uma vez por dia; os modelos do
+ * catálogo do site com preço aparecem no WhatsApp com foto, preço por placa e link.
+ */
+export default function CatalogoWhatsApp() {
+  const [url, setUrl] = useState("");
+  const [aberto, setAberto] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const [erro, setErro] = useState("");
+
+  async function mostrar() {
+    setAberto(true);
+    if (url) return;
+    const res = await fetch("/api/admin/catalogo-meta", { cache: "no-store" });
+    if (res.ok) setUrl((await res.json()).url);
+    else setErro("Não foi possível gerar o link. Entre de novo no painel e tente outra vez.");
+  }
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2000);
+    } catch { /* o campo continua selecionável */ }
+  }
+
+  return (
+    <div className={`${cardCls} p-4 mb-6`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[#0B1F45] text-sm font-semibold">Catálogo do WhatsApp</p>
+          <p className="text-[#74777f] text-xs mt-0.5">Os modelos do catálogo do site com preço aparecem no WhatsApp Business, com foto, preço por placa e link do modelo. Atualiza sozinho uma vez por dia.</p>
+        </div>
+        {!aberto && <button type="button" onClick={mostrar} className={btnGhost}>Mostrar link</button>}
+      </div>
+      {aberto && (
+        <div className="mt-4">
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input readOnly value={erro || url || "Carregando…"} onFocus={(ev) => ev.currentTarget.select()} className={`${inputCls} w-full font-mono text-[11px]`} aria-label="Link do catálogo do WhatsApp" />
+            <button type="button" onClick={copiar} disabled={!url} className={`${btnPrimary} w-full sm:w-auto whitespace-nowrap`}>{copiado ? "Copiado ✓" : "Copiar link"}</button>
+          </div>
+          <ol className="mt-3 text-xs text-[#43474e] list-decimal pl-5 space-y-1">
+            <li>No computador, abra o <strong>Commerce Manager</strong> do Meta e crie um catálogo de <strong>E-commerce</strong> chamado Orbital.</li>
+            <li>Em <strong>Fontes de dados</strong>, escolha <strong>Feed de dados</strong> → <strong>Feed agendado</strong>, cole este link e marque atualização <strong>diária</strong>, moeda <strong>BRL</strong>.</li>
+            <li>No celular, no WhatsApp Business: <strong>Ferramentas comerciais</strong> → <strong>Catálogo</strong> → <strong>Connect a catalog from Meta Business Suite</strong> e escolha o catálogo Orbital.</li>
+          </ol>
+          <p className="mt-2 text-[11px] text-[#74777f]">Entra só modelo ativo, visível no catálogo, com foto e preço. Para tirar um modelo, desmarque &quot;Exibir no catálogo público&quot; ou deixe o preço vazio. O link é secreto: não compartilhe.</p>
+        </div>
+      )}
+    </div>
+  );
+}

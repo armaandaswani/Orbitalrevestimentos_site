@@ -28,6 +28,7 @@ import DashboardTab, { type OverviewData } from "./DashboardTab";
 import CustosTab from "./CustosTab";
 import ComprasTab from "./ComprasTab";
 import RelatoriosTab from "./RelatoriosTab";
+import CatalogoWhatsApp from "./CatalogoWhatsApp";
 import { inputCls, labelCls, NavIcon, NAV_GROUPS, NAV_LABELS, type AdminTab } from "./ui";
 import {
   composeOpenAIPrompt,
@@ -5883,6 +5884,7 @@ export default function AdminPage() {
                 + Novo Produto
               </button>
             </div>
+            <CatalogoWhatsApp />
 
             {showProductForm && (
               <div ref={productTabFormRef} className="bg-white border border-[#e2e2e2] p-6 mb-8">

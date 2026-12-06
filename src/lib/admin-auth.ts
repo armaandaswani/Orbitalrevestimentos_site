@@ -82,6 +82,29 @@ export function verifyAgendaFeedToken(token: string | undefined | null): boolean
   return safeEqual(Buffer.from(token), Buffer.from(expected));
 }
 
+// ---------------------------------------------------------------------------
+// Link do catálogo do WhatsApp — o Meta Commerce Manager busca a lista de
+// produtos (com preço) sem cookie. Mesmo esquema da agenda: token fixo do
+// segredo de sessão; trocar "v1" invalida o link se um dia vazar.
+// ---------------------------------------------------------------------------
+
+const CATALOGO_META_SCOPE = "catalogo-meta:v1";
+
+export function catalogoMetaToken(): string {
+  return sign(CATALOGO_META_SCOPE);
+}
+
+export function verifyCatalogoMetaToken(token: string | undefined | null): boolean {
+  if (!token) return false;
+  let expected: string;
+  try {
+    expected = catalogoMetaToken();
+  } catch {
+    return false;
+  }
+  return safeEqual(Buffer.from(token), Buffer.from(expected));
+}
+
 /** True when the request carries a valid admin session cookie. */
 export function isAdminRequest(req: NextRequest): boolean {
   return verifySessionToken(req.cookies.get(ADMIN_COOKIE)?.value);
