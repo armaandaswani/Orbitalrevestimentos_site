@@ -74,6 +74,65 @@ export function panelGrid(
   return { cols, rows: Math.max(1, rows), fullRows, extraPanels, remainderHeightM, count: Math.max(1, count) };
 }
 
+/**
+ * Folga na altura estimada pela IA (dono, 05/12/2026): a medida tirada da foto erra, e uma sobra
+ * de até 10 cm acima da placa some no rodapé ou no acabamento do teto, sem emenda horizontal.
+ * Medida digitada pelo cliente é exata (só 2 cm de arredondamento).
+ */
+export const FOLGA_ALTURA_ESTIMADA_M = 0.1;
+
+const fmtM = (n: number) => n.toFixed(2).replace(/\.?0+$/, "");
+
+/** Quantas placas e onde caem as emendas numa superfície, para a placa daquele produto. */
+export function seamPlan(o: {
+  wallWidthM: number;
+  wallHeightM: number;
+  panelWidthM: number;
+  panelHeightM: number;
+  estimated?: boolean;
+}): { cols: number; rows: number; verticalSeams: number; horizontalSeamsM: number[]; sheets: number } {
+  const tol = o.estimated ? FOLGA_ALTURA_ESTIMADA_M : 0.02;
+  const w = Math.max(o.panelWidthM * 0.5, o.wallWidthM - 0.02);
+  const inteiras = Math.floor(o.wallHeightM / o.panelHeightM);
+  const sobra = o.wallHeightM - inteiras * o.panelHeightM;
+  const h = inteiras > 0 && sobra <= tol + 1e-9 ? inteiras * o.panelHeightM : o.wallHeightM;
+  const g = panelGrid(w, h, o.panelWidthM, o.panelHeightM);
+  const horizontalSeamsM = Array.from({ length: g.rows - 1 }, (_, i) => Math.round((i + 1) * o.panelHeightM * 100) / 100);
+  return { cols: g.cols, rows: g.rows, verticalSeams: g.cols - 1, horizontalSeamsM, sheets: g.count };
+}
+
+/** O parágrafo SEAMS do prompt: as emendas fazem parte da instalação e têm que aparecer. */
+export function seamLines(o: {
+  panelWidthM: number;
+  panelHeightM: number;
+  wallWidthM?: number | null;
+  wallHeightM?: number | null;
+  estimated?: boolean;
+  surface?: string | null;
+}): string {
+  const pw = fmtM(o.panelWidthM), ph = fmtM(o.panelHeightM);
+  const look = "Seams are thin, straight, clearly visible joint lines (about 1–2 mm, a touch darker than the panel) that follow the surface's perspective. Do not add or remove seams.";
+  const w = o.wallWidthM ?? 0, h = o.wallHeightM ?? 0;
+  if (o.surface === "teto") {
+    const size = w > 0 && h > 0 ? ` The ceiling measures about ${fmtM(w)} m × ${fmtM(h)} m.` : "";
+    return `SEAMS — draw them, they are part of the real installation: the sheets lie flat across the ceiling side by side, with a seam line every ${pw} m in one direction and every ${ph} m in the other.${size} ${look}`;
+  }
+  if (w > 0 && h > 0) {
+    const p = seamPlan({ wallWidthM: w, wallHeightM: h, panelWidthM: o.panelWidthM, panelHeightM: o.panelHeightM, estimated: o.estimated });
+    const v = `${p.verticalSeams} vertical seam line${p.verticalSeams !== 1 ? "s" : ""}, one every ${pw} m`;
+    const hs = p.horizontalSeamsM;
+    const hor = hs.length
+      ? `, and ${hs.length} horizontal seam line${hs.length !== 1 ? "s" : ""} across the full width at ${hs.map(fmtM).join(" m and ")} m from the floor`
+      : "; each sheet runs from the floor (baseboard) to the ceiling in one piece, so there is NO horizontal seam";
+    return `SEAMS — draw them, they are part of the real installation: the surface (about ${fmtM(w)} m × ${fmtM(h)} m) takes about ${p.sheets} sheet${p.sheets !== 1 ? "s" : ""}, ${p.cols} across: ${v}${hor}. ${look}`;
+  }
+  const limite = fmtM(o.panelHeightM + FOLGA_ALTURA_ESTIMADA_M);
+  return `SEAMS — draw them, they are part of the real installation: first estimate this surface's real width and height from the references (a door is ≈ 2.1 m tall, outlets ≈ 0.3 m and switches ≈ 1.1 m off the floor, the ceiling height). Draw a vertical seam every ${pw} m across it. Each sheet is ${ph} m tall: up to about ${limite} m high the sheets run from the floor to the ceiling in one piece with NO horizontal seam; above that, draw a horizontal seam every ${ph} m from the floor. ${look}`;
+}
+
+const CEILING_RULE =
+  "The ceiling (unless it is one of the surfaces to clad) stays exactly as in the photo: same height, edges, lights, beams and finish. Never remove, hide, raise, crop or repaint it; the panels end at the existing ceiling line, and the result shows the same full frame as the photo.";
+
 // Fixed scaffold: every invariant rule lives here. Per-model (or per-line
 // fallback) specifics are injected as parameters.
 export function composePrompt(opts: {
@@ -414,6 +473,8 @@ export function composeOpenAIPrompt(opts: {
   wallWidthM?: number | null;
   wallHeightM?: number | null;
   // False when no flat texture exists and the catalogue photo is sent instead.
+  estimated?: boolean;
+  surface?: string | null;
   referenceIsTexture: boolean;
 }): string {
   const area = opts.applicationArea?.trim();
@@ -440,17 +501,14 @@ export function composeOpenAIPrompt(opts: {
 
   lines.push(
     "",
-    `FORMAT AND SCALE: large-format sheets, ${pw} m wide × ${ph} m tall, installed vertically side by side with very fine, barely visible butt joints — no grout, no frames, no trim strips, no wainscot. Keep the pattern at real-world scale: one sheet is ${pw} m wide (use doors ≈ 2.1 m tall and outlets/switches as size references).`,
+    `FORMAT AND SCALE: large-format sheets, ${pw} m wide × ${ph} m tall, installed vertically side by side with fine butt joints (see SEAMS) — no grout, no frames, no trim strips, no wainscot. Keep the pattern at real-world scale: one sheet is ${pw} m wide (use doors ≈ 2.1 m tall and outlets/switches as size references).`,
   );
-  const w = opts.wallWidthM ?? 0, h = opts.wallHeightM ?? 0;
-  if (w > 0 && h > 0) {
-    const g = panelGrid(w, h, opts.panelWidthM, opts.panelHeightM);
-    lines.push(`The surface measures about ${fmt(w)} m wide × ${fmt(h)} m tall, so it takes about ${g.cols} sheet${g.cols > 1 ? "s" : ""} side by side.`);
-  }
+  lines.push(seamLines({ panelWidthM: opts.panelWidthM, panelHeightM: opts.panelHeightM, wallWidthM: opts.wallWidthM, wallHeightM: opts.wallHeightM, estimated: opts.estimated, surface: opts.surface }));
 
   lines.push(
     "",
     "KEEP EVERYTHING ELSE IDENTICAL: same camera position, angle, framing and perspective; same floor, ceiling, crown/plaster details, baseboards, doors, windows, other walls, furniture and people; same room lighting and colour balance. Outlets and switches on the clad wall stay visible, cut neatly into the panels.",
+    CEILING_RULE,
     "Do NOT add anything (no furniture, sink, vanity, mirror, shelves, lamps, plants or decor) and do not remove anything except the old wall finish being covered. If the room is empty or under construction, it stays that way — only the clad surface changes.",
     "The new surface receives the room's existing light and shadows. The result must look like a real photograph taken after installation, not a render.",
   );
@@ -475,6 +533,8 @@ export function composeOpenAIMultiPrompt(opts: {
     panelHeightM: number;
     wallWidthM?: number | null;
     wallHeightM?: number | null;
+    estimated?: boolean;
+    surface?: string | null;
     referenceIsTexture: boolean;
   }>;
   keep?: string | null;
@@ -504,19 +564,16 @@ export function composeOpenAIMultiPrompt(opts: {
     if (a.productNotes?.trim()) lines.push(`Product details: ${a.productNotes.trim()}`);
     if (a.extraNotes?.trim()) lines.push(`Notes: ${a.extraNotes.trim()}`);
     lines.push(
-      `FORMAT AND SCALE: large-format sheets, ${pw} m × ${ph} m, laid side by side (vertical on walls) with very fine, barely visible butt joints — no grout, no frames, no trim strips, no wainscot. One sheet is ${pw} m wide (doors ≈ 2.1 m tall and outlets are size references).`,
+      `FORMAT AND SCALE: large-format sheets, ${pw} m × ${ph} m, laid side by side (vertical on walls) with fine butt joints (see SEAMS) — no grout, no frames, no trim strips, no wainscot. One sheet is ${pw} m wide (doors ≈ 2.1 m tall and outlets are size references).`,
     );
-    const w = a.wallWidthM ?? 0, h = a.wallHeightM ?? 0;
-    if (w > 0 && h > 0) {
-      const g = panelGrid(w, h, a.panelWidthM, a.panelHeightM);
-      lines.push(`The surface measures about ${fmt(w)} m × ${fmt(h)} m, so it takes about ${g.cols} sheet${g.cols > 1 ? "s" : ""} side by side.`);
-    }
+    lines.push(seamLines({ panelWidthM: a.panelWidthM, panelHeightM: a.panelHeightM, wallWidthM: a.wallWidthM, wallHeightM: a.wallHeightM, estimated: a.estimated, surface: a.surface }));
     lines.push("");
   });
   const keep = opts.keep?.trim();
   lines.push(
     "KEEP EVERYTHING ELSE IDENTICAL: same camera position, angle, framing, crop and perspective; same floor, ceiling, baseboards, doors, windows, other walls, furniture, lighting fixtures and people; same room lighting and colour balance.",
     "Everything that hangs on or stands in front of the clad surface — pictures and frames, TVs, shelves, mirrors, lamps, switches, outlets, plants, furniture — stays exactly where it is, unchanged, ON TOP of the new panels. Only the old wall finish behind them is replaced.",
+    CEILING_RULE,
   );
   if (keep) lines.push(`Must stay exactly as in the photo: ${keep}.`);
   lines.push(
