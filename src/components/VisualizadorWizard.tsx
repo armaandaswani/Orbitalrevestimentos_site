@@ -11,6 +11,7 @@ import {
 } from "@/lib/texture-projection";
 import VizShell, { focarEtapa, rolarParaTopo, type AcaoShell } from "./visualizador/VizShell";
 import EtapaFoto from "./visualizador/EtapaFoto";
+import TrocarFoto from "./visualizador/TrocarFoto";
 import EtapaResultado, { type ModeloEscolhido } from "./visualizador/EtapaResultado";
 import { variantesDaVez, type SinaisGeracao } from "./visualizador/espera";
 import AtalhoConsultor from "./visualizador/AtalhoConsultor";
@@ -2146,6 +2147,7 @@ export default function VisualizadorWizard() {
             setModo={setModoMarcacao}
             onAddTextZone={addTextZone}
             onEditar={() => setEditorAberto(true)}
+            onTrocarFoto={handleFile}
           />
         )}
 
@@ -2239,7 +2241,7 @@ export default function VisualizadorWizard() {
 // arrastar nela rola a página; marcar é no editor.
 function MarcarAreas({
   noLugar, photoData, zones, rotulos, activeZoneId, setActiveZoneId, removeZone, retargetId, setRetargetId, modo, setModo,
-  onAddTextZone, onEditar,
+  onAddTextZone, onEditar, onTrocarFoto,
 }: {
   noLugar: boolean;
   photoData: string;
@@ -2254,11 +2256,15 @@ function MarcarAreas({
   setModo: (m: ZoneMode) => void;
   onAddTextZone: () => void;
   onEditar: () => void;
+  onTrocarFoto: (f: File | undefined | null) => void;
 }) {
   if (noLugar) {
     return (
       <div>
-        <h2 className="mb-2 font-serif text-xl leading-tight text-[#0B1F45] sm:text-2xl">Marque as áreas</h2>
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4">
+          <h2 className="font-serif text-xl leading-tight text-[#0B1F45] sm:text-2xl">Marque as áreas</h2>
+          <TrocarFoto onArquivo={onTrocarFoto} />
+        </div>
         <PainelMarcacao
           tom="claro"
           zones={zones}
@@ -2279,14 +2285,15 @@ function MarcarAreas({
   return (
     <div>
       <StepHead title="Marque as áreas" subtitle="Toque em cada parede, teto ou móvel que quer revestir." />
-      <FotoParada photoData={photoData} zones={zones} rotulos={rotulos} activeZoneId={activeZoneId} onEditar={onEditar} />
+      <FotoParada photoData={photoData} zones={zones} rotulos={rotulos} activeZoneId={activeZoneId} onEditar={onEditar} onTrocarFoto={onTrocarFoto} />
     </div>
   );
 }
 
-// A foto com as áreas, sem nenhum gesto (interativo={false}), e o atalho para editar.
-function FotoParada({ photoData, zones, rotulos, activeZoneId, onEditar }: {
+// A foto com as áreas, sem nenhum gesto (interativo={false}), e os atalhos para editar e trocar a foto.
+function FotoParada({ photoData, zones, rotulos, activeZoneId, onEditar, onTrocarFoto }: {
   photoData: string; zones: Zone[]; rotulos: string[]; activeZoneId: string | null; onEditar: () => void;
+  onTrocarFoto: (f: File | undefined | null) => void;
 }) {
   const nada = () => {};
   // Altura contida: uma foto em pé não ocupa a tela inteira e a página rola pouco.
@@ -2301,8 +2308,9 @@ function FotoParada({ photoData, zones, rotulos, activeZoneId, onEditar }: {
         retargeting={false} onConfirmQuad={nada}
       />
       </div>
-      <div className="mt-1 flex items-center gap-4">
-        <p className="text-sm text-[#5b5f66]">
+      {/* pr-20 abaixo do computador: o botão do chat fica no canto de baixo e não cobre os atalhos. */}
+      <div className="mt-1 flex flex-wrap items-center gap-x-4 pr-20 lg:pr-0">
+        <p className="w-full text-sm text-[#5b5f66] sm:w-auto">
           {zones.length === 0 ? "Nenhuma área marcada" : zones.length === 1 ? "1 área marcada" : `${zones.length} áreas marcadas`}
         </p>
         <button
@@ -2315,6 +2323,7 @@ function FotoParada({ photoData, zones, rotulos, activeZoneId, onEditar }: {
           </svg>
           Editar áreas
         </button>
+        <TrocarFoto onArquivo={onTrocarFoto} />
       </div>
     </div>
   );
