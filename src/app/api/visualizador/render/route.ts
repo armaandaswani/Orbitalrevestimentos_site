@@ -119,6 +119,9 @@ export async function POST(req: NextRequest) {
     // Optional real wall measurements typed by the client (meters).
     wallWidthM?: number | string;
     wallHeightM?: number | string;
+    // True when the measurements were estimated by the analysis AI, not typed.
+    estimated?: boolean;
+    surface?: string;
     // Optional description of WHERE to apply the panel (the guided flow's
     // "Aplicação" step): a preset surface phrase or the client's own text.
     applicationArea?: string;
@@ -249,6 +252,8 @@ export async function POST(req: NextRequest) {
       applicationArea,
       wallWidthM: hasWallDims ? wallW : null,
       wallHeightM: hasWallDims ? wallH : null,
+      estimated: hasWallDims && body.estimated === true,
+      surface: body.surface === "teto" ? "teto" : "parede",
       referenceIsTexture: usingFlatTexture,
     });
     if (!usingFlatTexture) console.warn("[render/openai] modelo sem textura plana; usando a foto do catálogo:", productId);
@@ -416,7 +421,7 @@ export async function POST(req: NextRequest) {
 }
 
 // ── Fluxo guiado por IA: todas as áreas numa só chamada, sem máscara ─────────
-type AreaIn = { productId?: string; description?: string; wallWidthM?: number | string; wallHeightM?: number | string; referenceUrl?: string };
+type AreaIn = { productId?: string; description?: string; wallWidthM?: number | string; wallHeightM?: number | string; referenceUrl?: string; estimated?: unknown; surface?: unknown };
 
 // Referência enviada pelo cliente (só se o produto não carregar do banco):
 // apenas imagens do próprio site ou do storage do Supabase.
@@ -487,6 +492,8 @@ async function renderAreas(
         panelHeightM: toPositiveNumber(l.product?.render_panel_height_m, DEFAULT_PANEL_HEIGHT_M),
         wallWidthM: dims ? w : null,
         wallHeightM: dims ? h : null,
+        estimated: dims && a.estimated === true,
+        surface: a.surface === "teto" ? "teto" : "parede",
         referenceIsTexture: l.isTexture,
       };
     }),

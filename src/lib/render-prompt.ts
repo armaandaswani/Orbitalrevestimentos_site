@@ -67,7 +67,7 @@ export function panelGrid(
   const fullRows = Math.max(0, Math.floor(wallHeightM / panelHeightM));
   const remainderHeightM = Math.max(0, wallHeightM - fullRows * panelHeightM);
   const hasRemainder = remainderHeightM > 0.001;
-  const stripsPerPanel = hasRemainder ? Math.max(1, Math.floor(panelHeightM / remainderHeightM)) : 0;
+  const stripsPerPanel = hasRemainder ? Math.max(1, Math.floor(panelHeightM / remainderHeightM + 1e-9)) : 0;
   const extraPanels = hasRemainder ? Math.ceil(cols / stripsPerPanel) : 0;
   const rows = fullRows + (extraPanels > 0 ? 1 : 0);
   const count = fullRows * cols + extraPanels;

@@ -44,6 +44,7 @@ test("TechStone 1,20 × 0,60: emendas horizontais a cada 1,20 m", () => {
   assert.deepEqual(plano(TS_PEQUENA, 4, 2.7).horizontalSeamsM, [1.2, 2.4]);
   assert.deepEqual(plano(TS_PEQUENA, 4, 2.45).horizontalSeamsM, [1.2]); // 5 cm acima de 2,40 cabe na folga
   assert.deepEqual(plano(TS_PEQUENA, 4, 3.2).horizontalSeamsM, [1.2, 2.4]);
+  assert.equal(plano(TS_PEQUENA, 4, 2.7).sheets, 16); // 7 × 2 inteiras + faixa de 0,30 m: 4 tiras por placa → 2 placas
 });
 
 test("a folga vale só para medida estimada pela IA; a do cliente é exata", () => {

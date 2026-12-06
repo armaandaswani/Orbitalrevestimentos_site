@@ -152,6 +152,11 @@ export interface Zone {
   // Último texto escrito pela IA para esta área: se instruction ainda é igual a
   // ele, uma nova análise pode substituí-lo; se o cliente editou, fica o dele.
   aiText?: string;
+  // Medidas e superfície que a IA de análise estimou na foto (dono, 05/12/2026): só para o render
+  // contar placas e emendas. Nunca viram width/height, que vão ao consultor como metragem medida.
+  aiW?: number | null;
+  aiH?: number | null;
+  aiSuperficie?: string | null;
 }
 
 interface SimPrefill {
@@ -182,6 +187,18 @@ const nadaParaAssinar = () => () => {};
 export function parseDim(v: string): number | null {
   const n = parseFloat(v.replace(",", "."));
   return isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * Medidas da área para o render contar placas e emendas: as do cliente quando ele digitou as duas;
+ * senão as que a IA de análise estimou na foto (marcadas como estimadas: o servidor dá folga na altura).
+ */
+function medidasParaRender(z: Zone): { wallWidthM?: number; wallHeightM?: number; estimated?: boolean; surface: string } {
+  const surface = z.surface === "teto" || z.aiSuperficie === "teto" ? "teto" : "parede";
+  const w = parseDim(z.width), h = parseDim(z.height);
+  if (w && h) return { wallWidthM: w, wallHeightM: h, surface };
+  if (z.aiW && z.aiH) return { wallWidthM: z.aiW, wallHeightM: z.aiH, estimated: true, surface };
+  return { wallWidthM: w ?? undefined, wallHeightM: h ?? undefined, surface };
 }
 
 function fileToDataUrl(file: File): Promise<string> {
@@ -1526,17 +1543,20 @@ export default function VisualizadorWizard() {
           })),
         }),
       });
-      const j = (await res.json().catch(() => null)) as { areas?: { id: string; descricao: string }[]; manter?: string; error?: string } | null;
+      const j = (await res.json().catch(() => null)) as { areas?: { id: string; descricao: string; superficie?: string; larguraM?: number | null; alturaM?: number | null }[]; manter?: string; error?: string } | null;
       if (!res.ok || !j?.areas) {
         setAnalysis({ status: "error", sig, error: j?.error || "Não consegui analisar a foto agora. Descreva a área no campo de texto." });
         return;
       }
-      const byId = new Map(j.areas.map((a) => [a.id, a.descricao]));
+      const byId = new Map(j.areas.map((a) => [a.id, a]));
       setZones((prev) => prev.map((z) => {
-        const d = byId.get(z.id);
-        if (!d) return z;
+        const a = byId.get(z.id);
+        if (!a) return z;
+        const est = { aiW: a.larguraM ?? null, aiH: a.alturaM ?? null, aiSuperficie: a.superficie ?? null };
+        const d = a.descricao;
+        if (!d) return { ...z, ...est };
         const editedByClient = !!z.instruction.trim() && z.instruction !== z.aiText;
-        return editedByClient ? { ...z, aiText: d } : { ...z, instruction: d, aiText: d };
+        return editedByClient ? { ...z, ...est, aiText: d } : { ...z, ...est, instruction: d, aiText: d };
       }));
       if (j.manter) {
         setKeepText((cur) => (!cur.trim() || cur === aiKeepRef.current ? j.manter! : cur));
@@ -1676,8 +1696,7 @@ export default function VisualizadorWizard() {
               productId: z.productId,
               description: areaForZone(z) || "a parede principal, de frente para a câmera",
               referenceUrl: productById(z.productId)?.render_texture_path?.trim() || productById(z.productId)?.image_path || undefined,
-              wallWidthM: parseDim(z.width) ?? undefined,
-              wallHeightM: parseDim(z.height) ?? undefined,
+              ...medidasParaRender(z),
             })),
           }),
         }).catch(() => null);
@@ -1801,8 +1820,7 @@ export default function VisualizadorWizard() {
         const reqBody = JSON.stringify({
           photo: base, productId: prod.id, referenceUrl: prod.render_texture_path?.trim() || prod.image_path,
           finish: FINISH_BY_LINE[prod.linha],
-          wallWidthM: parseDim(z.width) ?? undefined,
-          wallHeightM: parseDim(z.height) ?? undefined,
+          ...medidasParaRender(z),
           applicationArea: areaForZone(z),
           rect: z.rect ?? undefined,
           maskImage: maskImage ?? undefined,
