@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   EmptyState, KpiCard, PageHeader, Spinner, StatusBadge,
   btnGhost, btnPrimary, cardCls, inputCls,
 } from "./ui";
 import EmailDiagnostico from "./EmailDiagnostico";
+import { copiarTexto } from "./copiar";
 
 /**
  * Agenda — reuniões de todos os representantes + agenda pessoal do admin, num
@@ -208,7 +209,8 @@ function CartaoEvento({ e }: { e: AdminEvent }) {
 function AssinarGoogle() {
   const [url, setUrl] = useState("");
   const [aberto, setAberto] = useState(false);
-  const [copiado, setCopiado] = useState(false);
+  const [copiado, setCopiado] = useState<"ok" | "a-mao" | null>(null);
+  const campo = useRef<HTMLInputElement>(null);
 
   async function mostrar() {
     setAberto(true);
@@ -217,11 +219,10 @@ function AssinarGoogle() {
     if (res.ok) setUrl((await res.json()).url);
   }
   async function copiar() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiado(true);
-      setTimeout(() => setCopiado(false), 2000);
-    } catch { /* o campo continua selecionável */ }
+    if (await copiarTexto(url, campo.current)) {
+      setCopiado("ok");
+      setTimeout(() => setCopiado(null), 2000);
+    } else setCopiado("a-mao");
   }
 
   return (
@@ -236,9 +237,10 @@ function AssinarGoogle() {
       {aberto && (
         <div className="mt-4">
           <div className="flex flex-col sm:flex-row gap-2">
-            <input readOnly value={url || "Carregando…"} onFocus={(ev) => ev.currentTarget.select()} className={`${inputCls} w-full font-mono text-[11px]`} aria-label="Link da agenda" />
-            <button type="button" onClick={copiar} disabled={!url} className={`${btnPrimary} w-full sm:w-auto whitespace-nowrap`}>{copiado ? "Copiado ✓" : "Copiar link"}</button>
+            <input ref={campo} readOnly value={url || "Carregando…"} onFocus={(ev) => ev.currentTarget.select()} className={`${inputCls} w-full font-mono text-[11px]`} aria-label="Link da agenda" />
+            <button type="button" onClick={copiar} disabled={!url} className={`${btnPrimary} w-full sm:w-auto whitespace-nowrap`}>{copiado === "ok" ? "Copiado ✓" : "Copiar link"}</button>
           </div>
+          {copiado === "a-mao" && <p role="status" className="mt-2 text-xs text-[#9a3412]">Este navegador não deixou copiar sozinho. O link já está selecionado: copie à mão (⌘C no Mac; no celular, toque e segure → Copiar).</p>}
           <ol className="mt-3 text-xs text-[#43474e] list-decimal pl-5 space-y-1">
             <li>No computador, abra o Google Agenda com a conta orbitalrevestimentos@gmail.com.</li>
             <li>Na lateral, em <strong>Outras agendas</strong>, clique em <strong>+</strong> e depois em <strong>Do URL</strong>.</li>
