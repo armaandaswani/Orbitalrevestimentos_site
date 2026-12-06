@@ -133,7 +133,8 @@ test("Brevo: corpo do envio com nome, resposta, texto e List-Unsubscribe", async
   assert.equal(c.headers["List-Unsubscribe"], "<https://s>");
   const semNome = corpoBrevo({ from: "a@b.com", to: "c@d.com", replyTo: "e@f.com", subject: "", html: "", text: "" });
   assert.deepEqual(semNome.to, [{ email: "c@d.com" }]);
-  assert.ok(!("headers" in semNome));
+  // Sem cabeçalho nosso, vai o List-Unsubscribe vazio: o Brevo não põe o dele e some a faixa de lista.
+  assert.equal(semNome.headers["List-Unsubscribe"], "");
 });
 
 test("Brevo: sucesso devolve o messageId; limite e cota param sem virar falha", async () => {

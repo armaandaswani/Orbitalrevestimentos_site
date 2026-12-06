@@ -46,6 +46,15 @@ export function separaRemetente(from: string): { name?: string; email: string } 
   return m ? { ...(m[1] ? { name: m[1].slice(0, 70) } : {}), email: m[2] } : { email: from.trim() };
 }
 
+/**
+ * O Brevo põe um List-Unsubscribe próprio quando o envio não traz nenhum, e o
+ * Mail/Gmail mostram a faixa "lista de e-mails / Descadastrar". O dono não quer
+ * a faixa (05/12/2026): mandamos o cabeçalho vazio, o Brevo mantém o nosso e o
+ * cliente de e-mail não acha link para mostrar. Testado no Mail em 05/12.
+ * A saída da lista continua no link "Sair da lista" do rodapé.
+ */
+export const SEM_FAIXA_DE_LISTA = { "List-Unsubscribe": "" } as const;
+
 export function corpoBrevo(m: Mensagem) {
   return {
     sender: separaRemetente(m.from),
@@ -54,7 +63,7 @@ export function corpoBrevo(m: Mensagem) {
     subject: m.subject,
     htmlContent: m.html,
     textContent: m.text,
-    ...(m.headers && Object.keys(m.headers).length ? { headers: m.headers } : {}),
+    headers: { ...SEM_FAIXA_DE_LISTA, ...(m.headers ?? {}) },
   };
 }
 
