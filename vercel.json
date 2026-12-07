@@ -10,7 +10,7 @@
     },
     {
       "path": "/api/cron/emails-arquitetos",
-      "schedule": "0 14 * * *"
+      "schedule": "0 14-21 * * *"
     },
     {
       "path": "/api/cron/client-emails",
