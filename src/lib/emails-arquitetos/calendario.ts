@@ -6,8 +6,8 @@
  * aprova mais). Os envios do mês começam no dia 6.
  *
  * Dias (dono, 07/12/2026): segunda a sábado, 10h em Manaus (14h UTC), em fluxo
- * contínuo (agendaFluxo, no fim do arquivo). Domingo, feriado e recesso não
- * mandam nada, nem continuação. Substitui terça e quinta (02–06/12/2026), que
+ * contínuo (agendaFluxo, no fim do arquivo). Domingo, feriado, 24/12 e a virada
+ * do ano (31/12 e 1/1) não mandam nada, nem continuação. Substitui terça e quinta (02–06/12/2026), que
  * deixava dias da cota parados.
  *
  * Tudo aqui é puro (sem banco), para testar com `node --test`.
@@ -85,19 +85,28 @@ export function feriados(ano: number): Set<string> {
   return s;
 }
 
-/** Recesso de fim de ano: de 20/12 a 5/1 ninguém lê e-mail de fornecedor. */
+/**
+ * Virada do ano (31/12 e 1/1): nada sai, e nenhum e-mail atravessa o ano (o
+ * e-mail que não termina antes fica para o ciclo novo). Dono, 07/12/2026:
+ * substitui o recesso de 20/12 a 5/1, que parava a jornada por duas semanas.
+ */
 export function emRecesso(diaIso: string): boolean {
   const [, m, d] = diaIso.split("-").map(Number);
-  return (m === 12 && d >= 20) || (m === 1 && d <= 5);
+  return (m === 12 && d === 31) || (m === 1 && d === 1);
+}
+
+/** Vésperas sem envio (dono, 07/12/2026): 24/12, além de 8 e 25/12 (feriados) e da virada. */
+function vesperaSemEnvio(diaIso: string): boolean {
+  return diaIso.slice(5) === "12-24";
 }
 
 /**
  * Dia em que a campanha não manda nada, nem continuação: domingo (dono,
- * 07/12/2026: "jamais num domingo"), feriado ou recesso.
+ * 07/12/2026: "jamais num domingo"), feriado, 24/12 ou a virada do ano.
  */
 export function diaSemEnvio(diaIso: string): boolean {
   if (new Date(`${diaIso}T00:00:00Z`).getUTCDay() === 0) return true;
-  return feriados(Number(diaIso.slice(0, 4))).has(diaIso) || emRecesso(diaIso);
+  return feriados(Number(diaIso.slice(0, 4))).has(diaIso) || vesperaSemEnvio(diaIso) || emRecesso(diaIso);
 }
 
 /** "2027-01-07" → "qui., 7 de jan." (para a revisão do dono). */
@@ -114,11 +123,11 @@ export function nomeDoMes(mes: string): string {
 
 /**
  * Fluxo contínuo (proposta de 07/12/2026, pedido do dono): todo dia de segunda
- * a sábado, fora de feriado e recesso, sai a cota inteira. Um e-mail começa no
+ * a sábado, fora de feriado, 24/12 e virada, sai a cota inteira. Um e-mail começa no
  * mesmo dia em que o anterior termina, com a sobra da cota; a lista vai sempre
  * na mesma ordem, então ninguém recebe dois no mesmo dia e todos recebem o
- * e-mail N antes do N+1. Um e-mail não começa se não termina antes do recesso:
- * fica para o primeiro dia depois dele.
+ * e-mail N antes do N+1. Um e-mail não começa se não termina antes da virada
+ * do ano: fica para o primeiro dia de envio depois dela.
  */
 export interface JanelaFluxo {
   inicio: string;

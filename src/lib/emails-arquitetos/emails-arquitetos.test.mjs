@@ -14,13 +14,16 @@ test("Páscoa e feriados móveis", () => {
   assert.ok(feriados(2026).has("2026-12-08"), "Conceição, padroeira de Manaus");
 });
 
-test("segunda a sábado, sem feriado e fora do recesso (dono, 07/12/2026)", () => {
+test("segunda a sábado, sem feriado, 24/12 nem virada (dono, 07/12/2026)", () => {
   assert.equal(diaSemEnvio("2026-12-10"), false); // quinta
   assert.equal(diaSemEnvio("2026-12-09"), false); // quarta: agora também sai
   assert.equal(diaSemEnvio("2026-12-12"), false); // sábado
   assert.equal(diaSemEnvio("2026-12-08"), true); // terça, feriado em Manaus
-  assert.equal(diaSemEnvio("2026-12-22"), true); // recesso
-  assert.ok(emRecesso("2027-01-05") && !emRecesso("2027-01-06"));
+  assert.equal(diaSemEnvio("2026-12-22"), false); // terça: o recesso de 20/12 a 5/1 saiu
+  assert.equal(diaSemEnvio("2026-12-24"), true); // véspera de Natal
+  assert.equal(diaSemEnvio("2026-12-31"), true); // virada
+  assert.equal(diaSemEnvio("2027-01-02"), false); // sábado: o e-mail forte do ano
+  assert.ok(emRecesso("2026-12-31") && emRecesso("2027-01-01") && !emRecesso("2026-12-30") && !emRecesso("2027-01-02"));
 });
 
 test("janeiro/2027: os 8 e-mails que faltam da jornada (ordem 5 a 12) saem de 6/1 a 27/1", () => {
@@ -37,7 +40,8 @@ test("janeiro/2027: os 8 e-mails que faltam da jornada (ordem 5 a 12) saem de 6/
 
 test("feriado e recesso não mandam nada, nem continuação", async () => {
   const { diaSemEnvio } = await import("./calendario.ts");
-  assert.ok(diaSemEnvio("2026-12-08") && diaSemEnvio("2026-12-25") && diaSemEnvio("2026-12-21"));
+  assert.ok(diaSemEnvio("2026-12-08") && diaSemEnvio("2026-12-25") && diaSemEnvio("2026-12-24") && diaSemEnvio("2027-01-01"));
+  assert.ok(!diaSemEnvio("2026-12-21") && !diaSemEnvio("2027-01-04"));
   assert.ok(!diaSemEnvio("2026-12-07") && !diaSemEnvio("2026-12-09"));
 });
 
@@ -287,8 +291,8 @@ test("fluxo contínuo de dezembro/2026: 646 pessoas, 280 por dia, começando em 
     { inicio: "2026-12-14", fim: "2026-12-16" },
     { inicio: "2026-12-16", fim: "2026-12-19" },
   ]);
-  // O 5º não cabe antes do recesso (20/12–5/1): começa em 6/1.
-  assert.equal(ag[4].inicio, "2027-01-06");
+  // Sem o recesso de 20/12 a 5/1 (dono, 07/12/2026), o 5º sai em 19/12, antes da virada.
+  assert.deepEqual(ag[4], { inicio: "2026-12-19", fim: "2026-12-22" });
 });
 
 test("simulação dia a dia do fluxo: sem domingo/feriado/recesso, cota, ordem e um por pessoa por dia", async () => {
@@ -342,7 +346,7 @@ test("simulação dia a dia do fluxo: sem domingo/feriado/recesso, cota, ordem e
     for (const j of ag) {
       for (let dd = j.inicio; dd <= j.fim; ) {
         const [, m, dia] = dd.split("-").map(Number);
-        assert.ok(!((m === 12 && dia >= 20) || (m === 1 && dia <= 5)), `item ${j.inicio}→${j.fim} atravessa o recesso`);
+        assert.ok(!((m === 12 && dia === 31) || (m === 1 && dia === 1)), `item ${j.inicio}→${j.fim} atravessa a virada`);
         const dt = new Date(`${dd}T00:00:00Z`);
         dt.setUTCDate(dt.getUTCDate() + 1);
         dd = dt.toISOString().slice(0, 10);

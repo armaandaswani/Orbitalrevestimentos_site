@@ -196,23 +196,48 @@ export function enviadorResend(resend: Resend, pausaMs = 600): Enviador {
 /** Envios juntos no Brevo: rápido o bastante para 300 por dia e longe do limite da API. A Resend vai com 1. */
 export const EM_PARALELO = 5;
 
+/** O dia `hoje` de Manaus (UTC-4) em UTC: [00h, 24h) de Manaus. */
+export function janelaDoDia(hoje: string): { de: string; ate: string } {
+  const de = new Date(`${hoje}T04:00:00.000Z`);
+  return { de: de.toISOString(), ate: new Date(de.getTime() + 86400e3).toISOString() };
+}
+
+/**
+ * O que já saiu hoje, lido do banco e não da memória da rodada: quem recebeu,
+ * quanto da cota já foi e se um e-mail novo já começou. Assim um 2º disparo no
+ * mesmo dia (cron + comando manual, ou o cron repetido) não passa da cota nem
+ * manda dois e-mails à mesma pessoa no dia (07/12/2026).
+ */
+export async function jaSaiuHoje(db: SupabaseClient, hoje: string): Promise<{ receberam: Set<string>; usados: number; comecou: boolean }> {
+  const { de, ate } = janelaDoDia(hoje);
+  const { data: env, error: e1 } = await db.from("arq_email_envios").select("email").eq("status", "enviado").gte("enviado_em", de).lt("enviado_em", ate);
+  if (e1) throw new Error(e1.message);
+  const { data: res, error: e2 } = await db.from("arq_email_envios").select("fila_id").gte("created_at", de).lt("created_at", ate).limit(1);
+  if (e2) throw new Error(e2.message);
+  const lista = (env ?? []) as { email: string }[];
+  return { receberam: new Set(lista.map((r) => r.email.toLowerCase())), usados: lista.length, comecou: (res ?? []).length > 0 };
+}
+
 /**
  * Envia a parte de hoje (ver ./cota.ts): termina o e-mail que já começou e,
  * se sobrar cota, começa o próximo que chegou. Na primeira vez reserva cada
  * destinatário numa linha de arq_email_envios ("reservado"); ninguém recebe
  * duas vezes se o cron rodar de novo. Limite do provedor: para e continua amanhã.
  */
-export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota = cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA), paralelo = EM_PARALELO) {
-  // Feriado e recesso: nem o e-mail do dia nem a continuação de um que já começou (dono, 06/12/2026).
+export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota = cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA), paralelo = EM_PARALELO, agora: () => Date = () => new Date()) {
+  // Domingo, feriado, 24/12 e virada: nem o e-mail do dia nem a continuação de um que já começou (dono, 06 e 07/12/2026).
   if (diaSemEnvio(hoje)) return { enviado: false, motivo: "feriado ou recesso" } as const;
   const feitos: Exclude<Awaited<ReturnType<typeof enviarItem>>, { motivo: string }>[] = [];
-  let resta = cota;
-  const vistos = new Set<string>();
   // Quem já recebeu hoje não recebe outro no mesmo dia (dono, 07/12/2026); e só um e-mail novo começa por dia.
-  const receberamHoje = new Set<string>();
-  let comecouHoje = false;
+  // Vem do banco: um 2º disparo no mesmo dia continua de onde o 1º parou.
+  const antes = await jaSaiuHoje(db, hoje);
+  const receberamHoje = antes.receberam;
+  let comecouHoje = antes.comecou;
+  let resta = cota - antes.usados;
+  if (resta <= 0) return { enviado: false, motivo: "cota de hoje já usada" } as const;
+  const vistos = new Set<string>();
   while (resta > 0) {
-    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos, paralelo, receberamHoje, !comecouHoje, cota);
+    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos, paralelo, receberamHoje, !comecouHoje, cota, agora);
     if ("motivo" in r) {
       if (!feitos.length) return r;
       break;
@@ -236,7 +261,7 @@ export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo:
   };
 }
 
-async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>, paralelo: number, receberamHoje: Set<string>, podeComecar: boolean, cotaDia: number) {
+async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>, paralelo: number, receberamHoje: Set<string>, podeComecar: boolean, cotaDia: number, agora: () => Date) {
   const { data: candidatos, error } = await db
     .from("arq_email_fila")
     .select("*")
@@ -260,7 +285,8 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
     await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
     const { error: eR } = await db
       .from("arq_email_envios")
-      .upsert(lista.map((c) => ({ fila_id: it.id, email: c.email, nome: c.nome })), { onConflict: "fila_id,email", ignoreDuplicates: true });
+      // created_at marca o dia em que o e-mail começou (ver jaSaiuHoje).
+      .upsert(lista.map((c) => ({ fila_id: it.id, email: c.email, nome: c.nome, created_at: agora().toISOString() })), { onConflict: "fila_id,email", ignoreDuplicates: true });
     if (eR) throw new Error(eR.message);
   }
 
@@ -313,7 +339,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
           ok++;
           receberamHoje.add(c.email.toLowerCase());
           // resend_id guarda o id do provedor da vez (Brevo: messageId).
-          return db.from("arq_email_envios").update({ status: "enviado", resend_id: r.id, enviado_em: new Date().toISOString() }).eq("fila_id", it.id).eq("email", c.email);
+          return db.from("arq_email_envios").update({ status: "enviado", resend_id: r.id, enviado_em: agora().toISOString() }).eq("fila_id", it.id).eq("email", c.email);
         }
         falhas++;
         return db.from("arq_email_envios").update({ status: "falhou", erro: r.erro ?? "resposta incompleta" }).eq("fila_id", it.id).eq("email", c.email);
@@ -331,7 +357,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
   const status = faltam ? "enviando" : enviados === 0 && it.falhas + falhas > 0 ? "falhou" : "enviado";
   await db
     .from("arq_email_fila")
-    .update({ status, enviados, falhas: it.falhas + falhas, ...(faltam ? {} : { enviado_em: new Date().toISOString() }) })
+    .update({ status, enviados, falhas: it.falhas + falhas, ...(faltam ? {} : { enviado_em: agora().toISOString() }) })
     .eq("id", it.id);
   return { enviado: ok > 0, assunto: it.assunto, ok, falhas, faltam: faltam ?? 0, cota, parouNaCota, erroConta, comecou };
 }

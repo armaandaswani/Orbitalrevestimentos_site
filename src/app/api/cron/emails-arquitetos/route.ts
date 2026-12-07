@@ -5,7 +5,7 @@
  * - Dia 4: lembrete, se o mês ainda não foi aprovado.
  * - Segunda a sábado (fluxo contínuo, 07/12/2026): termina o e-mail que está
  *   saindo e a sobra da cota começa o próximo, só com o mês aprovado pelo dono.
- *   Domingo, feriado e recesso não mandam nada.
+ *   Domingo, feriado, 24/12 e a virada do ano (31/12 e 1/1) não mandam nada.
  *
  * Substitui /api/cron/weekly-campaign (aprovação semanal que nunca saía).
  */

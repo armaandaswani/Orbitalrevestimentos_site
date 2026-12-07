@@ -19,7 +19,7 @@ if (!/^\d{4}-\d{2}$/.test(mes ?? '') || !/^\d{4}-\d{2}-\d{2}$/.test(aPartirDe ??
   process.exit(2);
 }
 const q = (s) => `$q$${s}$q$`;
-const datas = agendaFluxo({ aPartirDe, itens: JORNADA.length, pessoas, cota: 280 })
+const datas = agendaFluxo({ aPartirDe, itens: JORNADA.length, pessoas, cota: 295 })
   .map((j) => j.inicio)
   .filter((d) => d.startsWith(mes));
 const emails = [...JORNADA].sort((a, b) => a.ordem - b.ordem).slice(0, datas.length);
