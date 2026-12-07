@@ -161,11 +161,11 @@ test("links assinados: sair e útil", () => {
   assert.ok(utilSim.includes(`t=${assina(s, "util", "f1", "ana@x.com")}`));
 });
 
-test("cota do dia: Brevo 280 (teto 300), Resend 60 (teto 100)", async () => {
+test("cota do dia: Brevo 295 (teto 300), Resend 60 (teto 100)", async () => {
   const { cotaDoDia } = await import("./cota.ts");
-  assert.equal(cotaDoDia(undefined), 280);
-  assert.equal(cotaDoDia("abc", "brevo"), 280);
-  assert.equal(cotaDoDia("0"), 280);
+  assert.equal(cotaDoDia(undefined), 295);
+  assert.equal(cotaDoDia("abc", "brevo"), 295);
+  assert.equal(cotaDoDia("0"), 295);
   assert.equal(cotaDoDia("500"), 300);
   assert.equal(cotaDoDia(undefined, "resend"), 60);
   assert.equal(cotaDoDia("40", "resend"), 40);

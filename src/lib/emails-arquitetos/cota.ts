@@ -1,6 +1,6 @@
 /**
  * Cota diária dos e-mails aos arquitetos. Desde 04/12/2026 a campanha sai pelo
- * Brevo grátis (300 por dia, só dela): padrão 280, com folga para o teste do
+ * Brevo grátis (300 por dia, só dela): padrão 295 desde 07/12/2026 (dono; antes 280), com folga para o teste do
  * dono. Sem BREVO_API_KEY ela volta para a Resend grátis, cujos 100 por dia
  * são de TODOS os e-mails do sistema: aí o padrão é 60. Quando a lista passa
  * da cota, o mesmo e-mail continua nos dias seguintes até chegar a todos, e o
@@ -8,7 +8,7 @@
  */
 export type Provedor = "brevo" | "resend";
 export const COTA: Record<Provedor, { padrao: number; teto: number }> = {
-  brevo: { padrao: 280, teto: 300 },
+  brevo: { padrao: 295, teto: 300 },
   resend: { padrao: 60, teto: 100 },
 };
 /** Item que ficou na fila sem sair (mês não aprovado, cron fora) não sai atrasado depois disso. */
