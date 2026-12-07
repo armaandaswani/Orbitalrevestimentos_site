@@ -212,7 +212,7 @@ export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo:
   const receberamHoje = new Set<string>();
   let comecouHoje = false;
   while (resta > 0) {
-    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos, paralelo, receberamHoje, !comecouHoje);
+    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos, paralelo, receberamHoje, !comecouHoje, cota);
     if ("motivo" in r) {
       if (!feitos.length) return r;
       break;
@@ -236,7 +236,7 @@ export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo:
   };
 }
 
-async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>, paralelo: number, receberamHoje: Set<string>, podeComecar: boolean) {
+async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>, paralelo: number, receberamHoje: Set<string>, podeComecar: boolean, cotaDia: number) {
   const { data: candidatos, error } = await db
     .from("arq_email_fila")
     .select("*")
@@ -254,8 +254,9 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
     if (!podeComecar) return { enviado: false, motivo: "um e-mail novo por dia" } as const;
     const lista = await destinatarios(db);
     // Não começa um e-mail que o recesso cortaria ao meio: fica para depois dele.
-    const hojeCabe = Math.max(0, cota - receberamHoje.size);
-    if (!cabeAntesDoRecesso(hoje, lista.length, hojeCabe, cota)) return { enviado: false, motivo: "não termina antes do recesso" } as const;
+    // cota = sobra de hoje; cotaDia = cota cheia dos próximos dias.
+    const hojeCabe = Math.min(cota, Math.max(0, lista.length - receberamHoje.size));
+    if (!cabeAntesDoRecesso(hoje, lista.length, hojeCabe, cotaDia)) return { enviado: false, motivo: "não termina antes do recesso" } as const;
     await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
     const { error: eR } = await db
       .from("arq_email_envios")
