@@ -37,7 +37,7 @@ async function tela(mes: Mes, aviso = ""): Promise<Response> {
   return pagina(
     `E-mails de ${nomeDoMes(mes.mes)}`,
     `<h1>E-mails aos arquitetos de ${nomeDoMes(mes.mes)}</h1>${aviso}${status}<table>${linhas}</table>
-     <p style="font-size:13px;color:#74777f">Saem de segunda a sábado, às 10h de Manaus, um atrás do outro; domingo, feriado e recesso não mandam nada. A data é quando o e-mail começa a sair. Um e-mail tirado da fila volta para a jornada no mês seguinte.</p>`,
+     <p style="font-size:13px;color:#74777f">Saem de segunda a sábado, às 10h de Manaus, um atrás do outro; domingo, feriado, 24/12 e a virada do ano (31/12 e 1/1) não mandam nada. A data é quando o e-mail começa a sair. Um e-mail tirado da fila volta para a jornada no mês seguinte.</p>`,
   );
 }
 

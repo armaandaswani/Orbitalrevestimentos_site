@@ -126,7 +126,7 @@ export function htmlRevisao(m: Mes, itens: ItemFila[], destinatarios: number, fa
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;"><tr><td style="padding:28px 30px;">
 <p style="margin:0 0 6px;font:11px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#2347A0;font-weight:700;">E-mails aos arquitetos · ${nome}</p>
 <h1 style="margin:0 0 14px;font:normal 24px Georgia,serif;color:#0B1F45;">${ativos.length} e-mails na fila, para ${destinatarios} pessoas</h1>
-<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem de segunda a sábado, às 10h, um atrás do outro: quando um termina de chegar a todos, o próximo começa. Domingo, feriado e recesso não mandam nada. Nada sai sem a sua aprovação. Para tirar um e-mail, abra a revisão.</p>
+<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem de segunda a sábado, às 10h, um atrás do outro: quando um termina de chegar a todos, o próximo começa. Domingo, feriado, 24/12 e a virada do ano (31/12 e 1/1) não mandam nada. Nada sai sem a sua aprovação. Para tirar um e-mail, abra a revisão.</p>
 ${aviso}
 <p style="margin:0 0 22px;"><a href="${linkRevisao(m)}" style="display:inline-block;background:#0B1F45;color:#fff;text-decoration:none;padding:13px 22px;font:700 13px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;">Revisar e aprovar o mês</a></p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhas}</table>
@@ -278,7 +278,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
   if (comecou) {
     if (!podeComecar) return { enviado: false, motivo: "um e-mail novo por dia" } as const;
     const lista = await destinatarios(db);
-    // Não começa um e-mail que o recesso cortaria ao meio: fica para depois dele.
+    // Não começa um e-mail que a virada do ano cortaria ao meio: fica para depois dela.
     // cota = sobra de hoje; cotaDia = cota cheia dos próximos dias.
     const hojeCabe = Math.min(cota, Math.max(0, lista.length - receberamHoje.size));
     if (!cabeAntesDoRecesso(hoje, lista.length, hojeCabe, cotaDia)) return { enviado: false, motivo: "não termina antes do recesso" } as const;

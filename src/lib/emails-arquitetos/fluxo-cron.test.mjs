@@ -155,3 +155,12 @@ test("1º disparo parado no meio: o 2º do mesmo dia completa só até a cota e 
   assert.ok([...vezes.values()].every((n) => n === 1));
   assert.equal(tabelas.arq_email_fila.find((i) => i.id === "b").status, "na_fila", "nada novo começa no 2º disparo");
 });
+
+test("aviso: um e-mail de dezembro que escorregou para depois da virada sai em 2/1 antes do e-mail forte", async () => {
+  // Comportamento do itemDaVez (o mais antigo primeiro). Se dezembro atrasar um dia, o 8º fica para 2/1
+  // e passa na frente do e-mail forte; ao montar o forte, conferir e reordenar se for o caso.
+  const tabelas = { arq_email_meses: mesAprovado, arq_email_fila: [item("oitavo", "2026-12-28"), item("forte", "2027-01-02")], aniversarios: pessoas(646) };
+  const db = bancoFalso(tabelas);
+  const r = await enviarDoDia(db, async () => ({ id: "x" }), "s", "2027-01-02", "o@ex.com.br", 295, 5, () => new Date("2027-01-02T14:00:00Z"));
+  assert.equal(r.assunto, "oitavo");
+});
