@@ -153,6 +153,37 @@ function Galeria({ lista, verTamanho, parado, setParado, ultimaAcaoRef }: {
   const arrastou = useRef(false);
   const focarAtivo = useRef(false);
   const zoomAnterior = useRef(-1);
+  const controles = useRef<HTMLDivElement>(null);
+
+  // Auditoria 04/12 (A3): no celular o balão do chat (bottom-6, 56 px) cobria a seta
+  // "Próxima ideia". Enquanto os controles passam pela faixa de baixo da tela (96 px),
+  // o <html> ganha data-ideias-sob-chat e o globals.css apaga o balão (só no celular,
+  // nunca com a conversa aberta). Sem trabalho por quadro: o observador olha só essa
+  // faixa e é refeito quando a altura da janela muda.
+  useEffect(() => {
+    const el = controles.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const html = document.documentElement;
+    let obs: IntersectionObserver | null = null;
+    let altura = 0;
+    const montar = () => {
+      if (window.innerHeight === altura) return;
+      altura = window.innerHeight;
+      obs?.disconnect();
+      obs = new IntersectionObserver(
+        ([e]) => html.toggleAttribute("data-ideias-sob-chat", e.isIntersecting),
+        { rootMargin: `-${Math.max(0, altura - 96)}px 0px 0px 0px` },
+      );
+      obs.observe(el);
+    };
+    montar();
+    window.addEventListener("resize", montar);
+    return () => {
+      window.removeEventListener("resize", montar);
+      obs?.disconnect();
+      html.removeAttribute("data-ideias-sob-chat");
+    };
+  }, []);
 
   const pausar = useCallback((motivo: Motivo, valor: boolean) =>
     setPausas((p) => (p[motivo] === valor ? p : { ...p, [motivo]: valor })), []);
@@ -352,7 +383,7 @@ function Galeria({ lista, verTamanho, parado, setParado, ultimaAcaoRef }: {
           Ver este tamanho
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden className="mv-seta"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
         </button>
-        <div className="flex items-center gap-2 md:col-start-2 md:row-start-1 md:row-span-2 md:self-end">
+        <div ref={controles} className="flex items-center gap-2 md:col-start-2 md:row-start-1 md:row-span-2 md:self-end">
           {!reduzido && n > 1 && (
             <button type="button" onClick={() => { ultimaAcaoRef.current = agora(); setParado((p) => !p); }}
               className="min-h-11 min-w-[5.25rem] px-2 text-right text-legenda font-semibold text-[#22201C] underline-offset-4 decoration-[#22201C]/40 hover:underline cursor-pointer">

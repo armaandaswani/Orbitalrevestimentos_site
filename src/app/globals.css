@@ -2972,3 +2972,17 @@ html:has([data-barra-catalogo]):has(header[data-site][data-oculto="1"]) .ds-sob-
   .viz-analisando, .viz-liberar-seta { animation: none; }
   .viz-analisando-giro { animation-duration: 2.4s; }
 }
+
+/* Ideias da TechStone no celular (auditoria 04/12, A3): enquanto os controles
+   passam pela faixa de baixo da tela, o Ideias.tsx põe data-ideias-sob-chat no
+   <html> e o balão do chat apaga, porque cobria a seta "Próxima ideia". Mesmo
+   jeito do Resultado do Visualizador: só opacity e visibility, e com a conversa
+   aberta nada some. */
+@media (max-width: 767.98px) {
+  html[data-ideias-sob-chat] [data-chat-flutuante]:not([data-chat-aberto]) { opacity: 0; visibility: hidden; }
+}
+@media (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
+  html[data-ideias-sob-chat] [data-chat-flutuante]:not([data-chat-aberto]) {
+    transition: translate var(--mv-base) var(--mv-chegada), opacity var(--mv-base) var(--mv-chegada), visibility 0s linear var(--mv-base);
+  }
+}
