@@ -13,8 +13,8 @@ export default function AvisoProdutos({ onTentarDeNovo, compacto = false }: {
   return (
     <div role="status" data-aviso-produtos
       className={`flex flex-col items-start gap-3 border border-[#e2e2e2] bg-white ${compacto ? "p-4" : "p-6 lg:p-8"}`}>
-      <p className={`font-serif text-[#0B1F45] ${compacto ? "text-lg" : "text-xl lg:text-2xl"}`}>Os modelos não carregaram agora.</p>
-      <p className="text-[#43474e] text-sm">Costuma ser rápido. Tente de novo em instantes.</p>
+      <p className={`font-serif text-[#0B1F45] ${compacto ? "text-lg" : "text-xl lg:text-2xl"}`}>Os modelos não carregaram desta vez 😅</p>
+      <p className="text-[#43474e] text-sm">Costuma voltar em segundos.</p>
       <button type="button" onClick={onTentarDeNovo}
         className="inline-flex min-h-11 items-center font-semibold text-[#0B1F45] underline underline-offset-4 cursor-pointer">
         Tentar de novo

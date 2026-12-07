@@ -314,6 +314,7 @@ function SimuladorInner() {
     return () => { vivo = false; };
   }, [tentativa]);
   const tentarDeNovoProdutos = () => { setLoadingProducts(true); setTentativa((t) => t + 1); };
+  const avisoProdutosNoTopo = erroProdutos && !loadingProducts && !!(searchParams.get("produto") || searchParams.get("ms"));
 
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedSpace, setSelectedSpace] = useState<Space | null>(null);
@@ -1792,6 +1793,12 @@ function SimuladorInner() {
             ))}
           </div>
 
+          {/* Link com ?produto= ou ms= e a API fora do ar: o aviso vem logo no topo, porque o
+              simulador não consegue preencher o que o link pedia (auditoria 04/12, A7). */}
+          {avisoProdutosNoTopo && (
+            <div className="mb-6"><AvisoProdutos compacto onTentarDeNovo={tentarDeNovoProdutos} /></div>
+          )}
+
           {/* Step content wrapper — used for scroll-into-view centering */}
           <div ref={stepCardRef} className="scroll-mt-6">
 
@@ -2026,7 +2033,7 @@ function SimuladorInner() {
                   <p className="text-[#43474e] text-[10px] tracking-[0.15em] uppercase font-bold mb-4">
                     Acabamentos {selectedLine}
                   </p>
-                  {erroProdutos && !loadingProducts ? (
+                  {erroProdutos && !loadingProducts && !avisoProdutosNoTopo ? (
                     <AvisoProdutos compacto onTentarDeNovo={tentarDeNovoProdutos} />
                   ) : loadingProducts ? (
                     <div className="flex items-center justify-center py-10">

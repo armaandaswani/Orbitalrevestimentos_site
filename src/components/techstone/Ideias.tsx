@@ -171,7 +171,7 @@ function Galeria({ lista, verTamanho, parado, setParado, ultimaAcaoRef }: {
       altura = window.innerHeight;
       obs?.disconnect();
       obs = new IntersectionObserver(
-        ([e]) => html.toggleAttribute("data-ideias-sob-chat", e.isIntersecting),
+        (entradas) => html.toggleAttribute("data-ideias-sob-chat", entradas[entradas.length - 1].isIntersecting),
         { rootMargin: `-${Math.max(0, altura - 96)}px 0px 0px 0px` },
       );
       obs.observe(el);
