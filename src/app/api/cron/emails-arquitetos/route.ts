@@ -3,8 +3,9 @@
  *
  * - A partir do dia 2: monta a fila do mês e manda a revisão ao dono (uma vez).
  * - Dia 4: lembrete, se o mês ainda não foi aprovado.
- * - Dia de envio (terça e quinta; feriado vai para o dia útil anterior): envia
- *   o e-mail do dia, só se o dono aprovou o mês. Feriado não manda nada.
+ * - Segunda a sábado (fluxo contínuo, 07/12/2026): termina o e-mail que está
+ *   saindo e a sobra da cota começa o próximo, só com o mês aprovado pelo dono.
+ *   Domingo, feriado e recesso não mandam nada.
  *
  * Substitui /api/cron/weekly-campaign (aprovação semanal que nunca saía).
  */

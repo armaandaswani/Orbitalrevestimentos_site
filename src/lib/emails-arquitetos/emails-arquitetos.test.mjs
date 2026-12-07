@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { datasDoMes, diaDeEnvio, feriados, pascoa, hojeEmManaus, emRecesso } from "./calendario.ts";
+import { agendaFluxo, diaSemEnvio, feriados, pascoa, hojeEmManaus, emRecesso } from "./calendario.ts";
 import { JORNADA, NOTA_TEMPO } from "./jornada.ts";
 import { renderEmail, renderTexto, saudacao, personaliza, linkComUtm } from "./render.ts";
 import { juntaDestinatarios } from "./destinatarios.ts";
@@ -14,24 +14,25 @@ test("Páscoa e feriados móveis", () => {
   assert.ok(feriados(2026).has("2026-12-08"), "Conceição, padroeira de Manaus");
 });
 
-test("só terça e quinta, sem feriado e fora do recesso", () => {
-  assert.equal(diaDeEnvio("2026-12-10"), true); // quinta
-  assert.equal(diaDeEnvio("2026-12-08"), false); // terça, feriado em Manaus
-  assert.equal(diaDeEnvio("2026-12-09"), false); // quarta
-  assert.equal(diaDeEnvio("2026-12-22"), false); // recesso
+test("segunda a sábado, sem feriado e fora do recesso (dono, 07/12/2026)", () => {
+  assert.equal(diaSemEnvio("2026-12-10"), false); // quinta
+  assert.equal(diaSemEnvio("2026-12-09"), false); // quarta: agora também sai
+  assert.equal(diaSemEnvio("2026-12-12"), false); // sábado
+  assert.equal(diaSemEnvio("2026-12-08"), true); // terça, feriado em Manaus
+  assert.equal(diaSemEnvio("2026-12-22"), true); // recesso
   assert.ok(emRecesso("2027-01-05") && !emRecesso("2027-01-06"));
 });
 
-test("datas de dezembro/2026 e janeiro/2027: feriado vai para o dia útil anterior", () => {
-  // Terça 8/12 é feriado (Conceição): o envio passa para segunda 7/12 (dono, 06/12/2026).
-  assert.deepEqual(datasDoMes("2026-12"), ["2026-12-07", "2026-12-10", "2026-12-15", "2026-12-17"]);
-  assert.deepEqual(datasDoMes("2027-01"), ["2027-01-07", "2027-01-12", "2027-01-14", "2027-01-19", "2027-01-21", "2027-01-26", "2027-01-28"]);
-  // Carnaval 2027: segunda, terça e quarta são feriado; a terça 9/2 não tem dia útil vizinho e fica sem envio.
-  assert.ok(!datasDoMes("2027-02").some((d) => d >= "2027-02-08" && d <= "2027-02-10"));
-  // Corpus Christi (quinta 27/5/2027) vira quarta 26/5.
-  assert.ok(datasDoMes("2027-05").includes("2027-05-26") && !datasDoMes("2027-05").includes("2027-05-27"));
-  // A troca respeita o início do mês de envio (dia 6).
-  assert.ok(!datasDoMes("2026-12", "2026-12-08").includes("2026-12-07"));
+test("janeiro/2027: os 8 e-mails que faltam da jornada (ordem 5 a 12) saem de 6/1 a 27/1", () => {
+  const ag = agendaFluxo({ aPartirDe: "2027-01-06", itens: 8, pessoas: 646, cota: 280 });
+  assert.equal(ag[0].inicio, "2027-01-06");
+  assert.equal(ag.at(-1).fim, "2027-01-27");
+  // Carnaval 2027 (8 a 10/2) e Corpus Christi (27/5) não mandam nada.
+  const fev = agendaFluxo({ aPartirDe: "2027-02-01", itens: 6, pessoas: 646, cota: 280 });
+  assert.ok(!fev.some((j) => ["2027-02-08", "2027-02-09", "2027-02-10"].includes(j.inicio) || ["2027-02-08", "2027-02-09", "2027-02-10"].includes(j.fim)));
+  // Um e-mail que veio andando do mês anterior termina antes do próximo começar.
+  const comFrente = agendaFluxo({ aPartirDe: "2027-02-01", itens: 1, pessoas: 646, cota: 280, jaNaFrente: 400 });
+  assert.equal(comFrente[0].inicio, "2027-02-02");
 });
 
 test("feriado e recesso não mandam nada, nem continuação", async () => {
@@ -275,4 +276,77 @@ test("devolvido: alternativas da observação, sem o morto nem os já devolvidos
   assert.deepEqual(alternativas(null, "a@b.com"), []);
   assert.match(notaDevolvido("a@b.com", "", "2026-12-15", "c@d.com"), /15\/12\/2026; trocado sozinho por c@d\.com/);
   assert.ok(notaDevolvido("a@b.com", "Suppressed", "2026-12-15", null).includes(MARCA_CORRIGIR));
+});
+
+test("fluxo contínuo de dezembro/2026: 646 pessoas, 280 por dia, começando em 9/12", async () => {
+  const { agendaFluxo } = await import("./calendario.ts");
+  const ag = agendaFluxo({ aPartirDe: "2026-12-09", itens: 5, pessoas: 646, cota: 280 });
+  assert.deepEqual(ag.slice(0, 4), [
+    { inicio: "2026-12-09", fim: "2026-12-11" },
+    { inicio: "2026-12-11", fim: "2026-12-14" }, // domingo 13 sem envio
+    { inicio: "2026-12-14", fim: "2026-12-16" },
+    { inicio: "2026-12-16", fim: "2026-12-19" },
+  ]);
+  // O 5º não cabe antes do recesso (20/12–5/1): começa em 6/1.
+  assert.equal(ag[4].inicio, "2027-01-06");
+});
+
+test("simulação dia a dia do fluxo: sem domingo/feriado/recesso, cota, ordem e um por pessoa por dia", async () => {
+  const { agendaFluxo, diaSemEnvio } = await import("./calendario.ts");
+  for (const [aPartirDe, pessoas, cota, itens] of [["2026-12-09", 646, 280, 12], ["2026-12-07", 606, 280, 12], ["2027-02-01", 700, 280, 10], ["2027-03-01", 250, 280, 6]]) {
+    const ag = agendaFluxo({ aPartirDe, itens, pessoas, cota });
+    assert.equal(ag.length, itens);
+    // Simula como o cron envia: termina o que está andando, a sobra começa o próximo cuja data chegou.
+    const recebeu = Array.from({ length: pessoas }, () => []); // por pessoa: [item, dia]
+    const feito = Array(itens).fill(0);
+    let k = 0;
+    for (let d = aPartirDe, i = 0; k < itens && i < 800; i++) {
+      if (!diaSemEnvio(d)) {
+        // Como o cron: termina o que está andando; a sobra começa UM próximo, só para quem não recebeu hoje.
+        let resta = cota;
+        let receberamHoje = 0;
+        let comecou = false;
+        while (resta > 0 && k < itens && ag[k].inicio <= d) {
+          const novo = feito[k] === 0;
+          if (novo && comecou) break;
+          const n = Math.min(resta, pessoas - feito[k], novo ? pessoas - receberamHoje : Infinity);
+          if (n <= 0) break;
+          for (let p = feito[k]; p < feito[k] + n; p++) recebeu[p].push([k, d]);
+          if (novo) {
+            comecou = true;
+            assert.equal(ag[k].inicio, d, `início do item ${k}`);
+          } else receberamHoje = n;
+          feito[k] += n;
+          resta -= n;
+          if (feito[k] === pessoas) {
+            assert.equal(ag[k].fim, d, `fim do item ${k}`);
+            k++;
+          } else break;
+        }
+        assert.ok(cota - resta <= cota);
+      } else {
+        assert.ok(!ag.some((j) => j.inicio === d || j.fim === d), `nada começa ou termina em ${d}`);
+      }
+      const dt = new Date(`${d}T00:00:00Z`);
+      dt.setUTCDate(dt.getUTCDate() + 1);
+      d = dt.toISOString().slice(0, 10);
+    }
+    assert.equal(k, itens, "todos os itens terminam");
+    for (const r of recebeu) {
+      assert.deepEqual(r.map(([it]) => it), [...Array(itens).keys()], "cada pessoa recebe na ordem, uma vez cada");
+      const dias = r.map(([, dd]) => dd);
+      assert.equal(new Set(dias).size, dias.length, "nunca dois no mesmo dia");
+      assert.ok(dias.every((dd) => !diaSemEnvio(dd)), "nunca domingo, feriado ou recesso");
+    }
+    // Nenhum e-mail é cortado pelo recesso.
+    for (const j of ag) {
+      for (let dd = j.inicio; dd <= j.fim; ) {
+        const [, m, dia] = dd.split("-").map(Number);
+        assert.ok(!((m === 12 && dia >= 20) || (m === 1 && dia <= 5)), `item ${j.inicio}→${j.fim} atravessa o recesso`);
+        const dt = new Date(`${dd}T00:00:00Z`);
+        dt.setUTCDate(dt.getUTCDate() + 1);
+        dd = dt.toISOString().slice(0, 10);
+      }
+    }
+  }
 });

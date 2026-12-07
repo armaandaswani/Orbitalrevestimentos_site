@@ -1,14 +1,14 @@
 /**
  * Calendário dos e-mails aos arquitetos.
  *
- * Regra do dono (02/12/2026): duas mensagens por semana, aprovadas uma vez por
- * mês. No dia 2 o sistema monta a fila do mês e manda a revisão; no dia 4 vai
+ * Aprovação uma vez por mês (dono, 02/12/2026). No dia 2 o sistema monta a fila do mês e manda a revisão; no dia 4 vai
  * um lembrete. Nada sai sem o OK do dono (desde 06/12/2026 o silêncio não
  * aprova mais). Os envios do mês começam no dia 6.
  *
- * Dias: terça e quinta, 10h em Manaus (14h UTC). Feriado não recebe nada
- * (dono, 06/12/2026): o envio passa para o dia útil anterior e, se não der,
- * para o seguinte. Ex.: terça 8/12 (Conceição) vira segunda 7/12.
+ * Dias (dono, 07/12/2026): segunda a sábado, 10h em Manaus (14h UTC), em fluxo
+ * contínuo (agendaFluxo, no fim do arquivo). Domingo, feriado e recesso não
+ * mandam nada, nem continuação. Substitui terça e quinta (02–06/12/2026), que
+ * deixava dias da cota parados.
  *
  * Tudo aqui é puro (sem banco), para testar com `node --test`.
  */
@@ -19,9 +19,6 @@ export const DIA_REVISAO = 2;
 export const DIA_LEMBRETE = 4;
 /** Primeiro dia do mês em que um e-mail pode sair. */
 export const PRIMEIRO_DIA_DE_ENVIO = 6;
-/** Terça (2) e quinta (4), como em Date.getUTCDay(). */
-export const DIAS_DA_SEMANA = [2, 4] as const;
-
 /** Data "AAAA-MM-DD" de hoje em Manaus (UTC-4 o ano todo, sem horário de verão). */
 export function hojeEmManaus(agora: Date = new Date()): string {
   return new Date(agora.getTime() - 4 * 3600e3).toISOString().slice(0, 10);
@@ -94,14 +91,6 @@ export function emRecesso(diaIso: string): boolean {
   return (m === 12 && d >= 20) || (m === 1 && d <= 5);
 }
 
-/** O dia pode receber e-mail? (terça ou quinta, sem feriado e fora do recesso) */
-export function diaDeEnvio(diaIso: string): boolean {
-  const d = new Date(`${diaIso}T00:00:00Z`);
-  if (!(DIAS_DA_SEMANA as readonly number[]).includes(d.getUTCDay())) return false;
-  if (feriados(d.getUTCFullYear()).has(diaIso)) return false;
-  return !emRecesso(diaIso);
-}
-
 /**
  * Dia em que a campanha não manda nada, nem continuação: domingo (dono,
  * 07/12/2026: "jamais num domingo"), feriado ou recesso.
@@ -109,38 +98,6 @@ export function diaDeEnvio(diaIso: string): boolean {
 export function diaSemEnvio(diaIso: string): boolean {
   if (new Date(`${diaIso}T00:00:00Z`).getUTCDay() === 0) return true;
   return feriados(Number(diaIso.slice(0, 4))).has(diaIso) || emRecesso(diaIso);
-}
-
-/** Dia útil: segunda a sexta, sem feriado e fora do recesso. */
-function diaUtil(diaIso: string): boolean {
-  const dow = new Date(`${diaIso}T00:00:00Z`).getUTCDay();
-  return dow >= 1 && dow <= 5 && !diaSemEnvio(diaIso);
-}
-
-/**
- * Datas de envio de um mês ("AAAA-MM"), a partir de `aPartirDe` (inclusive).
- * Por padrão, do dia 6 ao fim do mês. Terça ou quinta de feriado vai para o
- * dia útil anterior ou, se não der, para o seguinte, dentro do mesmo mês e
- * sem cair em outra terça ou quinta. No recesso não há troca: não sai nada.
- */
-export function datasDoMes(mes: string, aPartirDe?: string): string[] {
-  const [ano, m] = mes.split("-").map(Number);
-  const inicio = aPartirDe ?? iso(data(ano, m, PRIMEIRO_DIA_DE_ENVIO));
-  const out: string[] = [];
-  for (let d = data(ano, m, 1); d.getUTCMonth() === m - 1; d = somaDias(d, 1)) {
-    const s = iso(d);
-    if (!(DIAS_DA_SEMANA as readonly number[]).includes(d.getUTCDay())) continue;
-    if (diaDeEnvio(s)) {
-      if (s >= inicio) out.push(s);
-      continue;
-    }
-    if (emRecesso(s)) continue;
-    const troca = [iso(somaDias(d, -1)), iso(somaDias(d, 1))].find(
-      (t) => t.slice(0, 7) === mes && t >= inicio && diaUtil(t) && !diaDeEnvio(t) && !out.includes(t),
-    );
-    if (troca) out.push(troca);
-  }
-  return out.sort();
 }
 
 /** "2027-01-07" → "qui., 7 de jan." (para a revisão do dono). */
@@ -153,4 +110,73 @@ export function dataCurta(diaIso: string): string {
 export function nomeDoMes(mes: string): string {
   const d = new Date(`${mes}-15T12:00:00Z`);
   return d.toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/**
+ * Fluxo contínuo (proposta de 07/12/2026, pedido do dono): todo dia de segunda
+ * a sábado, fora de feriado e recesso, sai a cota inteira. Um e-mail começa no
+ * mesmo dia em que o anterior termina, com a sobra da cota; a lista vai sempre
+ * na mesma ordem, então ninguém recebe dois no mesmo dia e todos recebem o
+ * e-mail N antes do N+1. Um e-mail não começa se não termina antes do recesso:
+ * fica para o primeiro dia depois dele.
+ */
+export interface JanelaFluxo {
+  inicio: string;
+  fim: string;
+}
+
+function proximoDia(diaIso: string): string {
+  return iso(somaDias(new Date(`${diaIso}T00:00:00Z`), 1));
+}
+
+/** Dias com envio a partir de `de` (inclusive), até achar um dia sem envio que seja recesso. */
+function capacidadeAteRecesso(de: string, cota: number, limite = 400): number {
+  let total = 0;
+  for (let d = de, i = 0; i < limite; d = proximoDia(d), i++) {
+    if (emRecesso(d)) return total;
+    if (!diaSemEnvio(d)) total += cota;
+  }
+  return Infinity;
+}
+
+export function agendaFluxo(opts: { aPartirDe: string; itens: number; pessoas: number; cota: number; jaNaFrente?: number }): JanelaFluxo[] {
+  const { itens, pessoas, cota } = opts;
+  if (pessoas < 1 || cota < 1) throw new Error("pessoas e cota precisam ser positivas");
+  const out: JanelaFluxo[] = [];
+  // Um e-mail que já começou antes (de outro mês) e ainda falta terminar.
+  let atual: { inicio: string | null; falta: number } | null = opts.jaNaFrente ? { inicio: null, falta: opts.jaNaFrente } : null;
+  let d = opts.aPartirDe;
+  for (let guarda = 0; out.length < itens && guarda < 2000; d = proximoDia(d), guarda++) {
+    if (diaSemEnvio(d)) continue;
+    let resta = cota;
+    let receberamHoje = 0;
+    if (atual) {
+      const n = Math.min(resta, atual.falta);
+      atual.falta -= n;
+      resta -= n;
+      receberamHoje = n;
+      if (atual.falta > 0) continue;
+      if (atual.inicio) out.push({ inicio: atual.inicio, fim: d });
+      atual = null;
+    }
+    // Um começo por dia, e só para quem não recebeu nada hoje.
+    const hoje = Math.min(resta, pessoas - receberamHoje);
+    if (hoje <= 0 || out.length >= itens) continue;
+    // Só começa se cabe inteiro antes do recesso (contando a parte de hoje).
+    if (hoje + capacidadeAteRecesso(proximoDia(d), cota) < pessoas) continue;
+    atual = { inicio: d, falta: pessoas - hoje };
+    if (atual.falta === 0) {
+      out.push({ inicio: d, fim: d });
+      atual = null;
+    }
+  }
+  return out;
+}
+
+/**
+ * Um e-mail para `pessoas`, começando hoje com `hojeCabe` envios, termina antes
+ * do próximo recesso? (Usado pelo cron antes de começar um e-mail novo.)
+ */
+export function cabeAntesDoRecesso(hoje: string, pessoas: number, hojeCabe: number, cota: number): boolean {
+  return hojeCabe > 0 && hojeCabe + capacidadeAteRecesso(proximoDia(hoje), cota) >= pessoas;
 }

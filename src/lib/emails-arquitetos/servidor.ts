@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Resend } from "resend";
 import { JORNADA } from "./jornada.ts";
 import { renderEmail, renderTexto, personaliza, SITE, assuntoDe } from "./render.ts";
-import { datasDoMes, dataCurta, nomeDoMes, diaSemEnvio, PRIMEIRO_DIA_DE_ENVIO } from "./calendario.ts";
+import { agendaFluxo, dataCurta, nomeDoMes, diaSemEnvio, cabeAntesDoRecesso, PRIMEIRO_DIA_DE_ENVIO } from "./calendario.ts";
 import { juntaDestinatarios, type Contato } from "./destinatarios.ts";
 import { linkSair, linksUtil } from "./links.ts";
 import { cotaDoDia, itemDaVez } from "./cota.ts";
@@ -52,8 +52,9 @@ export async function itensDoMes(db: SupabaseClient, mes: string): Promise<ItemF
 }
 
 /**
- * Monta a fila de um mês: uma data de envio (ter/qui) para cada próximo
- * e-mail da jornada que ainda não saiu. Idempotente: se o mês já existe,
+ * Monta a fila de um mês no fluxo contínuo (segunda a sábado, ver
+ * agendaFluxo): a data de cada próximo e-mail da jornada é o dia em que o
+ * anterior termina de sair para a lista toda. Só entram os que começam no mês. Idempotente: se o mês já existe,
  * devolve o que está lá. E-mails retirados em meses anteriores voltam para a
  * jornada (o dono tirou da fila daquele mês, não da jornada).
  */
@@ -70,8 +71,23 @@ export async function montarMes(db: SupabaseClient, mes: string, aPartirDe?: str
   const jaUsados = new Set((usados ?? []).map((u: { slug: string }) => u.slug));
   const proximos = JORNADA.filter((e) => !jaUsados.has(e.slug)).sort((a, b) => a.ordem - b.ordem);
 
-  const datas = datasDoMes(mes, aPartirDe);
-  const linhas = datas.slice(0, proximos.length).map((envio_em, i) => {
+  const [ano, m] = mes.split("-").map(Number);
+  const inicio = aPartirDe ?? `${mes}-${String(PRIMEIRO_DIA_DE_ENVIO).padStart(2, "0")}`;
+  const pessoas = (await destinatarios(db)).length;
+  // O que ainda falta de um e-mail que começou no mês anterior sai primeiro.
+  const { data: andando, error: eA } = await db.from("arq_email_fila").select("id").eq("status", "enviando");
+  if (eA) throw new Error(eA.message);
+  let jaNaFrente = 0;
+  for (const a of andando ?? []) {
+    const { count } = await db.from("arq_email_envios").select("email", { count: "exact", head: true }).eq("fila_id", a.id).eq("status", "reservado");
+    jaNaFrente += count ?? 0;
+  }
+  const fimDoMes = new Date(Date.UTC(ano, m, 0)).toISOString().slice(0, 10);
+  // Agenda com folga de 20 e-mails a mais, para avisar quando a jornada escrita acaba antes do mês.
+  const agenda = pessoas ? agendaFluxo({ aPartirDe: inicio, itens: proximos.length + 20, pessoas, cota: cotaDoDia(process.env.EMAILS_ARQ_COTA_DIA), jaNaFrente }) : [];
+  const cabemNoMes = agenda.map((j) => j.inicio).filter((d) => d <= fimDoMes);
+  const datas = cabemNoMes.slice(0, proximos.length);
+  const linhas = datas.map((envio_em, i) => {
     const e = proximos[i];
     return { mes, slug: e.slug, envio_em, assunto: assuntoDe(e), preview: e.preview, html: renderEmail(e), texto: renderTexto(e) };
   });
@@ -79,7 +95,7 @@ export async function montarMes(db: SupabaseClient, mes: string, aPartirDe?: str
     const { error: e3 } = await db.from("arq_email_fila").insert(linhas);
     if (e3) throw new Error(e3.message);
   }
-  return { mes: (await lerMes(db, mes))!, itens: await itensDoMes(db, mes), faltaram: Math.max(0, datas.length - proximos.length) };
+  return { mes: (await lerMes(db, mes))!, itens: await itensDoMes(db, mes), faltaram: cabemNoMes.length - datas.length };
 }
 
 export function linkRevisao(m: Mes): string {
@@ -110,7 +126,7 @@ export function htmlRevisao(m: Mes, itens: ItemFila[], destinatarios: number, fa
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;"><tr><td style="padding:28px 30px;">
 <p style="margin:0 0 6px;font:11px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#2347A0;font-weight:700;">E-mails aos arquitetos · ${nome}</p>
 <h1 style="margin:0 0 14px;font:normal 24px Georgia,serif;color:#0B1F45;">${ativos.length} e-mails na fila, para ${destinatarios} pessoas</h1>
-<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem às terças e quintas, às 10h; em feriado, no dia útil anterior. Nada sai sem a sua aprovação. Para tirar um e-mail, abra a revisão.</p>
+<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem de segunda a sábado, às 10h, um atrás do outro: quando um termina de chegar a todos, o próximo começa. Domingo, feriado e recesso não mandam nada. Nada sai sem a sua aprovação. Para tirar um e-mail, abra a revisão.</p>
 ${aviso}
 <p style="margin:0 0 22px;"><a href="${linkRevisao(m)}" style="display:inline-block;background:#0B1F45;color:#fff;text-decoration:none;padding:13px 22px;font:700 13px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;">Revisar e aprovar o mês</a></p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhas}</table>
@@ -192,13 +208,17 @@ export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo:
   const feitos: Exclude<Awaited<ReturnType<typeof enviarItem>>, { motivo: string }>[] = [];
   let resta = cota;
   const vistos = new Set<string>();
+  // Quem já recebeu hoje não recebe outro no mesmo dia (dono, 07/12/2026); e só um e-mail novo começa por dia.
+  const receberamHoje = new Set<string>();
+  let comecouHoje = false;
   while (resta > 0) {
-    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos, paralelo);
+    const r = await enviarItem(db, enviar, segredo, hoje, replyTo, resta, vistos, paralelo, receberamHoje, !comecouHoje);
     if ("motivo" in r) {
       if (!feitos.length) return r;
       break;
     }
     feitos.push(r);
+    if (r.comecou) comecouHoje = true;
     resta -= r.ok + r.falhas;
     if (r.parouNaCota || r.faltam > 0) break;
   }
@@ -216,7 +236,7 @@ export async function enviarDoDia(db: SupabaseClient, enviar: Enviador, segredo:
   };
 }
 
-async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>, paralelo: number) {
+async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string, hoje: string, replyTo: string, cota: number, vistos: Set<string>, paralelo: number, receberamHoje: Set<string>, podeComecar: boolean) {
   const { data: candidatos, error } = await db
     .from("arq_email_fila")
     .select("*")
@@ -229,9 +249,14 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
   const m = await lerMes(db, it.mes);
   if (!m || !liberado(m)) return { enviado: false, motivo: "mês não aprovado" } as const;
 
-  if (it.status === "na_fila") {
-    await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
+  const comecou = it.status === "na_fila";
+  if (comecou) {
+    if (!podeComecar) return { enviado: false, motivo: "um e-mail novo por dia" } as const;
     const lista = await destinatarios(db);
+    // Não começa um e-mail que o recesso cortaria ao meio: fica para depois dele.
+    const hojeCabe = Math.max(0, cota - receberamHoje.size);
+    if (!cabeAntesDoRecesso(hoje, lista.length, hojeCabe, cota)) return { enviado: false, motivo: "não termina antes do recesso" } as const;
+    await db.from("arq_email_fila").update({ status: "enviando" }).eq("id", it.id);
     const { error: eR } = await db
       .from("arq_email_envios")
       .upsert(lista.map((c) => ({ fila_id: it.id, email: c.email, nome: c.nome })), { onConflict: "fila_id,email", ignoreDuplicates: true });
@@ -245,10 +270,11 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
     .eq("status", "reservado")
     .order("created_at")
     .order("email")
-    .limit(cota);
+    .limit(cota + receberamHoje.size);
   if (eP) throw new Error(eP.message);
 
-  const fila = (pendentes ?? []) as Contato[];
+  // Quem recebeu outro e-mail hoje fica "reservado" para amanhã.
+  const fila = ((pendentes ?? []) as Contato[]).filter((c) => !receberamHoje.has(c.email.toLowerCase())).slice(0, cota);
   let ok = 0;
   let falhas = 0;
   let parouNaCota = false;
@@ -284,6 +310,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
         }
         if (r.id) {
           ok++;
+          receberamHoje.add(c.email.toLowerCase());
           // resend_id guarda o id do provedor da vez (Brevo: messageId).
           return db.from("arq_email_envios").update({ status: "enviado", resend_id: r.id }).eq("fila_id", it.id).eq("email", c.email);
         }
@@ -305,7 +332,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
     .from("arq_email_fila")
     .update({ status, enviados, falhas: it.falhas + falhas, ...(faltam ? {} : { enviado_em: new Date().toISOString() }) })
     .eq("id", it.id);
-  return { enviado: ok > 0, assunto: it.assunto, ok, falhas, faltam: faltam ?? 0, cota, parouNaCota, erroConta };
+  return { enviado: ok > 0, assunto: it.assunto, ok, falhas, faltam: faltam ?? 0, cota, parouNaCota, erroConta, comecou };
 }
 
 /** Erro da Resend de limite (cota do dia/mês ou excesso de pedidos): não é falha do destinatário. */
