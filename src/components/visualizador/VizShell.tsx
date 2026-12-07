@@ -121,6 +121,49 @@ export default function VizShell({
     };
   }, [barraComAviso]);
 
+  // O balão sobe contando com a barra presa no pé da tela. Ao descer além do fim
+  // do Visualizador a barra volta ao lugar dela e sobe com a página, passando por
+  // baixo do balão (print do dono, 07/12: cobria o "Gerar visualização"). Enquanto
+  // o botão da barra cruza a faixa do balão erguido, o <html> ganha
+  // data-viz-barra-sob-chat e o globals.css apaga o balão (como no Resultado e nas
+  // Ideias). A faixa vem da altura medida da barra (já com a margem do iPhone): o
+  // balão fica de barra+12 a barra+68 px acima do pé, com 4 px de folga de cada
+  // lado. Presa, o botão fica uns 20 px abaixo da faixa e o balão continua na
+  // tela. Sem trabalho por quadro: o observador só é refeito quando a janela ou a
+  // barra mudam de altura.
+  useEffect(() => {
+    if (!barraPresa || typeof IntersectionObserver === "undefined") return;
+    const barra = barraRef.current;
+    const botaoAcao = barra?.querySelector<HTMLButtonElement>(":scope > div:last-child > button:last-child");
+    if (!barra || !botaoAcao) return;
+    const html = document.documentElement;
+    let obs: IntersectionObserver | null = null;
+    let chave = "";
+    const montar = () => {
+      const alturaJanela = window.innerHeight;
+      const alturaBarra = barra.offsetHeight;
+      if (`${alturaJanela}:${alturaBarra}` === chave) return;
+      chave = `${alturaJanela}:${alturaBarra}`;
+      obs?.disconnect();
+      const cima = Math.max(0, alturaJanela - alturaBarra - 72);
+      obs = new IntersectionObserver(
+        (entradas) => html.toggleAttribute("data-viz-barra-sob-chat", entradas[entradas.length - 1].isIntersecting),
+        { rootMargin: `-${cima}px 0px -${alturaBarra + 8}px 0px` },
+      );
+      obs.observe(botaoAcao);
+    };
+    montar();
+    const ro = new ResizeObserver(montar);
+    ro.observe(barra);
+    window.addEventListener("resize", montar);
+    return () => {
+      window.removeEventListener("resize", montar);
+      ro.disconnect();
+      obs?.disconnect();
+      html.removeAttribute("data-viz-barra-sob-chat");
+    };
+  }, [barraPresa]);
+
   const tom = acao?.tom ?? "primaria";
   const botao = acao?.desabilitada
     ? "bg-[#e8e8e6] text-[#8c9098] cursor-not-allowed"
