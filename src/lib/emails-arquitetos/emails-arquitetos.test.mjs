@@ -119,7 +119,8 @@ test("HTML: marcadores trocados, link de saída, UTM, pré-contato, assinatura e
   assert.ok(html.includes("Orbital Revestimentos |<br>Novas possibilidades para seus projetos"));
   assert.ok(!/text-align:\s*center|&middot;|&#8594;/.test(html), "centralizado, pontinho ou seta");
   assert.equal(linkComUtm("/?contato", "x"), "https://orbitalrevestimentos.com.br/?contato&utm_source=email&utm_medium=arquitetos&utm_campaign=x");
-  for (const x of JORNADA) {
+  // O comunicado do Metropolitano sai igualzinho ao aprovado (dono, 07/12/2026): sem saudação nem "Sair da lista".
+  for (const x of JORNADA.filter((j) => !j.pronto)) {
     const t = renderTexto(x);
     assert.ok(t.includes("{{SAIR_URL}}") && t.includes("{{SAUDACAO}}") && !/<[a-z]/i.test(t), `${x.slug}: texto puro`);
   }

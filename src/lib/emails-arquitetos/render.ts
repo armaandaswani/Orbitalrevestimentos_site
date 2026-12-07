@@ -184,6 +184,7 @@ const RODAPE = `<tr><td class="px" style="padding:40px;background:${AZUL};">
 
 /** Corpo do e-mail, ainda com os marcadores por pessoa. */
 export function renderEmail(e: EmailArquiteto): string {
+  if (e.pronto) return e.pronto.html();
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -223,6 +224,7 @@ export function renderEmail(e: EmailArquiteto): string {
 
 /** Texto puro (versão alternativa do e-mail; melhora a entrega). */
 export function renderTexto(e: EmailArquiteto): string {
+  if (e.pronto) return e.pronto.texto;
   const limpa = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
   const partes = [`${e.manchete[0]} ${e.manchete[1]}`, `{{SAUDACAO}} ${limpa(e.abertura)}`];
   if (e.blocos?.length) partes.push(e.blocos.map((b) => `- ${b.titulo}: ${limpa(b.texto)}`).join("\n"));

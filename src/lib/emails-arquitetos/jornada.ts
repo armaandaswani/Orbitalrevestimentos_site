@@ -35,6 +35,8 @@ export interface Bloco {
   texto: string;
 }
 
+import { comunicadoMetropolitanoHtml, COMUNICADO_METROPOLITANO_TEXTO } from "../comunicado-metropolitano-email.ts";
+
 export interface EmailArquiteto {
   /** Identificador estável: vai na fila, no UTM e no histórico. */
   slug: string;
@@ -55,6 +57,12 @@ export interface EmailArquiteto {
   convite: { titulo: string; texto: string; botao: string; caminho: string; outro?: { texto: string; caminho: string } };
   /** Nota de rodapé do próprio e-mail (ex.: o asterisco das 2 a 3 horas). */
   nota?: string;
+  /**
+   * E-mail com layout próprio, que sai exatamente assim, sem o modelo padrão
+   * (ex.: o comunicado do Metropolitano aprovado pelo dono em out/2026).
+   * Os outros campos servem só para a revisão do mês e os testes.
+   */
+  pronto?: { html: () => string; texto: string };
 }
 
 const IMG = "https://orbitalrevestimentos.com.br/images/email";
@@ -179,8 +187,10 @@ export const JORNADA: EmailArquiteto[] = [
     ordem: 5,
     pilar: "Comunicado",
     manchete: ["A Orbital agora faz parte", "do Núcleo Metropolitano."],
-    preview: "Agora você encontra a Orbital nas viagens, palestras e encontros do Núcleo.",
+    preview: "A fornecedora direta do Painel Flexível em Fibra de Bambu em Manaus agora é parceira do Metropolitano.",
     foto: { src: `${IMG}/orbital-metropolitano.jpg`, alt: "Logos da Orbital Revestimentos e do Núcleo Metropolitano" },
+    // Dono, 07/12/2026: "quero exatamente como aquele era", igualzinho, com "workshops".
+    pronto: { html: comunicadoMetropolitanoHtml, texto: COMUNICADO_METROPOLITANO_TEXTO },
     abertura: `Temos a satisfação de contar que a Orbital Revestimentos, fabricante do ${PFB}, agora faz parte do Núcleo Metropolitano.`,
     blocos: [
       { titulo: "O Núcleo Metropolitano", texto: "Promove viagens, palestras e encontros com conteúdo técnico e cultural, e aproxima empresas parceiras dos profissionais de Manaus." },

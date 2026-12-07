@@ -16,6 +16,34 @@ const IMG = `${SITE}/images`;
 
 export const COMUNICADO_METROPOLITANO_ASSUNTO = "A Orbital agora faz parte do Núcleo Metropolitano";
 
+/** Versão só texto do mesmo comunicado (para quem lê sem HTML). */
+export const COMUNICADO_METROPOLITANO_TEXTO = `A Orbital agora faz parte do Núcleo Metropolitano.
+
+Temos a satisfação de anunciar que a Orbital Revestimentos agora faz parte do Núcleo Metropolitano.
+
+O Metropolitano promove experiências com conteúdo técnico e cultural, como viagens, palestras e workshops. Conecta empresas parceiras aos profissionais, vivenciando as novidades do mercado e gerando a possibilidade de novos e melhores negócios.
+
+Quem somos
+Toda grande marca nasce de uma convicção. A nossa: o mercado pede revestimentos inovadores e resistentes ao clima amazônico.
+
+Por isso aliamos anos de expertise em importação na ZFM à coragem de fazer diferente — e criamos a Orbital. Curadoria global, operação própria e customização para as necessidades manauaras, a serviço de revestimentos premium e disruptivos.
+
+O Painel Flexível em Fibra de Bambu (PFB) é o primeiro. Em breve, chegam novidades.
+Fornecimento direto, estoque local e pronta-entrega em Manaus*.
+
+Painel Flexível em Fibra de Bambu: revestimento de fibra de bambu renovável para paredes e forros internos — leve, flexível e feito para o clima úmido de Manaus.
+Placa de 1,20 × 2,90 m · 5 mm de espessura · 3,48 m² por placa.
+
+Conhecer o PFB: https://orbitalrevestimentos.com.br/produtos/pfb
+Conheça o programa de parcerias para arquitetos: https://orbitalrevestimentos.com.br/parcerias/arquitetos
+
+Instalado em horas. Admirado por anos.
+Equipe Orbital Revestimentos
+
+Orbital Revestimentos · Manaus, Amazonas
+WhatsApp (92) 98815-0149 · @orbitalrevestimentos · orbitalrevestimentos.com.br
+*Sujeito à disponibilidade de estoque.`;
+
 const SELOS: [string, string, string][] = [
   ["agua", "Resistente à água", "Água, umidade e mofo"],
   ["pragas", "Protegido contra pragas", "Cupins e outras pragas"],
