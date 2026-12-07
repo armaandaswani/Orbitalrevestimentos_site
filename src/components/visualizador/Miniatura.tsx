@@ -69,6 +69,8 @@ export default function Miniatura({
       loading={prioridade ? "eager" : "lazy"}
       fetchPriority={prioridade ? "high" : undefined}
       onLoad={() => setCarregada(true)}
+      // Como no <img> comum: a que já chegou aparece mesmo se o onLoad não vier (07/12/2026, dono: modelos demoravam a aparecer no iPhone).
+      ref={(el) => { if (el?.complete && el.naturalWidth > 0 && !carregada) setCarregada(true); }}
       data-carregada={marcar}
       className={classe}
     />

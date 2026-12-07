@@ -101,6 +101,18 @@ export function seamPlan(o: {
   return { cols: g.cols, rows: g.rows, verticalSeams: g.cols - 1, horizontalSeamsM, sheets: g.count };
 }
 
+/** A placa em pé, e quantas vezes mais alta que larga. */
+function formaDaPlaca(pwM: number, phM: number): string {
+  if (phM <= pwM) return `Each sheet is ${fmtM(pwM)} m × ${fmtM(phM)} m: large sheets, never small tiles.`;
+  return `Each sheet stands upright (portrait), ${fmtM(phM / pwM)} times taller than wide: ${fmtM(pwM)} m wide × ${fmtM(phM)} m tall. These are large sheets, never small tiles or bricks: one ${fmtM(phM)} m sheet standing on the floor reaches about ${phM >= 2.6 ? "above door height, usually close to the ceiling" : phM >= 2 ? "door height" : "the height of a light switch"}.`;
+}
+
+/** Conferência do tamanho: quanto da parede cada placa ocupa, para o modelo não desenhar placas menores. */
+function tamanhoDaPlaca(pwM: number, phM: number, w: number, h: number, cols: number, rows: number): string {
+  const pctL = Math.min(100, Math.round((pwM / w) * 100)), pctA = Math.min(100, Math.round((phM / h) * 100));
+  return `${formaDaPlaca(pwM, phM)} Size check: each full sheet spans about ${pctL}% of the surface's width and ${pctA}% of its height, so there are only ${cols} column${cols !== 1 ? "s" : ""} and ${rows} row${rows !== 1 ? "s" : ""}; if your sheets come out smaller or more numerous than that, they are wrong.`;
+}
+
 /** O parágrafo SEAMS do prompt: as emendas existem, mas quase somem, como nas obras do PFB (dono, 07/12/2026). */
 export function seamLines(o: {
   panelWidthM: number;
@@ -111,7 +123,7 @@ export function seamLines(o: {
   surface?: string | null;
 }): string {
   const pw = fmtM(o.panelWidthM), ph = fmtM(o.panelHeightM);
-  const look = "The seams are present but almost invisible, as in a real installation seen from a few metres away: a hairline butt joint (well under 1 mm) in the SAME colour as the panel, never darker, never a groove, shadow, gap or outline. It reads only as a faint, fine line where one sheet's pattern meets the next: on wood the grain carries on and the joint practically disappears; on marble it shows mostly as a slight break in the veining. Keep each seam straight and following the surface's perspective. Do not add or remove seams.";
+  const look = "The seams are present but almost invisible, as in a real installation seen from a few metres away: a hairline butt joint (well under 1 mm) in the SAME colour as the panel, never darker, never a groove, shadow, gap or outline. It reads only as a faint, fine line where one sheet's pattern meets the next: on wood the grain carries on and the joint practically disappears; on marble and stone it shows mostly as a slight break in the veining. Keep each seam straight and following the surface's perspective. Do not add or remove seams.";
   const w = o.wallWidthM ?? 0, h = o.wallHeightM ?? 0;
   if (o.surface === "teto") {
     const size = w > 0 && h > 0 ? ` The ceiling measures about ${fmtM(w)} m × ${fmtM(h)} m.` : "";
@@ -124,10 +136,10 @@ export function seamLines(o: {
     const hor = hs.length
       ? `, and ${hs.length} horizontal seam line${hs.length !== 1 ? "s" : ""} across the full width at ${hs.map(fmtM).join(" m and ")} m from the floor`
       : "; each sheet runs from the floor (baseboard) to the ceiling in one piece, so there is NO horizontal seam";
-    return `SEAMS — draw them, they are part of the real installation: the surface (about ${fmtM(w)} m × ${fmtM(h)} m) takes about ${p.sheets} sheet${p.sheets !== 1 ? "s" : ""}, ${p.cols} across: ${v}${hor}. ${look}`;
+    return `SEAMS — draw them, they are part of the real installation: the surface (about ${fmtM(w)} m × ${fmtM(h)} m) takes about ${p.sheets} sheet${p.sheets !== 1 ? "s" : ""}, ${p.cols} across: ${v}${hor}. ${tamanhoDaPlaca(o.panelWidthM, o.panelHeightM, w, h, p.cols, p.rows)} ${look}`;
   }
   const limite = fmtM(o.panelHeightM + FOLGA_ALTURA_ESTIMADA_M);
-  return `SEAMS — draw them, they are part of the real installation: first estimate this surface's real width and height from the references (a door is ≈ 2.1 m tall, outlets ≈ 0.3 m and switches ≈ 1.1 m off the floor, the ceiling height). Draw a vertical seam every ${pw} m across it. Each sheet is ${ph} m tall: up to about ${limite} m high the sheets run from the floor to the ceiling in one piece with NO horizontal seam; above that, draw a horizontal seam every ${ph} m from the floor. ${look}`;
+  return `SEAMS — draw them, they are part of the real installation: first estimate this surface's real width and height from the references (a door is ≈ 2.1 m tall, outlets ≈ 0.3 m and switches ≈ 1.1 m off the floor, the ceiling height). Draw a vertical seam every ${pw} m across it. Each sheet is ${ph} m tall: up to about ${limite} m high the sheets run from the floor to the ceiling in one piece with NO horizontal seam; above that, draw a horizontal seam every ${ph} m from the floor. ${formaDaPlaca(o.panelWidthM, o.panelHeightM)} ${look}`;
 }
 
 const CEILING_RULE =

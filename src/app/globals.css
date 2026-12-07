@@ -2425,8 +2425,10 @@ html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
   .viz-grade { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 16px 12px; }
 }
 .viz-segmentos-indicador { width: calc((100% - 8px) / var(--n, 3)); transform: translate3d(calc(var(--i, 0) * 100%), 0, 0); }
-.viz-mini { opacity: 0; }
-.viz-mini[data-carregada] { opacity: 1; }
+.viz-mini { opacity: 0; animation: viz-mini-mostra 1ms linear 1200ms forwards; }
+.viz-mini[data-carregada] { opacity: 1; animation: none; }
+/* Rede de segurança (dono, 07/12/2026): se o aviso de carregada não vier, a miniatura aparece sozinha em 1,2 s. */
+@keyframes viz-mini-mostra { to { opacity: 1; } }
 @keyframes viz-area-entra {
   from { opacity: 0; }
   to { opacity: 1; }

@@ -46,7 +46,7 @@ const PREOCUPACOES = [
 const PERGUNTAS = [
   {
     q: "Quando a TechStone chega?",
-    a: "Está a caminho. Quem está na lista de espera é avisado antes, pelo WhatsApp e pelo e-mail, assim que o material estiver em pronta-entrega em Manaus. A primeira remessa tem quantidade limitada.",
+    a: "Em fevereiro de 2027. Quem está na lista de espera é avisado antes, pelo WhatsApp e pelo e-mail, assim que o material estiver em pronta-entrega em Manaus. A primeira remessa tem quantidade limitada.",
   },
   {
     q: "Onde posso usar?",

@@ -114,3 +114,15 @@ test("medidas estimadas pela IA de análise: número, vírgula, limites", () => 
   assert.deepEqual(medidasDaArea({ larguraM: "abc" }), { larguraM: null, alturaM: null });
   assert.deepEqual(medidasDaArea(null), { larguraM: null, alturaM: null });
 });
+
+// 07/12 (dono): a TechStone 1200 × 600 saiu com placas pequenas demais. O prompt amarra o tamanho à parede.
+test("placa em pé e do tamanho certo: fração da parede, colunas e fileiras", async () => {
+  const { seamLines } = await import("./render-prompt.ts");
+  const p = seamLines({ ...TS_PEQUENA, wallWidthM: 2.5, wallHeightM: 2.4, estimated: true });
+  assert.match(p, /stands upright \(portrait\), 2 times taller than wide: 0\.6 m wide × 1\.2 m tall/);
+  assert.match(p, /never small tiles/);
+  assert.match(p, /24% of the surface's width and 50% of its height, so there are only 5 columns and 2 rows/);
+  const sem = seamLines({ panelWidthM: 1.2, panelHeightM: 2.8 });
+  assert.match(sem, /above door height/);
+  assert.doesNotMatch(sem, /light switch\./);
+});
