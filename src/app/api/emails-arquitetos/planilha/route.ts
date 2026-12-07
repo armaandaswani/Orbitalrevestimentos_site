@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
   for (let de = 0; ; de += 1000) {
     const { data, error } = await db
       .from("arq_email_envios")
-      .select("fila_id, email, nome, status, enviado_em")
+      .select("fila_id, email, nome, status, enviado_em, aberto_em, clicou_em")
       .order("fila_id")
       .order("email")
       .range(de, de + 999);

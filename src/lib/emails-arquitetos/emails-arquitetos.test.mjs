@@ -385,7 +385,7 @@ test("planilha: data de quem recebeu, X de quem não recebeu, vazio de quem aind
     { fila_id: "i1", email: "edu@x.com", nome: "Edu", status: "reservado", enviado_em: null },
   ];
   const t = montaPlanilha(jornada, itens, envios, new Set(["edu@x.com"]), new Set(), 5);
-  assert.equal(t[0][2], "E-mail 1 · Marca amazônica · 1º envio 07/12 · 2 de 5 receberam");
+  assert.equal(t[0][2], "E-mail 1 · Marca amazônica · 1º envio 07/12 · 2 de 5 receberam · 0 abriram · 0 clicaram");
   assert.equal(t[0][3], "E-mail 2 · Um painel · ainda não saiu");
   assert.deepEqual(t.slice(1).map((l) => [l[0], l[2], l[3]]), [
     ["ana@x.com", "07/12/2026", ""],
@@ -409,4 +409,45 @@ test("estilos variados: dois e-mails seguidos nunca têm o mesmo layout (dono, 0
     assert.ok(html.includes("{{SAIR_URL}}") && html.includes("{{UTIL_SIM}}") && html.includes(`<title>${assuntoDe(e)}</title>`), e.slug);
     assert.ok(html.includes("Novas possibilidades para seus projetos"), `${e.slug}: assinatura`);
   }
+});
+
+test("planilha: quem abriu e quem clicou na mesma célula; saiu da lista depois de receber (dono, 07/12/2026)", async () => {
+  const { montaPlanilha } = await import("./planilha.ts");
+  const jornada = [{ slug: "a", ordem: 1, assunto: "Marca amazônica" }];
+  const itens = [{ id: "i1", slug: "a", assunto: "Marca amazônica", status: "enviando", enviados: 4 }];
+  const base = { fila_id: "i1", status: "enviado", enviado_em: "2026-12-07T19:00:00Z", aberto_em: null, clicou_em: null };
+  const envios = [
+    { ...base, email: "ana@x.com", nome: "Ana", aberto_em: "2026-12-07T19:30:00Z" },
+    { ...base, email: "bia@x.com", nome: "Bia", aberto_em: "2026-12-07T19:30:00Z", clicou_em: "2026-12-07T19:31:00Z" },
+    { ...base, email: "caio@x.com", nome: "Caio", clicou_em: "2026-12-07T20:00:00Z" },
+    { ...base, email: "duda@x.com", nome: "Duda" },
+    { ...base, email: "edu@x.com", nome: "Edu", aberto_em: "2026-12-07T19:40:00Z" },
+  ];
+  const t = montaPlanilha(jornada, itens, envios, new Set(["edu@x.com"]), new Set(), 5);
+  assert.equal(t[0][2], "E-mail 1 · Marca amazônica · 1º envio 07/12 · 5 de 5 receberam · 4 abriram · 2 clicaram");
+  assert.deepEqual(t.slice(1).map((l) => l[2]), [
+    "07/12/2026 · abriu",
+    "07/12/2026 · abriu e clicou",
+    "07/12/2026 · abriu e clicou", // clique sem abertura registrada: a imagem estava bloqueada
+    "07/12/2026",
+    "07/12/2026 · abriu · saiu da lista",
+  ]);
+  const um = montaPlanilha(jornada, itens, envios.slice(0, 1), new Set(), new Set(), 5);
+  assert.equal(um[0][2], "E-mail 1 · Marca amazônica · 1º envio 07/12 · 1 de 1 receberam · 1 abriu · 0 clicaram");
+});
+
+test("eventos do Brevo: primeira abertura e primeiro clique por mensagem; carregado por proxy não conta", async () => {
+  const { marcasDosEventos } = await import("./aberturas.ts");
+  const m = marcasDosEventos([
+    { messageId: "<a>", event: "opened", date: "2026-12-07T16:15:20.733-04:00" },
+    { messageId: "<a>", event: "opened", date: "2026-12-07T16:09:01.000-04:00" },
+    { messageId: "<a>", event: "clicks", date: "2026-12-07T16:20:00.000-04:00", link: "https://x" },
+    { messageId: "<b>", event: "loadedByProxy", date: "2026-12-07T16:03:00.000-04:00" },
+    { messageId: "<c>", event: "clicks", date: "2026-12-07T17:00:00.000-04:00" },
+    { event: "opened", date: "2026-12-07T17:00:00.000-04:00" },
+  ]);
+  assert.deepEqual(Object.fromEntries(m), {
+    "<a>": { aberto_em: "2026-12-07T20:09:01.000Z", clicou_em: "2026-12-07T20:20:00.000Z" },
+    "<c>": { aberto_em: null, clicou_em: "2026-12-07T21:00:00.000Z" },
+  });
 });

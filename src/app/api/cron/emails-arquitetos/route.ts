@@ -6,6 +6,8 @@
  * - Segunda a sábado (fluxo contínuo, 07/12/2026): termina o e-mail que está
  *   saindo e a sobra da cota começa o próximo, só com o mês aprovado pelo dono.
  *   Domingo, feriado, 24/12 e a virada do ano (31/12 e 1/1) não mandam nada.
+ * - Toda hora, inclusive domingo e feriado: lê nos logs do Brevo quem abriu e
+ *   quem clicou (aberturas.ts) para a planilha do dono. Falha aqui não para o envio.
  *
  * Substitui /api/cron/weekly-campaign (aprovação semanal que nunca saía).
  */
@@ -17,6 +19,7 @@ import { hojeEmManaus, DIA_REVISAO, DIA_LEMBRETE } from "@/lib/emails-arquitetos
 import { montarMes, htmlRevisao, destinatarios, enviarDoDia, enviadorResend, mesDe, lerMes, itensDoMes, REMETENTE } from "@/lib/emails-arquitetos/servidor.ts";
 import { enviadorBrevo } from "@/lib/emails-arquitetos/brevo.ts";
 import { cotaDoDia } from "@/lib/emails-arquitetos/cota.ts";
+import { sincronizarAberturas } from "@/lib/emails-arquitetos/aberturas.ts";
 
 export const maxDuration = 300;
 
@@ -33,6 +36,18 @@ export async function GET(req: NextRequest) {
   const dia = Number(hoje.slice(8, 10));
   const mes = mesDe(hoje);
   const log: Record<string, unknown> = { hoje };
+
+  // 0. Quem abriu e quem clicou (logs do Brevo). Antes de tudo e à parte: roda
+  //    em dia sem envio e um erro do Brevo aqui não atrapalha o envio do dia.
+  const chaveBrevo = process.env.BREVO_API_KEY;
+  if (chaveBrevo) {
+    try {
+      log.aberturas = await sincronizarAberturas(db, chaveBrevo, hoje);
+    } catch (err) {
+      console.error("emails-arquitetos (aberturas):", err);
+      log.aberturas = { erro: err instanceof Error ? err.message : String(err) };
+    }
+  }
 
   try {
     // 1. Revisão do mês (a partir do dia 2, uma vez).
