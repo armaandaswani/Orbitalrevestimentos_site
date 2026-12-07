@@ -17,6 +17,8 @@ import {
   type ApplicationType,
 } from "@/lib/orcamento-materials";
 import { trackFunnel } from "@/lib/funnel";
+import { carregarProdutos } from "@/lib/carregar-produtos";
+import AvisoProdutos from "@/components/AvisoProdutos";
 
 // Werk Engenharia — terceirizado de instalação. Mão de obra é apenas
 // estimativa e não é cobrada/processada pela Orbital; o contato direto evita
@@ -299,14 +301,19 @@ function SimuladorInner() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
 
+  // Auditoria 04/12 (A7): API fora do ar mostra o aviso com "Tentar de novo" nos acabamentos em vez de quebrar a página.
+  const [erroProdutos, setErroProdutos] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
+    let vivo = true;
     // ?precos=1: a API pública não manda preço sem ele (ver /api/products).
-    fetch("/api/products?precos=1")
-      .then((r) => r.json())
-      .then((data: Product[]) => setProducts(data))
-      .catch(() => setProducts([]))
-      .finally(() => setLoadingProducts(false));
-  }, []);
+    carregarProdutos<Product>("/api/products?precos=1")
+      .then((data) => { if (vivo) { setProducts(data); setErroProdutos(false); } })
+      .catch(() => { if (vivo) { setProducts([]); setErroProdutos(true); } })
+      .finally(() => { if (vivo) setLoadingProducts(false); });
+    return () => { vivo = false; };
+  }, [tentativa]);
+  const tentarDeNovoProdutos = () => { setLoadingProducts(true); setTentativa((t) => t + 1); };
 
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [selectedSpace, setSelectedSpace] = useState<Space | null>(null);
@@ -2019,7 +2026,9 @@ function SimuladorInner() {
                   <p className="text-[#43474e] text-[10px] tracking-[0.15em] uppercase font-bold mb-4">
                     Acabamentos {selectedLine}
                   </p>
-                  {loadingProducts ? (
+                  {erroProdutos && !loadingProducts ? (
+                    <AvisoProdutos compacto onTentarDeNovo={tentarDeNovoProdutos} />
+                  ) : loadingProducts ? (
                     <div className="flex items-center justify-center py-10">
                       <div className="w-6 h-6 border-2 border-[#0B1F45] border-t-transparent rounded-full animate-spin" />
                     </div>

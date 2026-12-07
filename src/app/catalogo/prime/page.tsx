@@ -7,6 +7,8 @@ import Revelar from "@/components/projetos/Revelar";
 import ModeloAberto from "@/components/pfb-catalogo/ModeloAberto";
 import { fotosDoProduto, MATERIAL_PRIME } from "@/components/pfb-catalogo/fotos";
 import { useTravaRolagem } from "@/components/pfb-catalogo/useTravaRolagem";
+import { carregarProdutos } from "@/lib/carregar-produtos";
+import AvisoProdutos from "@/components/AvisoProdutos";
 
 const CATALOGUE_URL =
   "https://drive.google.com/file/d/1zhm5MgKGSDRThqk8FqqwfX-WijI7K-iD/view?usp=drive_link";
@@ -64,13 +66,18 @@ export default function ProdutosPage() {
   const [missingModel, setMissingModel] = useState<string | null>(null);
   const deepLinked = useRef(false);
 
+  // Auditoria 04/12 (A7): API fora do ar mostra o aviso com "Tentar de novo" em vez de quebrar a página.
+  const [erroProdutos, setErroProdutos] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
-    fetch("/api/products")
-      .then((r) => r.json())
-      .then((data) => setProducts(data))
-      .catch(() => setProducts([]))
-      .finally(() => setLoadingProducts(false));
-  }, []);
+    let vivo = true;
+    carregarProdutos<Product>("/api/products")
+      .then((data) => { if (vivo) { setProducts(data); setErroProdutos(false); } })
+      .catch(() => { if (vivo) { setProducts([]); setErroProdutos(true); } })
+      .finally(() => { if (vivo) setLoadingProducts(false); });
+    return () => { vivo = false; };
+  }, [tentativa]);
+  const tentarDeNovo = useCallback(() => { setLoadingProducts(true); setTentativa((t) => t + 1); }, []);
 
   const filtered =
     activeLinha === "todos"
@@ -298,7 +305,9 @@ export default function ProdutosPage() {
       {/* Product Grid */}
       <section className="pt-8 pb-12 lg:pt-12 lg:pb-20 bg-[#F6F5F2]">
         <div className="max-w-[1280px] mx-auto px-4 lg:px-16">
-          {loadingProducts ? (
+          {erroProdutos && !loadingProducts ? (
+            <AvisoProdutos key="aviso" onTentarDeNovo={tentarDeNovo} />
+          ) : loadingProducts ? (
             <div key="esqueleto" className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-8 lg:gap-x-8 lg:gap-y-14">
               {Array.from({ length: 6 }).map((_, i) => (
                 <div key={i} className="animate-pulse motion-reduce:animate-none">
