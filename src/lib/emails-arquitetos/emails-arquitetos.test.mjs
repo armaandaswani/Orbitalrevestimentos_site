@@ -40,6 +40,12 @@ test("feriado e recesso não mandam nada, nem continuação", async () => {
   assert.ok(!diaSemEnvio("2026-12-07") && !diaSemEnvio("2026-12-09"));
 });
 
+test("domingo nunca manda nada, nem continuação (dono, 07/12/2026)", async () => {
+  const { diaSemEnvio } = await import("./calendario.ts");
+  assert.ok(diaSemEnvio("2026-12-13") && diaSemEnvio("2027-01-10"), "domingos");
+  assert.ok(!diaSemEnvio("2026-12-12"), "sábado pode");
+});
+
 test("o mês só sai com o OK do dono (silêncio não aprova)", async () => {
   const { liberado } = await import("./servidor.ts");
   const base = { mes: "2026-12", token: "t", revisao_enviada_em: "2026-12-02T14:00:00Z", lembrete_enviado_em: "2026-12-04T14:00:00Z", aprovado_por: null };

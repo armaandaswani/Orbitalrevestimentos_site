@@ -102,8 +102,12 @@ export function diaDeEnvio(diaIso: string): boolean {
   return !emRecesso(diaIso);
 }
 
-/** Dia em que a campanha não manda nada, nem continuação: feriado ou recesso. */
+/**
+ * Dia em que a campanha não manda nada, nem continuação: domingo (dono,
+ * 07/12/2026: "jamais num domingo"), feriado ou recesso.
+ */
 export function diaSemEnvio(diaIso: string): boolean {
+  if (new Date(`${diaIso}T00:00:00Z`).getUTCDay() === 0) return true;
   return feriados(Number(diaIso.slice(0, 4))).has(diaIso) || emRecesso(diaIso);
 }
 
