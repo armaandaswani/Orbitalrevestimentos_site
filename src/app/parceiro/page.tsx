@@ -657,24 +657,24 @@ export default function ParceiroPage() {
                 <form onSubmit={handleAcceptInvite} className="space-y-4">
                   {inviteInfo.falta.email && (
                     <div>
-                      <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">E-mail</label>
-                      <input required type="email" inputMode="email" autoComplete="email" value={inviteEmail}
+                      <label htmlFor="parceiro-e-mail" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">E-mail</label>
+                      <input id="parceiro-e-mail" required type="email" inputMode="email" autoComplete="email" value={inviteEmail}
                         onChange={(e) => setInviteEmail(e.target.value)} placeholder="seu@email.com"
                         className="w-full border border-[#e2e2e2] px-4 py-3 text-sm text-[#0B1F45] focus:outline-none focus:border-[#0B1F45]" />
                     </div>
                   )}
                   {inviteInfo.falta.phone && (
                     <div>
-                      <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">WhatsApp</label>
-                      <input required type="tel" inputMode="tel" autoComplete="tel" value={invitePhone}
+                      <label htmlFor="parceiro-whatsapp" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">WhatsApp</label>
+                      <input id="parceiro-whatsapp" required type="tel" inputMode="tel" autoComplete="tel" value={invitePhone}
                         onChange={(e) => setInvitePhone(e.target.value)} placeholder="(92) 9 0000-0000"
                         className="w-full border border-[#e2e2e2] px-4 py-3 text-sm text-[#0B1F45] focus:outline-none focus:border-[#0B1F45]" />
                     </div>
                   )}
                   {inviteInfo.falta.birthday && (
                     <div>
-                      <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">Data de aniversário</label>
-                      <input required type="date" value={inviteBirthday} onChange={(e) => setInviteBirthday(e.target.value)}
+                      <label htmlFor="parceiro-data-de-aniversario" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">Data de aniversário</label>
+                      <input id="parceiro-data-de-aniversario" required type="date" value={inviteBirthday} onChange={(e) => setInviteBirthday(e.target.value)}
                         className="w-full border border-[#e2e2e2] px-4 py-3 text-sm text-[#0B1F45] focus:outline-none focus:border-[#0B1F45] bg-white" />
                     </div>
                   )}
@@ -685,10 +685,10 @@ export default function ParceiroPage() {
                       className="w-full border border-[#e2e2e2] px-4 py-3 text-sm text-[#0B1F45] focus:outline-none focus:border-[#0B1F45]" />
                   </div>
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
+                    <label htmlFor="parceiro-crie-sua-senha" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                       Crie sua senha
                     </label>
-                    <input
+                    <input id="parceiro-crie-sua-senha"
                       required
                       type="password"
                       autoComplete="new-password"
@@ -700,10 +700,10 @@ export default function ParceiroPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
+                    <label htmlFor="parceiro-confirme-a-senha" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                       Confirme a senha
                     </label>
-                    <input
+                    <input id="parceiro-confirme-a-senha"
                       required
                       type="password"
                       autoComplete="new-password"
@@ -761,11 +761,11 @@ export default function ParceiroPage() {
               ) : (
                 <form onSubmit={handleResetPassword} className="space-y-4">
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
+                    <label htmlFor="parceiro-nova-senha" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                       Nova Senha
                     </label>
                     <div className="relative">
-                      <input
+                      <input id="parceiro-nova-senha"
                         required
                         type={showResetPw ? "text" : "password"}
                         value={resetNewPassword}
@@ -789,11 +789,11 @@ export default function ParceiroPage() {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
+                    <label htmlFor="parceiro-confirmar-nova-senha" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                       Confirmar Nova Senha
                     </label>
                     <div className="relative">
-                      <input
+                      <input id="parceiro-confirmar-nova-senha"
                         required
                         type={showResetConfirm ? "text" : "password"}
                         value={resetConfirmPassword}
@@ -862,10 +862,10 @@ export default function ParceiroPage() {
               ) : (
                 <form onSubmit={handleForgotPassword} className="space-y-4">
                   <div>
-                    <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
+                    <label htmlFor="parceiro-e-mail-cadastrado" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                       E-mail cadastrado
                     </label>
-                    <input
+                    <input id="parceiro-e-mail-cadastrado"
                       required
                       type="email"
                       value={forgotEmail}
@@ -910,10 +910,10 @@ export default function ParceiroPage() {
               </div>
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
+                  <label htmlFor="parceiro-entrar-e-mail" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                     E-mail
                   </label>
-                  <input
+                  <input id="parceiro-entrar-e-mail"
                     required
                     type="email"
                     value={loginEmail}
@@ -925,11 +925,11 @@ export default function ParceiroPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
+                  <label htmlFor="parceiro-entrar-senha" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                     Senha
                   </label>
                   <div className="relative">
-                    <input
+                    <input id="parceiro-entrar-senha"
                       required
                       type={showLoginPw ? "text" : "password"}
                       value={password}
@@ -1003,10 +1003,10 @@ export default function ParceiroPage() {
           </div>
           <form onSubmit={handleProfessionSubmit} className="space-y-4">
             <div>
-              <label className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
+              <label htmlFor="parceiro-profissao" className="block text-[10px] tracking-[0.15em] uppercase font-bold text-[#74777f] mb-2">
                 Profissão *
               </label>
-              <select
+              <select id="parceiro-profissao"
                 required
                 value={profInput}
                 onChange={(e) => { setProfInput(e.target.value); if (e.target.value !== "Outro") setProfOther(""); }}
