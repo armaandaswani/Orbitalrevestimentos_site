@@ -313,7 +313,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
           ok++;
           receberamHoje.add(c.email.toLowerCase());
           // resend_id guarda o id do provedor da vez (Brevo: messageId).
-          return db.from("arq_email_envios").update({ status: "enviado", resend_id: r.id }).eq("fila_id", it.id).eq("email", c.email);
+          return db.from("arq_email_envios").update({ status: "enviado", resend_id: r.id, enviado_em: new Date().toISOString() }).eq("fila_id", it.id).eq("email", c.email);
         }
         falhas++;
         return db.from("arq_email_envios").update({ status: "falhou", erro: r.erro ?? "resposta incompleta" }).eq("fila_id", it.id).eq("email", c.email);

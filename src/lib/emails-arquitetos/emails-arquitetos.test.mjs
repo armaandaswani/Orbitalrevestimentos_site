@@ -350,3 +350,28 @@ test("simulação dia a dia do fluxo: sem domingo/feriado/recesso, cota, ordem e
     }
   }
 });
+
+test("planilha: data de quem recebeu, X de quem não recebeu, vazio de quem ainda não chegou a vez", async () => {
+  const { montaPlanilha, paraCsv, diaManaus } = await import("./planilha.ts");
+  assert.equal(diaManaus("2026-12-08T02:00:00Z"), "07/12/2026"); // 22h de 7/12 em Manaus
+  const jornada = [{ slug: "a", ordem: 1, assunto: "Marca amazônica" }, { slug: "b", ordem: 2, assunto: "Um painel" }];
+  const itens = [{ id: "i1", slug: "a", assunto: "Marca amazônica", status: "enviando", enviados: 2 }, { id: "i2", slug: "b", assunto: "Um painel", status: "retirado", enviados: 0 }];
+  const envios = [
+    { fila_id: "i1", email: "Ana@x.com", nome: "Ana", status: "enviado", enviado_em: "2026-12-07T14:05:00Z" },
+    { fila_id: "i1", email: "bia@x.com", nome: "Bia", status: "enviado", enviado_em: "2026-12-09T14:05:00Z" },
+    { fila_id: "i1", email: "caio@x.com", nome: "Caio, arq.", status: "falhou", enviado_em: null },
+    { fila_id: "i1", email: "duda@x.com", nome: "Duda", status: "reservado", enviado_em: null },
+    { fila_id: "i1", email: "edu@x.com", nome: "Edu", status: "reservado", enviado_em: null },
+  ];
+  const t = montaPlanilha(jornada, itens, envios, new Set(["edu@x.com"]), new Set(), 5);
+  assert.equal(t[0][2], "E-mail 1 · Marca amazônica · 1º envio 07/12 · 2 de 5 receberam");
+  assert.equal(t[0][3], "E-mail 2 · Um painel · ainda não saiu");
+  assert.deepEqual(t.slice(1).map((l) => [l[0], l[2], l[3]]), [
+    ["ana@x.com", "07/12/2026", ""],
+    ["bia@x.com", "09/12/2026", ""],
+    ["caio@x.com", "X", ""],
+    ["duda@x.com", "", ""],
+    ["edu@x.com", "X (saiu da lista)", ""],
+  ]);
+  assert.match(paraCsv(t), /"Caio, arq\."/);
+});
