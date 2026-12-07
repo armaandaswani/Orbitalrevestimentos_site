@@ -234,7 +234,7 @@ function Painel({ linha, Titulo, prioridade, aberto, uso, escolherUso, morph }: 
                     className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#0B1F45]/20 px-4 text-legenda text-[#0B1F45] transition-colors duration-300 hover:border-[#0B1F45]/60">
                     <span aria-hidden className={`inline-block w-1.5 h-1.5 rounded-full ${v.situacao === "pronta-entrega" ? "bg-[#36A35C]" : "bg-[#B79B6C]"}`} />
                     <span className="font-serif text-[1rem]">{v.nome}</span>
-                    <span className="text-sobre text-[#74777f]">{v.situacao === "pronta-entrega" ? "Pronta-entrega" : v.disponivel ?? "Em chegada"}</span>
+                    <span className="text-sobre text-[#74777f]">{v.situacao === "pronta-entrega" ? "Pronta-entrega" : v.disponivel ?? "Em breve"}</span>
                   </Link>
                 </li>
               ))}

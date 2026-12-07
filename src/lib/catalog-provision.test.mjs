@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { buildArrivalCatalogPlan, normalizedCatalogCode, validateArrivalManifest } from "./catalog-provision.ts";
+import { buildArrivalCatalogPlan, catalogInsert, normalizedCatalogCode, validateArrivalManifest } from "./catalog-provision.ts";
 import { MODELOS_TECHSTONE, texturaMiniatura, texturaDownload } from "./techstone.ts";
 const manifest = JSON.parse(readFileSync(new URL("../../scripts/catalogo/chegada-2027-02.json", import.meta.url), "utf8"));
 
@@ -83,4 +83,17 @@ test("rejeita manifesto com alias duplicado, mês inválido ou traversal de imag
   for (const edit of [(m) => { m.entries[1].code = "ORB-020"; }, (m) => { m.expected_delivery_month = "2027-13"; }, (m) => { m.entries[0].image_path = "/images/../secret"; }]) {
     const copy = structuredClone(manifest); edit(copy); assert.throws(() => validateArrivalManifest(copy));
   }
+});
+
+test("descrições do catálogo novo não usam termos vetados (auditoria 04/12, A8)", () => {
+  const vetados = /em chegada|PFB Carbon|Luxury Line|Core Carbon/i;
+  for (const entry of manifest.entries) {
+    const linha = catalogInsert(entry, manifest.expected_delivery_month);
+    assert.doesNotMatch(String(linha.description), vetados, entry.code);
+  }
+});
+
+test("a descrição do PFB Luxury diz o mês por extenso", () => {
+  const lux = manifest.entries.find((e) => e.kind === "carbon");
+  assert.match(String(catalogInsert(lux, "2027-02").description), /Disponível em fevereiro de 2027\.$/);
 });

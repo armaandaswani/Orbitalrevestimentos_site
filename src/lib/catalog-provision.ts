@@ -28,13 +28,20 @@ export function validateArrivalManifest(value: unknown): asserts value is Arriva
     if (entry.planned_variants && Object.values(entry.planned_variants).reduce((sum, n) => sum + n, 0) !== entry.planned_quantity) throw Error(`Cores não fecham o quantitativo: ${entry.code}.`);
   }
 }
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** "2027-02" → "fevereiro de 2027". */
+function mesPorExtenso(month: string): string {
+  const [ano, mes] = month.split("-");
+  return `${MESES[Number(mes) - 1]} de ${ano}`;
+}
 export function catalogInsert(entry: ArrivalCatalogEntry, month: string): Record<string, unknown> {
   // Supplier references, uncertain thickness and incoming quantities remain in the manifest.
   // No guessed price, cost, finish, tax rate or physical stock is provisioned.
+  // Nunca "em chegada" (dono, 02/12/2026): Luxury diz o mês; TechStone e perfis, "Em breve".
   const description = entry.kind === "carbon"
-    ? "PFB Luxury, Painel Flexível em Fibra de Bambu. Produto em chegada."
-    : entry.kind === "techstone" ? "TechStone, pedra flexível. Produto em chegada."
-      : `Perfil de acabamento em alumínio ${entry.name.match(/alumínio ([TLMW])/)?.[1] || ""}, com 3 m de comprimento. Produto em chegada.`;
+    ? `PFB Luxury, Painel Flexível em Fibra de Bambu. Disponível em ${mesPorExtenso(month)}.`
+    : entry.kind === "techstone" ? "TechStone, pedra flexível. Em breve."
+      : `Perfil de acabamento em alumínio ${entry.name.match(/alumínio ([TLMW])/)?.[1] || ""}, com 3 m de comprimento. Em breve.`;
   return {
     code: entry.code, name: entry.name, linha: entry.linha, sale_unit: entry.sale_unit, finish: "",
     description, price: null, price_per_m2: null, cost_price: null,

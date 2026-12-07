@@ -76,3 +76,18 @@ test("repetidas e páginas desconhecidas não geram botão duplicado", () => {
   const { pageLinks } = extrairPaginas("[PAGE: /onde-comprar] [PAGE: /onde-comprar] [PAGE: /nao-existe] [PAGE: /tecnologia]");
   assert.deepEqual(pageLinks, ["/onde-comprar", "/produtos/pfb"]);
 });
+
+// Auditoria 04/12 (A8): termos vetados pelo dono não saem no chat.
+const VETADOS = /em chegada|PFB Carbon|Luxury Line|Core Carbon/i;
+
+test("o prompt padrão não usa termos vetados", () => {
+  assert.doesNotMatch(DEFAULT_SYSTEM_PROMPT, VETADOS);
+});
+
+test("a regra fixa de disponibilidade vale também sobre um prompt salvo antigo", () => {
+  const prompt = montarPromptDoSistema("Prompt antigo: PFB Luxury em chegada.");
+  const regra = prompt.slice(prompt.indexOf("REGRA FIXA DE DISPONIBILIDADE"));
+  assert.ok(prompt.indexOf("REGRA FIXA DE DISPONIBILIDADE") > 0);
+  assert.match(regra, /PFB Luxury[^.]*disponível em fevereiro de 2027/i);
+  assert.match(regra, /TechStone[^.]*em breve/i);
+});
