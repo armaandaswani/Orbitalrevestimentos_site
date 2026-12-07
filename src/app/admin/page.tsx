@@ -38,6 +38,7 @@ import {
 } from "@/lib/render-prompt";
 import { BAIRROS_DISTANTES, FRETE_DISTANTE, FRETE_PADRAO } from "@/lib/frete-pedido";
 import ComunicadoMetropolitano from "./ComunicadoMetropolitano";
+import EmailsArquitetos from "./EmailsArquitetos";
 import { PasskeyCard, PasskeyConvite, PasskeyLoginButton } from "@/components/Passkey";
 import { voltaDoLoginAdmin } from "@/lib/projeto-parceiro";
 
@@ -4588,6 +4589,7 @@ export default function AdminPage() {
         {/* ═══ CAMPAIGNS TAB ═══ */}
         {tab === "campaigns" && (
           <div>
+            <EmailsArquitetos />
             <ComunicadoMetropolitano />
             <div className="flex items-center justify-between mb-6">
               <h2 className="font-serif text-[#0B1F45] text-xl font-normal">

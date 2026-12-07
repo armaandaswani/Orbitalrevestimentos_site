@@ -155,6 +155,22 @@ test("destinatários: um por e-mail, sem bloqueados nem inválidos", () => {
   assert.deepEqual(r, [{ email: "a@x.com", nome: "Ana" }, { email: "b@x.com", nome: null }]);
 });
 
+test("destinatários: concorrentes e empresas de fora nunca recebem (dono, 07/12)", () => {
+  const r = juntaDestinatarios(
+    [[
+      { email: "compras@grupohaza.com.br", nome: "Haza" },
+      { email: "loja@mercattodecor.com.br", nome: "Loja" },
+      { email: "contato@gmail.com", nome: "MD Revestimentos" },
+      { email: "vendas@cocil.com.br", nome: null },
+      { email: "x@gmail.com", nome: "Comac Materiais" },
+      { email: "rwamarketing2026@gmail.com", nome: "RWA Revestimentos" },
+      { email: "ana@arq.com", nome: "Ana Cecília Camacho" },
+    ]],
+    new Set(),
+  );
+  assert.deepEqual(r.map((c) => c.email), ["rwamarketing2026@gmail.com", "ana@arq.com"]);
+});
+
 test("links assinados: sair e útil", () => {
   const s = "segredo";
   const u = new URL(linkSair(s, "Ana@X.com"));

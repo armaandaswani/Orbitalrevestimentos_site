@@ -23,6 +23,7 @@ export function pagina(titulo: string, corpo: string, status = 200): Response {
   .data{color:#74777f;white-space:nowrap}
   .riscado{text-decoration:line-through;color:#9a9da3}
   .ok{color:#15803d;font-weight:700}
+  .espera{color:#B45309;font-weight:700}
 </style>
 </head>
 <body>
