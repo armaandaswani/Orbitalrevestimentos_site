@@ -7,7 +7,7 @@
 // Uso: node --no-warnings scripts/sql-fila-mes.mjs 2026-12 > fila.sql
 
 import { JORNADA } from '../src/lib/emails-arquitetos/jornada.ts';
-import { renderEmail, renderTexto, ASSUNTO } from '../src/lib/emails-arquitetos/render.ts';
+import { renderEmail, renderTexto, assuntoDe } from '../src/lib/emails-arquitetos/render.ts';
 import { datasDoMes } from '../src/lib/emails-arquitetos/calendario.ts';
 
 const mes = process.argv[2];
@@ -16,7 +16,7 @@ const q = (s) => `$q$${s}$q$`;
 const datas = datasDoMes(mes);
 const emails = [...JORNADA].sort((a, b) => a.ordem - b.ordem).slice(0, datas.length);
 const valores = emails
-  .map((e, i) => `(${q(mes)}, ${q(e.slug)}, ${q(datas[i])}, ${q(ASSUNTO)}, ${q(e.preview)}, ${q(renderEmail(e))}, ${q(renderTexto(e))})`)
+  .map((e, i) => `(${q(mes)}, ${q(e.slug)}, ${q(datas[i])}, ${q(assuntoDe(e))}, ${q(e.preview)}, ${q(renderEmail(e))}, ${q(renderTexto(e))})`)
   .join(',\n');
 console.log(`begin;
 do $$ begin

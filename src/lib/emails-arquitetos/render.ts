@@ -26,8 +26,14 @@ export const SITE = "https://orbitalrevestimentos.com.br";
 const LOGO = `${SITE}/images/brand/orbital-assinatura-negativo-email.png`;
 const ICONES = `${SITE}/images/email`;
 
-/** Assunto de todo e-mail da campanha (dono, 05/12/2026). A prévia muda por e-mail. */
-export const ASSUNTO = "Novas possibilidades para seus projetos";
+/**
+ * Assunto de cada e-mail: a própria manchete, sem o ponto final (dono, 07/12/2026:
+ * o assunto e a revisão têm de dizer o que o e-mail traz). A frase da marca
+ * fica na assinatura.
+ */
+export function assuntoDe(e: Pick<EmailArquiteto, "manchete">): string {
+  return e.manchete.join(" ").replace(/\s+/g, " ").trim().replace(/\.$/, "");
+}
 export const ASSINATURA_FRASE = "Novas possibilidades para seus projetos";
 export const ASSINANTE = { nome: "Armaan Daswani", cargo: "Fundador da Orbital Revestimentos" };
 /** Quem é a Orbital, no rodapé de todo e-mail, para quem chega no meio da jornada. */
@@ -184,7 +190,7 @@ export function renderEmail(e: EmailArquiteto): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="light">
-<title>${escapa(ASSUNTO)}</title>
+<title>${escapa(assuntoDe(e))}</title>
 <style>
   @media only screen and (max-width: 480px) {
     .px { padding-left: 24px !important; padding-right: 24px !important; }

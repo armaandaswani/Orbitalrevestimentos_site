@@ -7,7 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Resend } from "resend";
 import { JORNADA } from "./jornada.ts";
-import { renderEmail, renderTexto, personaliza, SITE, ASSUNTO } from "./render.ts";
+import { renderEmail, renderTexto, personaliza, SITE, assuntoDe } from "./render.ts";
 import { datasDoMes, dataCurta, nomeDoMes, diaSemEnvio, PRIMEIRO_DIA_DE_ENVIO } from "./calendario.ts";
 import { juntaDestinatarios, type Contato } from "./destinatarios.ts";
 import { linkSair, linksUtil } from "./links.ts";
@@ -73,7 +73,7 @@ export async function montarMes(db: SupabaseClient, mes: string, aPartirDe?: str
   const datas = datasDoMes(mes, aPartirDe);
   const linhas = datas.slice(0, proximos.length).map((envio_em, i) => {
     const e = proximos[i];
-    return { mes, slug: e.slug, envio_em, assunto: ASSUNTO, preview: e.preview, html: renderEmail(e), texto: renderTexto(e) };
+    return { mes, slug: e.slug, envio_em, assunto: assuntoDe(e), preview: e.preview, html: renderEmail(e), texto: renderTexto(e) };
   });
   if (linhas.length) {
     const { error: e3 } = await db.from("arq_email_fila").insert(linhas);
@@ -97,7 +97,7 @@ export function htmlRevisao(m: Mes, itens: ItemFila[], destinatarios: number, fa
     .map(
       (i) => `<tr>
   <td style="padding:12px 0;border-bottom:1px solid #eee;font:13px Arial,sans-serif;color:#74777f;white-space:nowrap;vertical-align:top;">${dataCurta(i.envio_em)}</td>
-  <td style="padding:12px 0 12px 14px;border-bottom:1px solid #eee;font:15px Arial,sans-serif;color:#0B1F45;vertical-align:top;"><strong>${i.preview}</strong><br>
+  <td style="padding:12px 0 12px 14px;border-bottom:1px solid #eee;font:15px Arial,sans-serif;color:#0B1F45;vertical-align:top;"><strong>${i.assunto}</strong><br><span style="font-size:13px;color:#74777f;">${i.preview}</span><br>
   <a href="${SITE}/api/emails-arquitetos/ver?id=${i.id}&t=${m.token}" style="font-size:13px;color:#2347A0;">Ver o e-mail</a></td>
 </tr>`,
     )
@@ -110,7 +110,7 @@ export function htmlRevisao(m: Mes, itens: ItemFila[], destinatarios: number, fa
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#fff;"><tr><td style="padding:28px 30px;">
 <p style="margin:0 0 6px;font:11px Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#2347A0;font-weight:700;">E-mails aos arquitetos · ${nome}</p>
 <h1 style="margin:0 0 14px;font:normal 24px Georgia,serif;color:#0B1F45;">${ativos.length} e-mails na fila, para ${destinatarios} pessoas</h1>
-<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem às terças e quintas, às 10h; em feriado, no dia útil anterior. Nada sai sem a sua aprovação. Assunto de todos: “${ASSUNTO}”. Para tirar um e-mail, abra a revisão.</p>
+<p style="margin:0 0 16px;font:15px/1.6 Arial,sans-serif;color:#2B2F36;">Saem às terças e quintas, às 10h; em feriado, no dia útil anterior. Nada sai sem a sua aprovação. Para tirar um e-mail, abra a revisão.</p>
 ${aviso}
 <p style="margin:0 0 22px;"><a href="${linkRevisao(m)}" style="display:inline-block;background:#0B1F45;color:#fff;text-decoration:none;padding:13px 22px;font:700 13px Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;">Revisar e aprovar o mês</a></p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhas}</table>

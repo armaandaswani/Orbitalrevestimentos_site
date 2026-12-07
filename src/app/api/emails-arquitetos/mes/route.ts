@@ -30,7 +30,7 @@ async function tela(mes: Mes, aviso = ""): Promise<Response> {
           : fora
             ? `<form method="post" style="margin-top:8px"><input type="hidden" name="acao" value="voltar"><input type="hidden" name="id" value="${i.id}"><button class="leve">Voltar para a fila</button></form>`
             : `<span class="ok">${i.status === "enviado" ? `Enviado a ${i.enviados}` : escapaHtml(i.status)}</span>`;
-      return `<tr><td class="data">${dataCurta(i.envio_em)}</td><td class="${fora ? "riscado" : ""}"><strong>${escapaHtml(i.preview)}</strong><br>
+      return `<tr><td class="data">${dataCurta(i.envio_em)}</td><td class="${fora ? "riscado" : ""}"><strong>${escapaHtml(i.assunto)}</strong><br><span style="font-size:14px;color:#74777f">${escapaHtml(i.preview)}</span><br>
         <a href="/api/emails-arquitetos/ver?id=${i.id}&t=${mes.token}" target="_blank">Ver o e-mail</a>${acao}</td></tr>`;
     })
     .join("");

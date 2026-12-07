@@ -114,10 +114,16 @@ test("HTML: marcadores trocados, link de saída, UTM, pré-contato, assinatura e
   }
 });
 
-test("assunto único em todos os e-mails", async () => {
-  const { ASSUNTO } = await import("./render.ts");
-  assert.equal(ASSUNTO, "Novas possibilidades para seus projetos");
-  for (const e of JORNADA) assert.ok(renderEmail(e).includes(`<title>${ASSUNTO}</title>`));
+test("assunto de cada e-mail é a manchete, sem repetir entre e-mails", async () => {
+  const { assuntoDe } = await import("./render.ts");
+  const assuntos = JORNADA.map((e) => assuntoDe(e));
+  assert.equal(new Set(assuntos).size, assuntos.length);
+  for (const e of JORNADA) {
+    const a = assuntoDe(e);
+    assert.ok(a.length <= 60 && !a.endsWith("."), `${e.slug}: assunto curto e sem ponto`);
+    assert.ok(renderEmail(e).includes(`<title>${a}</title>`), `${e.slug}: <title> = assunto`);
+  }
+  assert.equal(assuntoDe({ manchete: ["Lavabo pronto de", "sábado para segunda."] }), "Lavabo pronto de sábado para segunda");
 });
 
 test("saudação: pessoa, escritório, vazio", () => {

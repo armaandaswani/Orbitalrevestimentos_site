@@ -104,7 +104,7 @@ export const JORNADA: EmailArquiteto[] = [
     slug: "cinco-milimetros",
     ordem: 2,
     pilar: "O material",
-    manchete: ["Uma placa leve e grande,", "para parede e teto."],
+    manchete: ["Um painel flexível, leve", "e pronto em Manaus."],
     preview: "Flexível, leve e com pronta entrega em Manaus, com a textura de cada modelo para o seu render.",
     foto: { src: `${IMG}/ambiente-sala-jantar.jpg`, alt: "Sala de jantar com a parede revestida com o Painel" },
     abertura: `Hoje mostramos o que o nosso ${PFB} muda no projeto e na obra, com mármore e madeira para parede e teto.`,
