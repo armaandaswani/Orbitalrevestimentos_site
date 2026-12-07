@@ -29,7 +29,7 @@ export const CATALOGOS: Record<ProdutoCatalogo, string> = {
 export const ABAS_CATALOGO: ReadonlyArray<{ chave: ProdutoCatalogo; nome: string; situacao: string; curta: string; href: string }> = [
   { chave: "prime", nome: "PFB Prime", situacao: "Pronta-entrega", curta: "Pronta-entrega", href: CATALOGOS.prime },
   { chave: "luxury", nome: "PFB Luxury", situacao: "Disponível em fevereiro de 2027", curta: "Fevereiro de 2027", href: CATALOGOS.luxury },
-  { chave: "techstone", nome: "TechStone", situacao: "Chega em breve", curta: "Em breve", href: CATALOGOS.techstone },
+  { chave: "techstone", nome: "TechStone", situacao: "Disponível em fevereiro de 2027", curta: "Fevereiro de 2027", href: CATALOGOS.techstone },
 ];
 
 /** Qual produto do catálogo o caminho mostra ("/catalogo/luxury" → "luxury"). */

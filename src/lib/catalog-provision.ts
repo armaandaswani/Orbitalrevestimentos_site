@@ -37,11 +37,11 @@ function mesPorExtenso(month: string): string {
 export function catalogInsert(entry: ArrivalCatalogEntry, month: string): Record<string, unknown> {
   // Supplier references, uncertain thickness and incoming quantities remain in the manifest.
   // No guessed price, cost, finish, tax rate or physical stock is provisioned.
-  // Nunca "em chegada" (dono, 02/12/2026): Luxury diz o mês; TechStone e perfis, "Em breve".
+  // Nunca "em chegada" (dono, 02/12/2026). Luxury, TechStone e perfis dizem o mês (dono, 07/12/2026).
   const description = entry.kind === "carbon"
     ? `PFB Luxury, Painel Flexível em Fibra de Bambu. Disponível em ${mesPorExtenso(month)}.`
-    : entry.kind === "techstone" ? "TechStone, pedra flexível. Em breve."
-      : `Perfil de acabamento em alumínio ${entry.name.match(/alumínio ([TLMW])/)?.[1] || ""}, com 3 m de comprimento. Em breve.`;
+    : entry.kind === "techstone" ? `TechStone, pedra flexível. Disponível em ${mesPorExtenso(month)}.`
+      : `Perfil de acabamento em alumínio ${entry.name.match(/alumínio ([TLMW])/)?.[1] || ""}, com 3 m de comprimento. Disponível em ${mesPorExtenso(month)}.`;
   return {
     code: entry.code, name: entry.name, linha: entry.linha, sale_unit: entry.sale_unit, finish: "",
     description, price: null, price_per_m2: null, cost_price: null,

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ContatoCta from "@/components/ContatoCta";
-import { PRODUTOS, SITUACAO_ROTULO } from "@/lib/linhas";
+import { PRODUTOS, situacaoDoProduto } from "@/lib/linhas";
 import { ROTAS } from "@/lib/rotas-produtos";
 
 // "Catálogo" abre o catálogo do site (dono, 02/12/2026); o PDF fica dentro dele. Dono, 05/12/2026:
@@ -121,7 +121,7 @@ export default function Navbar() {
                           onClick={(e) => { setProdutosFechado(true); e.currentTarget.blur(); }}
                           className="flex items-baseline justify-between gap-4 px-5 py-3 hover:bg-[#F6F5F2]">
                           <span className="font-serif text-[#0B1F45]">{l.curto}</span>
-                          <span className="text-sobre text-[#74777f]">{SITUACAO_ROTULO[l.situacao]}</span>
+                          <span className="text-sobre text-[#74777f]">{situacaoDoProduto(l)}</span>
                         </Link>
                       </li>
                     ))}
@@ -185,7 +185,7 @@ export default function Navbar() {
                           aria-current={ativo(l.href) ? "page" : undefined}
                           className="flex items-center justify-between gap-4 min-h-12 px-4 border-t border-[#2347A0]/10 font-serif text-[#2347A0]">
                           {l.curto}
-                          <span className="font-sans text-sobre text-[#2347A0]/60">{SITUACAO_ROTULO[l.situacao]}</span>
+                          <span className="font-sans text-sobre text-[#2347A0]/60">{situacaoDoProduto(l)}</span>
                         </Link>
                       ))}
                     </div>

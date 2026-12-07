@@ -101,7 +101,7 @@ export function seamPlan(o: {
   return { cols: g.cols, rows: g.rows, verticalSeams: g.cols - 1, horizontalSeamsM, sheets: g.count };
 }
 
-/** O parágrafo SEAMS do prompt: as emendas fazem parte da instalação e têm que aparecer. */
+/** O parágrafo SEAMS do prompt: as emendas existem, mas quase somem, como nas obras do PFB (dono, 07/12/2026). */
 export function seamLines(o: {
   panelWidthM: number;
   panelHeightM: number;
@@ -111,7 +111,7 @@ export function seamLines(o: {
   surface?: string | null;
 }): string {
   const pw = fmtM(o.panelWidthM), ph = fmtM(o.panelHeightM);
-  const look = "Seams are thin, straight, clearly visible joint lines (about 1–2 mm, a touch darker than the panel) that follow the surface's perspective. Do not add or remove seams.";
+  const look = "The seams are present but almost invisible, as in a real installation seen from a few metres away: a hairline butt joint (well under 1 mm) in the SAME colour as the panel, never darker, never a groove, shadow, gap or outline. It reads only as a faint, fine line where one sheet's pattern meets the next: on wood the grain carries on and the joint practically disappears; on marble it shows mostly as a slight break in the veining. Keep each seam straight and following the surface's perspective. Do not add or remove seams.";
   const w = o.wallWidthM ?? 0, h = o.wallHeightM ?? 0;
   if (o.surface === "teto") {
     const size = w > 0 && h > 0 ? ` The ceiling measures about ${fmtM(w)} m × ${fmtM(h)} m.` : "";

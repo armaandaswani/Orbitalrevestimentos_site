@@ -90,7 +90,7 @@ export function Abertura({ entrarNaLista }: { entrarNaLista: () => void }) {
 
         <div className="ts-ab-cta absolute inset-x-0 top-1/2 px-6 flex flex-col items-center text-center">
           <p className="font-serif text-white text-[clamp(1.5rem,1rem+2.6vw,3.25rem)] leading-tight tracking-[-0.015em] max-w-[18ch]">
-            Chega em breve a Manaus.
+            Disponível em fevereiro de 2027.
           </p>
           <p className="mt-3 text-white/75 text-corpo">Primeira remessa em quantidade limitada.</p>
           <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">

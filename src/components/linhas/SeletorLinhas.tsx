@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, ViewTransition, type KeyboardEvent } from "react";
-import { PRODUTOS as LINHAS, SITUACAO_ROTULO, type ProdutoOrbital as LinhaOrbital } from "@/lib/linhas";
+import { PRODUTOS as LINHAS, situacaoDoProduto, type ProdutoOrbital as LinhaOrbital } from "@/lib/linhas";
 
 const semAssinatura = () => () => {};
 const nivelLeve = () => document.documentElement.dataset.mvNivel === "leve";
@@ -87,7 +87,7 @@ export default function SeletorLinhas({ titulo = "h3" }: {
             <span className="block font-serif text-[1.0625rem] sm:text-t3 leading-tight">{l.curto}</span>
             <span className="mt-1 flex items-center gap-1.5 sm:justify-center text-[11px] sm:text-legenda">
               <span aria-hidden className={`inline-block w-1.5 h-1.5 rounded-full ${l.situacao === "pronta-entrega" ? "bg-[#36A35C]" : "bg-[#B79B6C]"}`} />
-              {l.situacao === "pronta-entrega" ? "Pronta-entrega" : "Em breve"}
+              {l.situacao === "pronta-entrega" ? "Pronta-entrega" : l.disponivelCurto ?? "Em breve"}
             </span>
             <span aria-hidden className={`absolute inset-x-0 -bottom-px h-0.5 bg-[#0B1F45] origin-left transition-transform duration-500 ease-[cubic-bezier(0.2,0.7,0.2,1)] ${ativo === i ? "scale-x-100" : "scale-x-0"}`} />
           </button>
@@ -204,7 +204,7 @@ function Painel({ linha, Titulo, prioridade, aberto, uso, escolherUso, morph }: 
       <div>
         <p className="flex items-center gap-2 text-legenda text-[#43474e]">
           <span aria-hidden className={`inline-block w-1.5 h-1.5 rounded-full ${prontaEntrega ? "bg-[#36A35C]" : "bg-[#B79B6C]"}`} />
-          {SITUACAO_ROTULO[linha.situacao]}
+          {situacaoDoProduto(linha)}
         </p>
         <Titulo className="mt-2 font-serif text-t2 text-[#0B1F45] text-balance">{linha.nome}</Titulo>
         <p className="mt-3 text-corpo text-[#43474e] max-w-[42ch] text-pretty">{linha.resumo}</p>

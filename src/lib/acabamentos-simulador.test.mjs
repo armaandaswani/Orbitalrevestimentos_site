@@ -45,5 +45,5 @@ test("textos do seletor sem termos vetados", () => {
   ].join(" | ");
   assert.doesNotMatch(textos, /em chegada|PFB Carbon|Luxury Line|Core Carbon|mais caro/i);
   assert.ok(textos.includes("Disponível em fevereiro de 2027"));
-  assert.ok(textos.includes("Chega em breve"));
+  assert.doesNotMatch(textos, /em breve/i);
 });

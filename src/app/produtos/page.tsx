@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://orbitalrevestimentos.com.br/produtos" },
   openGraph: {
     title: "Produtos: TechStone e Painel Flexível em Fibra de Bambu (PFB)",
-    description: "PFB Prime em pronta-entrega. PFB Luxury e TechStone chegam em breve a Manaus.",
+    description: "PFB Prime em pronta-entrega. PFB Luxury e TechStone disponíveis em fevereiro de 2027.",
     url: "https://orbitalrevestimentos.com.br/produtos",
     images: [OG_PADRAO],
   },

@@ -416,7 +416,7 @@ function EditorAberto({
       data-viz-editor
       className="viz-editor fixed inset-0 z-[80] flex flex-col overscroll-contain bg-[#0B1F45] text-white"
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 px-2 pt-[env(safe-area-inset-top)]">
+      <div className="flex shrink-0 items-center justify-between gap-2 pl-2 pr-3 pt-[calc(env(safe-area-inset-top)+10px)] pb-2.5">
         <button
           ref={fecharRef}
           type="button"

@@ -89,5 +89,5 @@ test("a regra fixa de disponibilidade vale também sobre um prompt salvo antigo"
   const regra = prompt.slice(prompt.indexOf("REGRA FIXA DE DISPONIBILIDADE"));
   assert.ok(prompt.indexOf("REGRA FIXA DE DISPONIBILIDADE") > 0);
   assert.match(regra, /PFB Luxury[^.]*disponível em fevereiro de 2027/i);
-  assert.match(regra, /TechStone[^.]*em breve/i);
+  assert.match(regra, /TechStone[^.]*fevereiro de 2027/i);
 });

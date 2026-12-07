@@ -38,6 +38,9 @@ export interface ProdutoOrbital {
   imagemGerada?: boolean;
   /** As variantes do produto (só o PFB tem: Prime e Luxury). */
   variantes: VarianteOrbital[];
+  /** Quando fica disponível (dono, 07/12/2026: TechStone, fevereiro de 2027) e a forma curta para abas estreitas. */
+  disponivel?: string;
+  disponivelCurto?: string;
 }
 
 /**
@@ -100,6 +103,8 @@ export const PRODUTOS: ProdutoOrbital[] = [
       { rotulo: "Colunas e curvas", imagemGerada: true, imagem: { src: cena("coluna").desktop, alt: "Coluna redonda em travertino claro, gerada por IA a partir da textura TechStone Travertino Bianco Trevi" } },
     ],
     href: ROTAS.techstone,
+    disponivel: "Disponível em fevereiro de 2027",
+    disponivelCurto: "Fevereiro de 2027",
     variantes: [],
     imagem: { src: "/images/techstone/cenas/curva-v3-mobile.webp", alt: "Parede curva em travertino, gerada por IA a partir da textura TechStone Travertino Navona Clássico" },
     imagemGerada: true,
@@ -110,4 +115,9 @@ export const SITUACAO_ROTULO: Record<ProdutoOrbital["situacao"], string> = {
   "pronta-entrega": "Pronta-entrega em Manaus",
   "em-breve": "Chega em breve",
 };
+
+/** A situação de um produto para mostrar: o mês, quando já tem (TechStone), ou o rótulo geral. */
+export function situacaoDoProduto(l: Pick<ProdutoOrbital, "situacao" | "disponivel">): string {
+  return l.disponivel ?? SITUACAO_ROTULO[l.situacao];
+}
 

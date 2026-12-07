@@ -62,7 +62,7 @@ export function itemMeta(p: Produto, linkDoModelo: (code: string) => string): It
   if (preco === null || preco <= 0 || !ehImagem(foto)) return null;
 
   // Por ora só o PFB Prime: o link do modelo abre /catalogo/prime, e Luxury e TechStone
-  // estão em lista de espera ou "Em breve" no site.
+  // estão em lista de espera no site.
   const prime = PRIME[texto(p.linha)];
   if (!prime) return null;
   const w = num(p.render_panel_width_m);

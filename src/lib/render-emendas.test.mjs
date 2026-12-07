@@ -83,10 +83,14 @@ test("prompt sem medidas: manda estimar e dá a regra da placa", () => {
   assert.match(q, /up to about 3 m/);
 });
 
-test("emendas aparecem: nada de junta quase invisível", () => {
+// 05/12: a emenda sumia do render. 07/12 (dono, com fotos das obras): existe, mas quase some, na cor do painel.
+test("emendas presentes, mas quase invisíveis, como nas obras", () => {
   for (const p of [multi(PRIME), composeOpenAIPrompt({ finish: "matte", ...PRIME, hasMask: false, referenceIsTexture: true })]) {
-    assert.doesNotMatch(p, /barely visible/i);
     assert.match(p, /SEAMS/);
+    assert.match(p, /seams are present but almost invisible/i);
+    assert.match(p, /same colour as the panel, never darker/i);
+    assert.match(p, /Do not add or remove seams/);
+    assert.doesNotMatch(p, /clearly visible joint/i);
   }
 });
 

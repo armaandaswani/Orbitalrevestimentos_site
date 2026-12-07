@@ -33,7 +33,7 @@ export type FamiliaAcabamento = "prime" | "luxury" | "techstone";
 export const FAMILIAS: { id: FamiliaAcabamento; nome: string; aviso: string | null }[] = [
   { id: "prime", nome: "PFB Prime", aviso: null },
   { id: "luxury", nome: "PFB Luxury", aviso: "Disponível em fevereiro de 2027" },
-  { id: "techstone", nome: "TechStone", aviso: "Chega em breve" },
+  { id: "techstone", nome: "TechStone", aviso: "Disponível em fevereiro de 2027" },
 ];
 
 export interface AcabamentoExtra {

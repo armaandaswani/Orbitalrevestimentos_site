@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://orbitalrevestimentos.com.br/produtos/techstone" },
   openGraph: {
     title: "TechStone: pedra flexível de 3,5 mm, desenvolvida para a Amazônia",
-    description: "Fachadas, interiores e curvas. Chega em breve a Manaus: entre na lista de espera.",
+    description: "Fachadas, interiores e curvas. Disponível em fevereiro de 2027: entre na lista de espera.",
     url: "https://orbitalrevestimentos.com.br/produtos/techstone",
     images: [{ url: "/images/og/techstone.jpg", width: 1200, height: 630, alt: "Parede curva em pedra flexível TechStone com luz embutida" }],
   },
