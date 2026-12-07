@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { agendaFluxo, diaSemEnvio, feriados, pascoa, hojeEmManaus, emRecesso } from "./calendario.ts";
 import { JORNADA, NOTA_TEMPO } from "./jornada.ts";
-import { renderEmail, renderTexto, saudacao, personaliza, linkComUtm } from "./render.ts";
+import { renderEmail, renderTexto, saudacao, personaliza, linkComUtm, assuntoDe } from "./render.ts";
 import { juntaDestinatarios } from "./destinatarios.ts";
 import { linkSair, linksUtil, confere, deB64url, assina } from "./links.ts";
 
@@ -379,4 +379,18 @@ test("planilha: data de quem recebeu, X de quem não recebeu, vazio de quem aind
     ["edu@x.com", "X (saiu da lista)", ""],
   ]);
   assert.match(paraCsv(t), /"Caio, arq\."/);
+});
+
+test("estilos variados: dois e-mails seguidos nunca têm o mesmo layout (dono, 07/12/2026)", () => {
+  const ordem = [...JORNADA].sort((a, b) => a.ordem - b.ordem);
+  const estilo = (e) => (e.pronto ? "pronto" : e.estilo ?? "padrao");
+  for (let i = 1; i < ordem.length; i++) {
+    if (!ordem[i].estilo && !ordem[i - 1].estilo && !ordem[i].pronto && !ordem[i - 1].pronto && ordem[i].ordem > 8) continue; // 9 a 12 ainda no padrão
+    assert.notEqual(estilo(ordem[i]), estilo(ordem[i - 1]), `${ordem[i - 1].slug} → ${ordem[i].slug}`);
+  }
+  for (const e of ordem.filter((x) => x.estilo)) {
+    const html = renderEmail(e);
+    assert.ok(html.includes("{{SAIR_URL}}") && html.includes("{{UTIL_SIM}}") && html.includes(`<title>${assuntoDe(e)}</title>`), e.slug);
+    assert.ok(html.includes("Novas possibilidades para seus projetos"), `${e.slug}: assinatura`);
+  }
 });

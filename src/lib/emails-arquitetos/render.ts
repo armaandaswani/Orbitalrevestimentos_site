@@ -21,6 +21,7 @@
  * {{SAIR_URL}}, {{UTIL_SIM}} e {{UTIL_NAO}}, no envio.
  */
 import type { EmailArquiteto } from "./jornada.ts";
+import { ESTILOS, CSS_ESTILOS } from "./estilos.ts";
 
 export const SITE = "https://orbitalrevestimentos.com.br";
 const LOGO = `${SITE}/images/brand/orbital-assinatura-negativo-email.png`;
@@ -185,6 +186,17 @@ const RODAPE = `<tr><td class="px" style="padding:40px;background:${AZUL};">
 /** Corpo do e-mail, ainda com os marcadores por pessoa. */
 export function renderEmail(e: EmailArquiteto): string {
   if (e.pronto) return e.pronto.html();
+  const corpo = e.estilo
+    ? `${ESTILOS[e.estilo]({ SITE, escapa, link: (c) => linkComUtm(c, e.slug), assinatura: "" }, e)}
+  ${e.estilo === "dado" || e.estilo === "historia" ? `<tr><td style="padding:48px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>` : ""}
+  ${assinatura(e)}`
+    : `${faixa(e)}
+  ${foto(e)}
+  ${abertura(e)}
+  ${blocos(e)}
+  ${destaque(e)}
+  ${convite(e)}
+  ${assinatura(e)}`;
   return `<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -197,7 +209,7 @@ export function renderEmail(e: EmailArquiteto): string {
     .px { padding-left: 24px !important; padding-right: 24px !important; }
     .h1 { font-size: 23px !important; line-height: 1.3 !important; }
     .h2 { font-size: 21px !important; }
-    .num { font-size: 26px !important; }
+    .num { font-size: 26px !important; }${CSS_ESTILOS}
   }
 </style>
 </head>
@@ -206,13 +218,7 @@ export function renderEmail(e: EmailArquiteto): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${FUNDO};">
 <tr><td align="center" style="padding:0;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
-  ${faixa(e)}
-  ${foto(e)}
-  ${abertura(e)}
-  ${blocos(e)}
-  ${destaque(e)}
-  ${convite(e)}
-  ${assinatura(e)}
+  ${corpo}
   ${UTIL}
   ${RODAPE}
 </table>
@@ -228,6 +234,7 @@ export function renderTexto(e: EmailArquiteto): string {
   const limpa = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
   const partes = [`${e.manchete[0]} ${e.manchete[1]}`, `{{SAUDACAO}} ${limpa(e.abertura)}`];
   if (e.blocos?.length) partes.push(e.blocos.map((b) => `- ${b.titulo}: ${limpa(b.texto)}`).join("\n"));
+  if (e.galeria?.length) partes.push(e.galeria.map((g) => `- ${g.titulo}: ${limpa(g.texto)}`).join("\n"));
   if (e.destaque) {
     const d = e.destaque;
     partes.push(`${d.titulo}: ${d.numeros.map((x) => `${limpa(x.valor)} ${x.rotulo}`).join(", ")}.${d.texto ? ` ${limpa(d.texto)}` : ""}`);

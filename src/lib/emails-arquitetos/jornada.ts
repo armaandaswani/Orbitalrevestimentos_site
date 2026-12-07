@@ -63,6 +63,10 @@ export interface EmailArquiteto {
    * Os outros campos servem só para a revisão do mês e os testes.
    */
   pronto?: { html: () => string; texto: string };
+  /** Layout do e-mail (ver ./estilos.ts). Sem estilo = modelo padrão. Dois seguidos nunca repetem. */
+  estilo?: "dado" | "historia" | "galeria" | "passos" | "carta";
+  /** Fotos com legenda do estilo "galeria"; item sem foto vira cartão de texto. */
+  galeria?: { titulo: string; texto: string; foto?: { src: string; alt: string } }[];
 }
 
 const IMG = "https://orbitalrevestimentos.com.br/images/email";
@@ -111,10 +115,11 @@ export const JORNADA: EmailArquiteto[] = [
   {
     slug: "cinco-milimetros",
     ordem: 2,
+    estilo: "dado",
     pilar: "O material",
     manchete: ["Um painel flexível, leve", "e pronto em Manaus."],
     preview: "Flexível, leve e com pronta entrega em Manaus, com a textura de cada modelo para o seu render.",
-    foto: { src: `${IMG}/ambiente-sala-jantar.jpg`, alt: "Sala de jantar com a parede revestida com o Painel" },
+    foto: { src: `${IMG}/ambiente-sala-jantar-faixa.jpg`, alt: "Sala de jantar com a parede revestida com o Painel" },
     abertura: `Hoje mostramos o que o nosso ${PFB} muda no projeto e na obra, com mármore e madeira para parede e teto.`,
     blocos: [
       { icone: "flex", titulo: "Flexível", texto: "A placa acompanha curvas e formas orgânicas, e o desenho do projeto vai além da parede reta." },
@@ -141,6 +146,7 @@ export const JORNADA: EmailArquiteto[] = [
   {
     slug: "consultorio-domingo",
     ordem: 3,
+    estilo: "historia",
     pilar: "Projeto",
     manchete: ["Lavabo pronto de", "sábado para segunda."],
     preview: "Um consultório no Millenium, do primeiro contato na sexta ao atendimento na segunda.",
@@ -163,14 +169,15 @@ export const JORNADA: EmailArquiteto[] = [
   {
     slug: "onde-ver-de-perto",
     ordem: 4,
+    estilo: "galeria",
     pilar: "Ver de perto",
     manchete: ["Onde ver o Painel", "aplicado em Manaus."],
     preview: "Quatro showrooms parceiros e uma visita no seu escritório, com as amostras na mão.",
     foto: { src: `${IMG}/projeto-dinamica.jpg`, alt: "Showroom da Dinâmica Design com o paredão revestido com o Painel em Terracota" },
     abertura: `Revestimento se escolhe de perto: a cor sob a luz, a textura na mão, a emenda e a quina. O nosso ${PFB} está aplicado em quatro showrooms parceiros em Manaus.`,
-    blocos: [
-      { titulo: "Dinâmica Design", texto: "Na Chapada. Paredão em Terracota, com a emenda e a quina à vista." },
-      { titulo: "Foston Home", texto: "No Vieiralves. Calacatta Michelangelo na parede e no teto." },
+    galeria: [
+      { titulo: "Dinâmica Design", texto: "Na Chapada. Paredão em Terracota, com a emenda e a quina à vista.", foto: { src: `${IMG}/projeto-dinamica.jpg`, alt: "Showroom da Dinâmica Design com o paredão revestido com o Painel em Terracota" } },
+      { titulo: "Foston Home", texto: "No Vieiralves. Calacatta Michelangelo na parede e no teto.", foto: { src: `${IMG}/projeto-foston.jpg`, alt: "Showroom da Foston Home com o Painel em Calacatta Michelangelo" } },
       { titulo: "Ornare", texto: "Em Adrianópolis. Bege Travertino e Bronze Armani, com hora marcada." },
       { titulo: "Sierra Móveis", texto: "Em Nossa Senhora das Graças. Imbuia, da linha Elegance, em madeira texturizada." },
     ],
@@ -216,6 +223,7 @@ export const JORNADA: EmailArquiteto[] = [
   {
     slug: "visualizador",
     ordem: 6,
+    estilo: "passos",
     pilar: "Tecnologia",
     manchete: ["Veja o Painel no", "ambiente antes da obra."],
     preview: "Uma foto do ambiente basta para ver o acabamento aplicado, antes de decidir.",
@@ -237,6 +245,7 @@ export const JORNADA: EmailArquiteto[] = [
   {
     slug: "padrao-orbital",
     ordem: 7,
+    estilo: "carta",
     pilar: "Qualidade",
     manchete: ["Temos orgulho de onde", "o Painel é feito."],
     preview: "Curadoria das fábricas, matéria-prima certificada e validação aqui em Manaus.",
@@ -258,15 +267,16 @@ export const JORNADA: EmailArquiteto[] = [
   {
     slug: "clima-de-manaus",
     ordem: 8,
+    estilo: "galeria",
     pilar: "Clima",
     manchete: ["Pensado para a", "umidade daqui."],
     preview: "Lavabo, cozinha, escadaria e box, com fotos de obras entregues.",
     foto: { src: `${IMG}/projeto-cozinha.jpg`, alt: "Cozinha revestida com o Painel em Calacatta Michelangelo" },
     abertura: `Manaus é úmida o ano todo. Por isso escolhemos o ${PFB}: resistente a água, umidade, mofo e cupim, com limpeza de pano úmido.`,
-    blocos: [
-      { titulo: "Lavabos", texto: "Nas paredes e no forro, como no projeto do Arq. Achilles Fernandes em Carvalho Natural." },
-      { titulo: "Cozinhas", texto: "Na parede, no roda-banca e no roda-pia, como esta em Calacatta Michelangelo." },
-      { titulo: "Escadarias e halls", texto: "Como uma no Alphaville, em Imbuia." },
+    galeria: [
+      { titulo: "Lavabos", texto: "Nas paredes e no forro, como este em mármore.", foto: { src: `${IMG}/projeto-lavabo.jpg`, alt: "Lavabo com as paredes revestidas com o Painel em mármore" } },
+      { titulo: "Cozinhas", texto: "Na parede, no roda-banca e no roda-pia, como esta em Calacatta Michelangelo.", foto: { src: `${IMG}/projeto-cozinha.jpg`, alt: "Cozinha revestida com o Painel em Calacatta Michelangelo" } },
+      { titulo: "Escadarias e halls", texto: "A madeira acompanha a subida, como nesta escadaria.", foto: { src: `${IMG}/ambiente-escada.jpg`, alt: "Escadaria com as paredes revestidas com o Painel em madeira" } },
       { titulo: "Banheiro e box", texto: "Com a base impermeabilizada e a vedação contínua nas juntas, o Painel pode receber água direto." },
     ],
     destaque: {
