@@ -293,8 +293,30 @@ export const JORNADA: EmailArquiteto[] = [
     },
   },
   {
-    slug: "casa-habitada",
+    // O e-mail forte da volta do recesso: sai em sáb., 2/1/2027 (linha de 2026-12 na fila).
+    slug: "novidades-2027",
     ordem: 9,
+    estilo: "passos",
+    pilar: "Novidades",
+    manchete: ["Três novidades", "para 2027."],
+    preview: "PFB Luxury, TechStone e perfis de alumínio ficam disponíveis em fevereiro. O Prime segue em pronta-entrega.",
+    abertura: `Feliz 2027! O nosso ${PFB} na versão Prime segue em pronta-entrega em Manaus. E em fevereiro ficam disponíveis mais três materiais para os seus projetos.`,
+    blocos: [
+      { titulo: "PFB Luxury", texto: "O Painel com a tecnologia Bambu Carbon. O miolo em fibra de bambu carbonizado deixa a placa mais estável no calor e na umidade da Amazônia. Para paredes e tetos internos." },
+      { titulo: "TechStone", texto: "Pedra flexível de 3,5 mm para fachadas e interiores, inclusive colunas e superfícies curvas." },
+      { titulo: "Perfis de alumínio", texto: "Para a junção das placas, as bordas e as quinas, em preto fosco e dourado fosco." },
+    ],
+    convite: {
+      titulo: "Quer saber primeiro?",
+      texto: "Quem entra na lista de espera é avisado antes, pelo WhatsApp e pelo e-mail, assim que o material estiver em Manaus.",
+      botao: "Conhecer o PFB Luxury",
+      caminho: "/produtos/pfb/luxury",
+      outro: { texto: "Ou conheça a TechStone", caminho: "/produtos/techstone" },
+    },
+  },
+  {
+    slug: "casa-habitada",
+    ordem: 10,
     pilar: "Projeto",
     manchete: ["A cabeceira ficou", "pronta no mesmo dia."],
     preview: "Uma cabeceira revestida em cerca de 3 horas, num quarto que estava em uso.",
@@ -319,7 +341,7 @@ export const JORNADA: EmailArquiteto[] = [
   },
   {
     slug: "tres-linhas",
-    ordem: 10,
+    ordem: 11,
     pilar: "Catálogo",
     manchete: ["Três linhas,", "doze modelos."],
     preview: "Mármore fosco, mármore polido ou madeira: qual combina com cada ambiente.",
@@ -340,7 +362,7 @@ export const JORNADA: EmailArquiteto[] = [
   },
   {
     slug: "do-parede-ao-teto",
-    ordem: 11,
+    ordem: 12,
     pilar: "Parede e teto",
     manchete: ["Da parede ao teto,", "o mesmo mármore."],
     preview: "Parede e forro no mesmo acabamento, com fixação mecânica. Veja a Foston Home.",
@@ -361,7 +383,7 @@ export const JORNADA: EmailArquiteto[] = [
   },
   {
     slug: "parceria",
-    ordem: 12,
+    ordem: 13,
     pilar: "Parceria",
     manchete: ["O que o arquiteto", "parceiro recebe."],
     preview: "Condições exclusivas, cupom próprio, portal e documentação técnica.",
