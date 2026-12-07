@@ -922,7 +922,7 @@ function buildSimuladorUrl(ambientes: SavedAmbiente[]): string {
     else { qp.set("space", "custom"); qp.set("customSpace", a.local); }
     qp.set("produto", a.productCode);
     if (a.width && a.height) { qp.set("w", String(a.width)); qp.set("h", String(a.height)); }
-    return `/simulador?${qp.toString()}`;
+    return `/montar-orcamento?${qp.toString()}`;
   }
   const withDims = ambientes.filter((a) => a.width && a.height);
   const withoutDims = ambientes.filter((a) => !(a.width && a.height));
@@ -933,7 +933,7 @@ function buildSimuladorUrl(ambientes: SavedAmbiente[]): string {
     qp.set(`p${i}`, a.productCode);
     if (a.width && a.height) { qp.set(`w${i}`, String(a.width)); qp.set(`h${i}`, String(a.height)); }
   });
-  return `/simulador?${qp.toString()}`;
+  return `/montar-orcamento?${qp.toString()}`;
 }
 
 // ── Wizard step type ──────────────────────────────────────────────────────────
@@ -1976,7 +1976,7 @@ export default function VisualizadorWizard() {
 
   const missingDimsCount = allAmbientes.filter((a) => !(a.width && a.height)).length;
   const quoteReady = allAmbientes.length > 0 && missingDimsCount <= 1;
-  const simuladorHref = quoteReady ? buildSimuladorUrl(allAmbientes) : "/simulador";
+  const simuladorHref = quoteReady ? buildSimuladorUrl(allAmbientes) : "/montar-orcamento";
 
   // Pivô: com o orçamento instantâneo escondido, o fim do Visualizador abre a
   // aba do consultor já com os acabamentos escolhidos e a metragem medida.

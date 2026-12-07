@@ -293,7 +293,7 @@ export default function OrcamentoPage({ params }: { params: Promise<{ slug: stri
     // orçamento); goto lands the client on the step they chose to change.
     if (quote.slug) qp.set("edit", quote.slug);
     if (goto) qp.set("goto", goto);
-    return `/simulador?${qp.toString()}`;
+    return `/montar-orcamento?${qp.toString()}`;
   };
   const editUrl = editUrlWith();
 

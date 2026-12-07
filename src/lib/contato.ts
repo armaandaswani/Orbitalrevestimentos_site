@@ -18,7 +18,7 @@
 export const WHATSAPP_VENDAS = "5592988150149";
 
 /**
- * Orçamento instantâneo (/simulador) visível para o cliente? A página e todo o
+ * Orçamento instantâneo (/montar-orcamento, antes /simulador) visível para o cliente? A página e todo o
  * código continuam funcionando; com false, os caminhos que levavam o cliente
  * até ele mostram "Falar com um consultor". Para voltar, true.
  */
@@ -113,6 +113,8 @@ export interface RespostasContato {
   cidadeOutra?: string;
   /** Várias áreas medidas no Visualizador ("Sala: 3 × 2,6 m"). */
   areasDetalhe?: string[];
+  /** Cupom de indicação do parceiro, guardado do link (src/lib/cupom-indicacao.ts). */
+  cupom?: string;
 }
 
 export type CampoObrigatorio = "conhece" | "perfil" | "valoriza" | "espera" | "prazo" | "cidade";
@@ -241,6 +243,8 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
   if (r.areasDetalhe?.length) dados.push(`• Áreas simuladas: ${r.areasDetalhe.join("; ")}`);
   const cidade = r.cidade === "outra" ? r.cidadeOutra?.trim() : rotulo(CIDADES, r.cidade);
   if (cidade) dados.push(`• Cidade: ${cidade}`);
+  const cupom = r.cupom?.trim();
+  if (cupom) dados.push(`• Indicação de parceiro: cupom ${cupom}`);
 
   if (dados.length) linhas.push("", "*Sobre o projeto*", ...dados);
   return linhas.join("\n");

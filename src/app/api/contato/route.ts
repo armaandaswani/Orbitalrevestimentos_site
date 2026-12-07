@@ -7,6 +7,7 @@ import {
   areaTexto, detalheEspera, nomeProduto, numero, pendenciasContato, rotuloValoriza, rotulosEspera,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
+import { normalizarCupom } from "@/lib/cupom-indicacao";
 
 /**
  * POST /api/contato — registra um envio do pré-contato.
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
     cidadeOutra: limpo(raw.cidadeOutra, 60),
     areasDetalhe: Array.isArray(raw.areasDetalhe) ? raw.areasDetalhe.map((a) => limpo(a, 80)).filter(Boolean).slice(0, 10) : [],
   };
+  const cupom = normalizarCupom(raw.cupom);
   // Conhece / espera são exigidos pelo formulário, mas uma aba aberta antes da
   // troca (out/2026) ainda manda sem eles: o servidor aceita.
   if (pendenciasContato(r).some((c) => !CAMPOS_NOVOS.includes(c))) {
@@ -99,7 +101,7 @@ export async function POST(req: NextRequest) {
     prazo: rotulo(PRAZOS, r.prazo),
     largura_m: numero(r.largura),
     altura_m: numero(r.altura),
-    areas_detalhe: r.areasDetalhe?.length ? r.areasDetalhe.join("; ") : null,
+    areas_detalhe: juntar(r.areasDetalhe?.length ? r.areasDetalhe.join("; ") : "", cupom ? `Indicação de parceiro: cupom ${cupom}` : ""),
     cidade,
     produtos: produtosTxt || null,
     pagina: limpo(body.pagina, 120) || null,

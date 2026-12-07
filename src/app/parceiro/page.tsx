@@ -1222,12 +1222,12 @@ export default function ParceiroPage() {
             <div className="flex-1 min-w-0">
               <p className="text-[#74777f] text-[9px] tracking-[0.15em] uppercase font-bold mb-1">Seu link de indicação</p>
               <p className="text-[#43474e] text-xs truncate">
-                orbitalrevestimentos.com.br/simulador?cupom={partner.coupon_code}
+                orbitalrevestimentos.com.br/visualizador?cupom={partner.coupon_code}
               </p>
             </div>
             <button
               onClick={() => {
-                navigator.clipboard.writeText(`https://orbitalrevestimentos.com.br/simulador?cupom=${partner.coupon_code}`);
+                navigator.clipboard.writeText(`https://orbitalrevestimentos.com.br/visualizador?cupom=${partner.coupon_code}`);
                 setCopied(true);
                 setTimeout(() => setCopied(false), 2000);
               }}
@@ -1577,7 +1577,7 @@ export default function ParceiroPage() {
             p.set("ms", pAllSpaces.length.toString());
             pAllSpaces.forEach((sp, i) => { p.set(`s${i}`, sp.spaceName); p.set(`p${i}`, sp.productCode); p.set(`pl${i}`, sp.plates.toString()); });
           }
-          return `${origin}/simulador?${p.toString()}`;
+          return `${origin}/montar-orcamento?${p.toString()}`;
         }
 
         const pWaLines = pAllSpaces.map((sp, i) =>

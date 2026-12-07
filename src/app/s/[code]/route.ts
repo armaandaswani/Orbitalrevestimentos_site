@@ -12,7 +12,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 export async function GET(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const hex = code.toLowerCase();
-  const fallback = () => NextResponse.redirect(new URL("/simulador", req.url), 307);
+  const fallback = () => NextResponse.redirect(new URL("/visualizador", req.url), 307);
   if (!/^[0-9a-f]{12}$/.test(hex)) return fallback();
   const head = `${hex.slice(0, 8)}-${hex.slice(8, 12)}`;
   const { data } = await supabaseAdmin()
@@ -30,8 +30,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ code
   } catch {
     return fallback();
   }
-  if (gravada.pathname !== "/simulador") return fallback();
-  const destino = new URL(`/simulador${gravada.search}`, req.url);
+  // Links gravados antes de 07/12/2026 dizem /simulador; o orçamento agora mora em /montar-orcamento.
+  if (gravada.pathname !== "/simulador" && gravada.pathname !== "/montar-orcamento") return fallback();
+  const destino = new URL(`/montar-orcamento${gravada.search}`, req.url);
   destino.searchParams.set("sim_id", row.id);
   return NextResponse.redirect(destino, 307);
 }

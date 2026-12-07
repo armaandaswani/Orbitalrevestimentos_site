@@ -8,6 +8,7 @@ import {
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
 import { modelosDoProjeto } from "@/lib/projeto-modelos";
+import { lerCupom } from "@/lib/cupom-indicacao";
 
 /**
  * Pré-contato — o único caminho até o WhatsApp da Orbital (abrirContato, de
@@ -220,6 +221,9 @@ const PONTOS: { t: string; d: string; icone: React.ReactNode }[] = [
 
 export default function ContatoSheet() {
   const [aberto, setAberto] = useState(false);
+  // Cupom de indicação do parceiro guardado do link (lido ao abrir: o localStorage só existe no navegador).
+  const [cupomIndicacao, setCupomIndicacao] = useState<string | null>(null);
+  useEffect(() => { if (aberto) setCupomIndicacao(lerCupom()); }, [aberto]);
   // Fluxo A (veio do produto): pula a escolha do modelo.
   const [fixo, setFixo] = useState(false);
   const [produtos, setProdutos] = useState<ProdutoContato[]>([]);
@@ -453,7 +457,7 @@ export default function ContatoSheet() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          respostas: { ...r, esperaDetalhe: detalheEspera(r) || undefined },
+          respostas: { ...r, esperaDetalhe: detalheEspera(r) || undefined, cupom: lerCupom() ?? undefined },
           produtos: produtosVistos,
           pagina: window.location.pathname,
           website: isca,
@@ -890,7 +894,7 @@ export default function ContatoSheet() {
             {passo === "fim" ? (
               <>
                 <a
-                  href={linkWhatsappContato(produtosVistos, r)}
+                  href={linkWhatsappContato(produtosVistos, { ...r, cupom: cupomIndicacao ?? undefined })}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={enviar}

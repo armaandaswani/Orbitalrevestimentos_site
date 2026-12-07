@@ -7648,7 +7648,7 @@ export default function AdminPage() {
                 p.set(`pl${i}`, sp.plates.toString());
               });
             }
-            return `${origin}/simulador?${p.toString()}`;
+            return `${origin}/montar-orcamento?${p.toString()}`;
           }
 
           const waLines = allSpaces.map((sp, i) =>

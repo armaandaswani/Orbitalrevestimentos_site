@@ -1673,7 +1673,7 @@ function SimuladorInner() {
     params.set("area", m2.toFixed(2));
     params.set("placas", plates.toString());
     if (couponCode) params.set("cupom", couponCode);
-    return `${origin}/simulador?${params.toString()}`;
+    return `${origin}/montar-orcamento?${params.toString()}`;
   }
 
   return (

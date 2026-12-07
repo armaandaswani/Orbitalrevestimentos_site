@@ -5,6 +5,7 @@ import Script from "next/script";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import ChatWidget from "@/components/ChatWidget";
+import CapturaCupom from "@/components/CapturaCupom";
 import SiteChrome from "@/components/SiteChrome";
 import ContatoSheet from "@/components/ContatoSheet";
 import ParceiroSheet from "@/components/parcerias/ParceiroSheet";
@@ -312,6 +313,7 @@ export default function RootLayout({
           <Footer />
           <ChatWidget />
           <ContatoSheet />
+          <CapturaCupom />
           <ParceiroSheet />
         </SiteChrome>
         <SpeedInsights />
