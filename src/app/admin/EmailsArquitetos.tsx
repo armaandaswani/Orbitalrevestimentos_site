@@ -183,6 +183,12 @@ function QuemSaiu({ lista, mensais, totais }: { lista: SaidaPainel[]; mensais: n
             ))}
           </ul>
         )}
+        <p className="mt-4 pt-3 border-t border-[#f0f0f0] text-xs text-[#74777f] leading-relaxed">
+          <a href="/api/admin/emails-arquitetos/testar-sair" target="_blank" rel="noopener" className="inline-block mr-2 px-3 py-1.5 rounded-full border border-[#CFCBC2] text-[#0B1F45] font-semibold no-underline hover:bg-[#F6F5F2]">
+            Testar a página Sair
+          </a>
+          Abre a página de verdade com o endereço teste-sair@orbitalrevestimentos.com.br, que não recebe e-mail.
+        </p>
       </div>
     </details>
   );
