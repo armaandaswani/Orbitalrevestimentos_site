@@ -1,14 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Cormorant_Garamond } from "next/font/google";
 import { OpcaoCard, OpcaoMulti, Seta, cascata, foco, linkCls, campoCls } from "@/components/ContatoSheet";
 import { SELOS } from "@/lib/pfb-textos";
 import {
-  CONHECIA, MAX_MOTIVOS, MOTIVOS, MOTIVO_DEMAIS, MOTIVO_OUTRO, MOTIVO_OUTRO_MAX, RECADO_MAX, VIU_PAINEL,
-  respondeuAlgo, type AcaoSaida, type RespostasSaida,
+  CONHECIA, COMO_CONHECEU, COMO_DETALHE_MAX, INTERESSE, MAX_MOTIVOS, MOTIVOS, MOTIVO_OUTRO, MOTIVO_OUTRO_MAX,
+  RECADO_MAX, RESPOSTAS_VAZIAS, RESULTADO, RESULTADO_DETALHE_MAX, RESULTADO_PROBLEMA, VIU_PAINEL,
+  podaRespostas, querConsultor, respondeuAlgo, temDetalhe, type AcaoSaida, type OpcaoSaida, type RespostasSaida,
 } from "@/lib/emails-arquitetos/saida";
+import { TELAS_PREVIA, passoAnterior, progresso, proximoPasso, type Fim, type Passo } from "@/lib/emails-arquitetos/saida-caminho";
 
 /**
  * "Sair da lista" passo a passo (dono, 07/12/2026; maquete aprovada v5).
@@ -17,19 +19,24 @@ import {
  * movimento reduzido). Cores do logo: barra azul → verde, seleção azul,
  * botões verdes com texto navy.
  *
- * Abertura → já conhecia a Orbital? → (sim/ouviu) já viu o painel? ou (não)
- * apresentação de 10 segundos → motivo (até 2) → (e-mails demais) e se fosse
- * 1 por mês? → recado → Pronto. "Sair agora" no topo tira da lista na hora,
- * com o que já foi respondido.
+ * Página dinâmica (dono, 08/12/2026): cada resposta decide a próxima pergunta
+ * (o caminho está em src/lib/emails-arquitetos/saida-caminho.ts).
+ * Abertura → já conhecia a Orbital? → (sim/ouviu) como conheceu? → já viu o
+ * painel? → (especificou) como ficou o resultado? / (ainda não) o painel em 10
+ * segundos; ou (não conhecia) apresentação da Orbital → faz sentido para os
+ * seus projetos? → motivo (até 2) → (e-mails demais) e se fosse 1 por mês? →
+ * recado → Pronto. Opção com campo embaixo ("Quem indicou?") não segue
+ * sozinha: abre o campo e o Continuar. Voltar anda pelo caminho feito e
+ * guarda as respostas; trocar uma resposta tira as do ramo que deixou de
+ * valer. "Sair agora" no topo tira da lista na hora, com o que já foi respondido.
  */
 
 const cormorant = Cormorant_Garamond({ subsets: ["latin"], weight: "400", display: "swap" });
 
 const FOTO = "https://hjyquuhlnswzftqpebdi.supabase.co/storage/v1/object/public/site-images/projetos/rascunho-mw3nlo2d/1793889725277-img_7487.webp";
 const ERRO = "Não deu para salvar agora. Tenta de novo em instantes?";
-
-type Passo = "conhecia" | "painel" | "prazer" | "motivos" | "mensal" | "recado";
-type Fim = "saiu" | "mensal" | "ficou";
+/** Id do campo que abre embaixo de uma opção ("Quem indicou?", "O que aconteceu?"). */
+const ID_DETALHE = "sair-detalhe";
 
 interface Props {
   e: string;
@@ -39,36 +46,62 @@ interface Props {
   jaSaiu: boolean;
   /** Só fora de produção: nada é gravado. */
   previa?: boolean;
-  /** Prévia: pula direto para uma tela (1, 2, 3a, 3b, 4, 5, 6, 7, 7b, ficou). */
+  /** Prévia: pula direto para uma tela (ver TELAS_PREVIA em saida-caminho.ts). */
   tela?: string;
 }
 
 interface Estado {
   modo: "abertura" | "perguntas" | "fim";
-  i: number;
+  passo: Passo;
   fim: Fim;
   /** Saiu sem responder nada ("Sair agora" na abertura, ou já tinha saído). */
   semResponder: boolean;
   r: RespostasSaida;
 }
 
-const VAZIO: RespostasSaida = { conhecia: null, viu_painel: null, motivos: [], motivo_outro: null, recado: null };
+const VAZIO = RESPOSTAS_VAZIAS;
 
 /** Estado inicial (e o da prévia, que pula para uma tela). */
 function inicial(jaSaiu: boolean, tela?: string): Estado {
-  const base: Estado = { modo: jaSaiu ? "fim" : "abertura", i: 0, fim: "saiu", semResponder: jaSaiu, r: VAZIO };
-  switch (tela) {
-    case "2": return { ...base, modo: "perguntas", i: 0 };
-    case "3a": return { ...base, modo: "perguntas", i: 1, r: { ...VAZIO, conhecia: "sim" } };
-    case "3b": return { ...base, modo: "perguntas", i: 1, r: { ...VAZIO, conhecia: "nao" } };
-    case "4": return { ...base, modo: "perguntas", i: 2, r: { ...VAZIO, conhecia: "sim", viu_painel: "viu_aplicado" } };
-    case "5": return { ...base, modo: "perguntas", i: 3, r: { ...VAZIO, conhecia: "sim", viu_painel: "viu_aplicado", motivos: [MOTIVO_DEMAIS] } };
-    case "6": return { ...base, modo: "perguntas", i: 3, r: { ...VAZIO, conhecia: "sim", viu_painel: "viu_aplicado", motivos: ["assunto"] } };
-    case "7": return { ...base, modo: "fim", fim: "saiu", semResponder: false, r: { ...VAZIO, conhecia: "sim" } };
-    case "7b": return { ...base, modo: "fim", fim: "mensal" };
-    case "ficou": return { ...base, modo: "fim", fim: "ficou" };
-    default: return base;
-  }
+  const base: Estado = { modo: jaSaiu ? "fim" : "abertura", passo: "conhecia", fim: "saiu", semResponder: jaSaiu, r: VAZIO };
+  const t = tela ? TELAS_PREVIA[tela] : undefined;
+  if (!t) return base;
+  const r = podaRespostas({ ...VAZIO, ...t.r });
+  if (t.fim) return { ...base, modo: "fim", fim: t.fim, semResponder: !respondeuAlgo(r), r };
+  return { ...base, modo: "perguntas", passo: t.passo ?? "conhecia", r };
+}
+
+/** Perguntas de escolha única: título, opções e o campo que guarda a resposta. */
+type CampoUnico = "conhecia" | "como_conheceu" | "viu_painel" | "resultado" | "interesse";
+interface Unica {
+  titulo: (r: RespostasSaida) => string;
+  lista: readonly OpcaoSaida[];
+  campo: CampoUnico;
+  /** O campo de texto que a opção com `detalhe` abre embaixo dela. */
+  detalhe?: { campo: "como_detalhe" | "resultado_detalhe"; max: number; longo?: boolean };
+}
+const UNICAS: Partial<Record<Passo, Unica>> = {
+  conhecia: { titulo: () => "Você já conhecia a Orbital antes dos nossos e-mails?", lista: CONHECIA, campo: "conhecia" },
+  como: {
+    titulo: (r) => (r.conhecia === "ouviu" ? "Onde você ouviu falar da Orbital?" : "Como você conheceu a Orbital?"),
+    lista: COMO_CONHECEU,
+    campo: "como_conheceu",
+    detalhe: { campo: "como_detalhe", max: COMO_DETALHE_MAX },
+  },
+  painel: { titulo: () => "E o Painel Flexível em Fibra de Bambu, você já viu de perto?", lista: VIU_PAINEL, campo: "viu_painel" },
+  resultado: {
+    titulo: () => "Como ficou o resultado?",
+    lista: RESULTADO,
+    campo: "resultado",
+    detalhe: { campo: "resultado_detalhe", max: RESULTADO_DETALHE_MAX, longo: true },
+  },
+  faz_sentido: { titulo: () => "Faz sentido para os seus projetos?", lista: INTERESSE, campo: "interesse" },
+};
+
+/** A tela está com uma opção que abriu campo (então tem o Continuar embaixo)? */
+function campoAberto(passo: Passo, r: RespostasSaida): boolean {
+  const u = UNICAS[passo];
+  return !!u?.detalhe && temDetalhe(u.lista, r[u.campo]);
 }
 
 export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false, tela }: Props) {
@@ -82,18 +115,7 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
   const outroRef = useRef<HTMLInputElement | null>(null);
   const primeiraVez = useRef(true);
 
-  const { r } = s;
-  const passos = useMemo<Passo[]>(
-    () => [
-      "conhecia",
-      r.conhecia === "nao" ? "prazer" : "painel",
-      "motivos",
-      ...(r.motivos.includes(MOTIVO_DEMAIS) ? (["mensal"] as Passo[]) : []),
-      "recado",
-    ],
-    [r.conhecia, r.motivos],
-  );
-  const passo = passos[Math.min(s.i, passos.length - 1)];
+  const { r, passo } = s;
   const chave = s.modo === "perguntas" ? passo : s.modo === "fim" ? `fim-${s.fim}` : "abertura";
 
   // Cada tela começa do topo, com o foco no título (leitor de tela). Na
@@ -106,33 +128,61 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
 
   useEffect(() => () => { if (avancoRef.current) clearTimeout(avancoRef.current); }, []);
 
-  function irPara(n: number) {
+  /** Segue para a próxima tela do caminho (calculado com as respostas do momento). */
+  function avancar() {
     if (avancoRef.current) clearTimeout(avancoRef.current);
     setErro(false);
-    if (n < 0) {
-      setDir(-1);
-      setS((x) => ({ ...x, modo: "abertura", i: 0 }));
-      return;
-    }
-    setDir(n >= s.i ? 1 : -1);
-    setS((x) => ({ ...x, modo: "perguntas", i: Math.min(n, passos.length - 1) }));
+    setDir(1);
+    setS((x) => {
+      const prox = proximoPasso(x.r, x.passo);
+      return prox ? { ...x, modo: "perguntas", passo: prox } : x;
+    });
   }
 
-  /** Escolha única: marca e segue sozinha, com um respiro para ver a marca. */
-  function escolher(campo: "conhecia" | "viu_painel", v: string) {
-    setS((x) => ({ ...x, r: { ...x.r, [campo]: v } }));
+  /** Volta pelo caminho feito; da 1ª pergunta, para a abertura. */
+  function voltar() {
     if (avancoRef.current) clearTimeout(avancoRef.current);
-    avancoRef.current = setTimeout(() => {
-      setDir(1);
-      // `passos` muda com a resposta ("Não conhecia" troca a 2ª tela): o +1 é sobre a lista nova.
-      setS((x) => ({ ...x, i: x.i + 1 }));
-    }, 260);
+    setErro(false);
+    setDir(-1);
+    setS((x) => {
+      const ant = passoAnterior(x.r, x.passo);
+      return ant ? { ...x, passo: ant } : { ...x, modo: "abertura", passo: "conhecia" };
+    });
+  }
+
+  function comecar() {
+    setErro(false);
+    setDir(1);
+    setS((x) => ({ ...x, modo: "perguntas", passo: "conhecia" }));
+  }
+
+  /**
+   * Escolha única: marca e segue sozinha, com um respiro para ver a marca.
+   * Opção com campo embaixo não segue: abre o campo (e o Continuar).
+   */
+  function escolher(u: Unica, v: string) {
+    setS((x) => {
+      const novo = { ...x.r, [u.campo]: v };
+      // O texto do campo era da opção anterior ("Maria" não vira nome de evento).
+      if (u.detalhe && x.r[u.campo] !== v) novo[u.detalhe.campo] = null;
+      return { ...x, r: podaRespostas(novo) };
+    });
+    if (avancoRef.current) clearTimeout(avancoRef.current);
+    if (u.detalhe && temDetalhe(u.lista, v)) {
+      requestAnimationFrame(() => {
+        const campo = document.getElementById(ID_DETALHE);
+        campo?.focus({ preventScroll: true });
+        campo?.scrollIntoView({ block: "nearest" });
+      });
+      return;
+    }
+    avancoRef.current = setTimeout(avancar, 260);
   }
 
   function alternarMotivo(v: string) {
     setS((x) => {
       const atual = x.r.motivos;
-      if (atual.includes(v)) return { ...x, r: { ...x.r, motivos: atual.filter((m) => m !== v) } };
+      if (atual.includes(v)) return { ...x, r: podaRespostas({ ...x.r, motivos: atual.filter((m) => m !== v) }) };
       if (atual.length >= MAX_MOTIVOS) return x;
       return { ...x, r: { ...x.r, motivos: [...atual, v] } };
     });
@@ -144,15 +194,16 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
     }
   }
 
-  /** O que vai ao servidor: só o que vale no caminho feito. */
+  /** O que vai ao servidor: só o que vale no caminho feito, com os textos aparados. */
   function respostasParaEnviar(extra?: Partial<RespostasSaida>): RespostasSaida {
-    const x = { ...r, ...extra };
+    const x = podaRespostas({ ...r, ...extra });
+    const texto = (v: string | null) => v?.trim() || null;
     return {
-      conhecia: x.conhecia,
-      viu_painel: x.conhecia === "nao" ? null : x.viu_painel,
-      motivos: x.motivos,
-      motivo_outro: x.motivos.includes(MOTIVO_OUTRO) ? x.motivo_outro?.trim() || null : null,
-      recado: x.recado?.trim() || null,
+      ...x,
+      como_detalhe: texto(x.como_detalhe),
+      resultado_detalhe: texto(x.resultado_detalhe),
+      motivo_outro: texto(x.motivo_outro),
+      recado: texto(x.recado),
     };
   }
 
@@ -181,18 +232,20 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
 
   async function sair(extra?: Partial<RespostasSaida>, semResponder = false) {
     if (enviando) return;
+    if (avancoRef.current) clearTimeout(avancoRef.current);
     const respostas = semResponder ? VAZIO : respostasParaEnviar(extra);
     if (await gravar("sair", respostas)) {
       setDir(1);
-      setS((x) => ({ ...x, modo: "fim", fim: "saiu", semResponder: semResponder || !respondeuAlgo(respostas) }));
+      setS((x) => ({ ...x, r: respostas, modo: "fim", fim: "saiu", semResponder: semResponder || !respondeuAlgo(respostas) }));
     }
   }
 
   async function mensal() {
     if (enviando) return;
-    if (await gravar("mensal", respostasParaEnviar())) {
+    const respostas = respostasParaEnviar();
+    if (await gravar("mensal", respostas)) {
       setDir(1);
-      setS((x) => ({ ...x, modo: "fim", fim: "mensal" }));
+      setS((x) => ({ ...x, r: respostas, modo: "fim", fim: "mensal" }));
     }
   }
 
@@ -204,10 +257,17 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
     }
   }
 
-  const total = passos.length;
-  // 25% na 1ª pergunta e 92% na última, como na maquete; o "Pronto" fecha em 100%.
-  const progresso = s.modo === "fim" ? 1 : 0.25 + (0.67 * Math.min(s.i, total - 1)) / Math.max(1, total - 1);
+  // Posição e total do caminho em que a pessoa está (cresce quando uma resposta acrescenta tela).
+  const prog = progresso(r, passo);
+  const fracao = s.modo === "fim" ? 1 : prog.fracao;
   const comBarra = s.modo !== "abertura";
+  const rodape: TipoRodape | null =
+    s.modo !== "perguntas" ? null
+      : passo === "motivos" ? "motivos"
+        : passo === "prazer" || passo === "painel_so" ? "entendi"
+          : passo === "recado" ? "recado"
+            : campoAberto(passo, r) ? "continuar"
+              : null;
 
   return (
     <main className="min-h-lvh bg-white sm:bg-[#EFEDE8] sm:px-6 sm:pt-[max(24px,7dvh)] sm:pb-10 text-[#0B1F45]" style={{ touchAction: "manipulation" }}>
@@ -221,18 +281,18 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
       >
         {comBarra && (
           <Barra
-            progresso={progresso}
+            progresso={fracao}
             controles={s.modo === "perguntas"}
-            onVoltar={() => irPara(s.i - 1)}
+            onVoltar={voltar}
             onSairAgora={() => sair()}
             enviando={enviando}
-            passo={Math.min(s.i, total - 1) + 1}
-            total={total}
+            passo={prog.passo}
+            total={prog.total}
           />
         )}
 
         {s.modo === "abertura" ? (
-          <Abertura nome={nome} onResponder={() => irPara(0)} onSairJa={() => sair(undefined, true)} enviando={enviando} erro={erro} tituloRef={tituloRef} corpoRef={corpoRef} />
+          <Abertura nome={nome} onResponder={comecar} onSairJa={() => sair(undefined, true)} enviando={enviando} erro={erro} tituloRef={tituloRef} corpoRef={corpoRef} />
         ) : (
           <>
             <div
@@ -247,6 +307,8 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
                     nome={nome}
                     email={email}
                     semResponder={s.semResponder}
+                    consultor={querConsultor(r)}
+                    problema={r.resultado === RESULTADO_PROBLEMA}
                     onVoltar={voltarParaLista}
                     enviando={enviando}
                     tituloRef={tituloRef}
@@ -259,11 +321,12 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
                     enviando={enviando}
                     outroRef={outroRef}
                     onEscolher={escolher}
+                    onDetalhe={(campo, max, v) => setS((x) => ({ ...x, r: { ...x.r, [campo]: v.slice(0, max) } }))}
                     onMotivo={alternarMotivo}
                     onOutro={(v) => setS((x) => ({ ...x, r: { ...x.r, motivo_outro: v.slice(0, MOTIVO_OUTRO_MAX) } }))}
                     onRecado={(v) => setS((x) => ({ ...x, r: { ...x.r, recado: v.slice(0, RECADO_MAX) } }))}
                     onMensal={mensal}
-                    onSairMesmo={() => irPara(s.i + 1)}
+                    onSairMesmo={avancar}
                   />
                 )}
                 {erro && (
@@ -272,12 +335,12 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
               </div>
             </div>
 
-            {s.modo === "perguntas" && (passo === "motivos" || passo === "prazer" || passo === "recado") && (
+            {rodape && (
               <Rodape
-                passo={passo}
+                tipo={rodape}
                 motivos={r.motivos.length}
                 enviando={enviando}
-                onContinuar={() => irPara(s.i + 1)}
+                onContinuar={avancar}
                 onPular={() => sair({ recado: null })}
                 onConfirmar={() => sair()}
               />
@@ -426,34 +489,65 @@ const titulo = "font-serif text-[27px] sm:text-[32px] leading-[1.15] tracking-[-
 const sub = "mt-3 text-[15px] leading-relaxed text-[#43474e] max-w-[52ch]";
 const olho = "text-[13px] font-semibold uppercase tracking-[0.08em] text-[#2347A0]";
 
+
 // ── Perguntas ─────────────────────────────────────────────────────────────────
-function Pergunta({ passo, r, tituloRef, enviando, outroRef, onEscolher, onMotivo, onOutro, onRecado, onMensal, onSairMesmo }: {
+function Pergunta({ passo, r, tituloRef, enviando, outroRef, onEscolher, onDetalhe, onMotivo, onOutro, onRecado, onMensal, onSairMesmo }: {
   passo: Passo; r: RespostasSaida; tituloRef: React.RefObject<HTMLHeadingElement | null>; enviando: boolean;
   outroRef: React.RefObject<HTMLInputElement | null>;
-  onEscolher: (campo: "conhecia" | "viu_painel", v: string) => void; onMotivo: (v: string) => void;
-  onOutro: (v: string) => void; onRecado: (v: string) => void; onMensal: () => void; onSairMesmo: () => void;
+  onEscolher: (u: Unica, v: string) => void; onDetalhe: (campo: "como_detalhe" | "resultado_detalhe", max: number, v: string) => void;
+  onMotivo: (v: string) => void; onOutro: (v: string) => void; onRecado: (v: string) => void; onMensal: () => void; onSairMesmo: () => void;
 }) {
   const cabeca = (texto: string, mt = "mt-5") => (
     <h1 id="sair-titulo" ref={tituloRef} tabIndex={-1} className={`${mt} ${titulo}`} style={{ textWrap: "balance" }}>{texto}</h1>
   );
 
-  if (passo === "conhecia" || passo === "painel") {
-    const t = passo === "conhecia" ? "Você já conhecia a Orbital antes dos nossos e-mails?" : "E o Painel Flexível em Fibra de Bambu, você já viu de perto?";
-    const lista = passo === "conhecia" ? CONHECIA : VIU_PAINEL;
-    const campo = passo === "conhecia" ? "conhecia" : "viu_painel";
+  const u = UNICAS[passo];
+  if (u) {
+    const d = u.detalhe;
     return (
       <>
-        {cabeca(t)}
+        {cabeca(u.titulo(r))}
         <div role="radiogroup" aria-labelledby="sair-titulo" className="mt-6 space-y-3">
-          {lista.map((o, k) => (
-            <OpcaoCard key={o.value} k={k} cores="marca" label={o.label} ativo={r[campo] === o.value} onClick={() => onEscolher(campo, o.value)} />
-          ))}
+          {u.lista.map((o, k) => {
+            const ativo = r[u.campo] === o.value;
+            return (
+              <div key={o.value}>
+                <OpcaoCard k={k} cores="marca" label={o.label} ativo={ativo} onClick={() => onEscolher(u, o.value)} />
+                {d && ativo && o.detalhe && (
+                  <label className="pc-surge-curto block mt-3">
+                    <span className="block text-[14px] text-[#43474e] mb-2">{o.detalhe}</span>
+                    {d.longo ? (
+                      <textarea
+                        id={ID_DETALHE}
+                        name={d.campo}
+                        value={r[d.campo] ?? ""}
+                        maxLength={d.max}
+                        onChange={(ev) => onDetalhe(d.campo, d.max, ev.target.value)}
+                        className={`${campoCls} block h-[120px] py-3.5 resize-none leading-snug scroll-mb-6 focus:border-[#2347A0]`}
+                      />
+                    ) : (
+                      <input
+                        id={ID_DETALHE}
+                        name={d.campo}
+                        value={r[d.campo] ?? ""}
+                        maxLength={d.max}
+                        onChange={(ev) => onDetalhe(d.campo, d.max, ev.target.value)}
+                        autoComplete="off"
+                        enterKeyHint="done"
+                        className={`${campoCls} h-14 scroll-mb-6 focus:border-[#2347A0]`}
+                      />
+                    )}
+                  </label>
+                )}
+              </div>
+            );
+          })}
         </div>
       </>
     );
   }
 
-  if (passo === "prazer") {
+  if (passo === "prazer" || passo === "painel_so") {
     return (
       <>
         <div className="mt-5 flex items-center gap-2.5">
@@ -461,8 +555,14 @@ function Pergunta({ passo, r, tituloRef, enviando, outroRef, onEscolher, onMotiv
           <img src="/images/brand/orbital-simbolo.svg" alt="" width={34} height={34} className="w-[34px] h-[34px]" />
           <p className={olho}>Em 10 segundos</p>
         </div>
-        {cabeca("Prazer, somos a Orbital 👋", "mt-2.5")}
-        <p className="mt-2 text-[15px] leading-relaxed text-[#43474e]">Uma marca que fabrica revestimentos feitos para a Amazônia.</p>
+        {passo === "prazer" ? (
+          <>
+            {cabeca("Prazer, somos a Orbital 👋", "mt-2.5")}
+            <p className="mt-2 text-[15px] leading-relaxed text-[#43474e]">Uma marca que fabrica revestimentos feitos para a Amazônia.</p>
+          </>
+        ) : (
+          cabeca("Então olha só o Painel 👀", "mt-2.5")
+        )}
         <p className="mt-3.5 border-l-[3px] border-[#2F5FD0] bg-[#EEF2FB] px-3.5 py-3 text-[14.5px] leading-normal">
           <b className="font-semibold">O Painel Flexível em Fibra de Bambu:</b> mármore e madeira em placas leves, para parede e teto.
         </p>
@@ -532,7 +632,7 @@ function Pergunta({ passo, r, tituloRef, enviando, outroRef, onEscolher, onMotiv
     return (
       <>
         <p className={`mt-5 ${olho}`}>Antes de ir</p>
-        {cabeca("E se fosse só 1 e\u2011mail por mês?", "mt-2")}
+        {cabeca("E se fosse só 1 e‑mail por mês?", "mt-2")}
         <p className={sub}>Um e-mail por mês, com as novidades e os projetos novos em Manaus. Nada além disso.</p>
         <div role="radiogroup" aria-labelledby="sair-titulo" className="mt-6 space-y-3">
           <OpcaoCard k={0} cores="marca" label="Quero só 1 por mês 🙌" ativo={false} disabled={enviando} onClick={onMensal} />
@@ -567,18 +667,20 @@ function Pergunta({ passo, r, tituloRef, enviando, outroRef, onEscolher, onMotiv
 }
 
 // ── Barra de ação (só onde há o que fazer: escolha única segue sozinha) ──────
-function Rodape({ passo, motivos, enviando, onContinuar, onPular, onConfirmar }: {
-  passo: Passo; motivos: number; enviando: boolean; onContinuar: () => void; onPular: () => void; onConfirmar: () => void;
+type TipoRodape = "motivos" | "entendi" | "recado" | "continuar";
+
+function Rodape({ tipo, motivos, enviando, onContinuar, onPular, onConfirmar }: {
+  tipo: TipoRodape; motivos: number; enviando: boolean; onContinuar: () => void; onPular: () => void; onConfirmar: () => void;
 }) {
-  const pode = passo !== "motivos" || motivos > 0;
+  const pode = tipo !== "motivos" || motivos > 0;
   return (
     <div className="relative flex-none bg-white px-5 sm:px-10 pt-3 border-t border-[#e8ebf0]" style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}>
-      {passo === "prazer" ? (
+      {tipo === "entendi" ? (
         <button type="button" onClick={onContinuar} className={`${botaoVerde} w-full`}>
           Entendi, continuar
           <Seta />
         </button>
-      ) : passo === "recado" ? (
+      ) : tipo === "recado" ? (
         <div className="flex items-center justify-between gap-4">
           <button type="button" onClick={onPular} disabled={enviando} className={`${linkCls} disabled:opacity-60`}>Pular</button>
           <button type="button" onClick={onConfirmar} disabled={enviando} aria-busy={enviando} className={botaoVerde}>
@@ -587,7 +689,7 @@ function Rodape({ passo, motivos, enviando, onContinuar, onPular, onConfirmar }:
         </div>
       ) : (
         <div className="flex items-center justify-between gap-4">
-          <span className="min-w-0 text-[14px] text-[#43474e]" aria-live="polite">{motivos ? `${motivos} de ${MAX_MOTIVOS}` : ""}</span>
+          <span className="min-w-0 text-[14px] text-[#43474e]" aria-live="polite">{tipo === "motivos" && motivos ? `${motivos} de ${MAX_MOTIVOS}` : ""}</span>
           <button
             type="button"
             onClick={onContinuar}
@@ -606,8 +708,13 @@ function Rodape({ passo, motivos, enviando, onContinuar, onPular, onConfirmar }:
 }
 
 // ── Final: Pronto, Combinado ou Que bom que você ficou ────────────────────────
-function Final({ fim, nome, email, semResponder, onVoltar, enviando, tituloRef }: {
-  fim: Fim; nome: string | null; email: string; semResponder: boolean; onVoltar: () => void; enviando: boolean;
+function Final({ fim, nome, email, semResponder, consultor, problema, onVoltar, enviando, tituloRef }: {
+  fim: Fim; nome: string | null; email: string; semResponder: boolean;
+  /** Quer saber mais ou prefere WhatsApp/Instagram: o 1º botão vira "Falar com um consultor". */
+  consultor: boolean;
+  /** Especificou e teve algum problema: uma linha a mais no "Pronto". */
+  problema: boolean;
+  onVoltar: () => void; enviando: boolean;
   tituloRef: React.RefObject<HTMLHeadingElement | null>;
 }) {
   const textos: Record<Fim, { t: string; p: string }> = {
@@ -620,6 +727,7 @@ function Final({ fim, nome, email, semResponder, onVoltar, enviando, tituloRef }
     mensal: { t: "Combinado! 🙌", p: `A partir de agora, só 1 e-mail por mês para ${email}. Obrigado por ficar com a gente. 💚` },
     ficou: { t: "Que bom que você ficou! 💚", p: "Você continua recebendo os nossos e-mails." },
   };
+  const comConsultor = consultor && fim !== "ficou";
   return (
     <div>
       <span aria-hidden className="pc-marca mt-12 sm:mt-8 w-[72px] h-[72px] rounded-full bg-[linear-gradient(135deg,#2F5FD0,#36A35C)] text-white flex items-center justify-center">
@@ -627,9 +735,16 @@ function Final({ fim, nome, email, semResponder, onVoltar, enviando, tituloRef }
       </span>
       <h1 ref={tituloRef} tabIndex={-1} className={`mt-[22px] ${titulo}`} style={{ textWrap: "balance" }}>{textos[fim].t}</h1>
       <p className={`${sub} break-words`}>{textos[fim].p}</p>
+      {fim === "saiu" && problema && <p className={sub}>{"A gente vai ler o que você contou com atenção.\u00a0🙏"}</p>}
       {fim === "saiu" && <p className="mt-3.5 text-[13px] text-[#5f6672] break-words">Você saiu com {email}.</p>}
       <div className="mt-7 flex flex-col gap-2.5">
-        <a href="/projetos" style={cascata(0)} className={`pc-item ${botaoContorno}`}>Ver os projetos em Manaus</a>
+        {comConsultor ? (
+          // <a> simples (não next/link): o pré-contato lê o ?contato ao carregar a página.
+          // eslint-disable-next-line @next/next/no-html-link-for-pages
+          <a href="/?contato" style={cascata(0)} className={`pc-item ${botaoVerde} w-full`}>Falar com um consultor</a>
+        ) : (
+          <a href="/projetos" style={cascata(0)} className={`pc-item ${botaoContorno}`}>Ver os projetos em Manaus</a>
+        )}
         <a href="https://www.instagram.com/orbitalrevestimentos/" target="_blank" rel="noopener noreferrer" style={cascata(1)} className={`pc-item ${botaoContorno}`}>
           Seguir @orbitalrevestimentos
         </a>

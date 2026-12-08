@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
     db.from("arq_email_devolvidos").select("email"),
     destinatarios(db),
     // Página /sair (migração 093). Sem a tabela, a planilha sai como antes.
-    db.from("arq_email_saidas").select("email, conhecia, viu_painel, motivos, motivo_outro, recado"),
+    db.from("arq_email_saidas").select("email, conhecia, como_conheceu, como_detalhe, viu_painel, resultado, interesse, motivos, motivo_outro, recado"),
     db.from("arq_email_mensais").select("email"),
   ]);
   const conjunto = (r: { data: { email: string }[] | null }) => new Set((r.data ?? []).map((x) => x.email.toLowerCase()));

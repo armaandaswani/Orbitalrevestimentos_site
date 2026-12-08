@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { MesPainel, LinhaPainel } from "@/lib/emails-arquitetos/painel";
-import type { SaidaPainel } from "@/lib/emails-arquitetos/saida";
+import type { SaidaPainel, TotaisSaidas, TotalSaida } from "@/lib/emails-arquitetos/saida";
 
 /**
  * Aba Campanhas: os e-mails aos arquitetos separados por mês (dono, 07/12/2026).
@@ -11,7 +11,7 @@ import type { SaidaPainel } from "@/lib/emails-arquitetos/saida";
  */
 export default function EmailsArquitetos() {
   const [meses, setMeses] = useState<MesPainel[] | null>(null);
-  const [saidas, setSaidas] = useState<{ lista: SaidaPainel[]; mensais: number } | null>(null);
+  const [saidas, setSaidas] = useState<{ lista: SaidaPainel[]; mensais: number; totais: TotaisSaidas | null } | null>(null);
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -20,7 +20,7 @@ export default function EmailsArquitetos() {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || `Erro ${r.status}`);
         setMeses(j.meses ?? []);
-        setSaidas({ lista: j.saidas ?? [], mensais: j.mensais ?? 0 });
+        setSaidas({ lista: j.saidas ?? [], mensais: j.mensais ?? 0, totais: j.totais ?? null });
       })
       .catch((e) => setErro(e instanceof Error ? e.message : "Falha ao carregar."));
   }, []);
@@ -37,7 +37,7 @@ export default function EmailsArquitetos() {
       {meses && meses.length === 0 && <p className="text-xs text-[#74777f]">Nenhum mês montado ainda.</p>}
       <div className="space-y-3">
         {meses?.map((m) => <Mes key={m.mes} m={m} />)}
-        {saidas && <QuemSaiu lista={saidas.lista} mensais={saidas.mensais} />}
+        {saidas && <QuemSaiu lista={saidas.lista} mensais={saidas.mensais} totais={saidas.totais} />}
       </div>
     </section>
   );
@@ -127,9 +127,10 @@ function Linha({ l }: { l: LinhaPainel }) {
   );
 }
 
-/** "Quem saiu e por quê": respostas da página /sair (mais recentes primeiro). */
-function QuemSaiu({ lista, mensais }: { lista: SaidaPainel[]; mensais: number }) {
+/** "Quem saiu e por quê": respostas da página /sair (mais recentes primeiro), com os totais de todas no topo. */
+function QuemSaiu({ lista, mensais, totais }: { lista: SaidaPainel[]; mensais: number; totais: TotaisSaidas | null }) {
   const sairam = lista.filter((s) => s.situacao === "Saiu da lista").length;
+  const juntos = (t: TotalSaida[]) => t.map((x) => `${x.rotulo} ${x.n}`).join(" · ");
   return (
     <details className="group bg-white border border-[#e2e2e2]">
       <summary className="list-none cursor-pointer px-5 sm:px-6 py-4 flex items-center gap-3 [&::-webkit-details-marker]:hidden">
@@ -142,6 +143,17 @@ function QuemSaiu({ lista, mensais }: { lista: SaidaPainel[]; mensais: number })
         </span>
       </summary>
       <div className="border-t border-[#f0f0f0] px-5 sm:px-6 pb-4">
+        {totais && lista.length > 0 && (
+          <div className="mt-3 bg-[#F6F5F2] px-3 py-2.5 text-xs text-[#5b6470] leading-relaxed space-y-0.5">
+            {totais.canais.length > 0 && <p><span className="font-semibold text-[#0B1F45]">Como conheceram:</span> {juntos(totais.canais)}</p>}
+            {totais.conhecia.length > 0 && <p><span className="font-semibold text-[#0B1F45]">Antes dos e-mails:</span> {juntos(totais.conhecia)}</p>}
+            <p>
+              <span className="font-semibold text-[#0B1F45]">Quer saber mais:</span> {totais.querSaberMais}
+              {" · "}<span className="font-semibold text-[#0B1F45]">Com 1 por mês:</span> {mensais}
+              {totais.problemas > 0 && <>{" · "}<span className="font-semibold text-[#b42318]">Tiveram problema:</span> {totais.problemas}</>}
+            </p>
+          </div>
+        )}
         {lista.length === 0 ? (
           <p className="text-xs text-[#74777f] mt-3">Ninguém respondeu as perguntas de saída ainda.</p>
         ) : (
@@ -155,9 +167,16 @@ function QuemSaiu({ lista, mensais }: { lista: SaidaPainel[]; mensais: number })
                   <p className="text-sm font-semibold text-[#0B1F45] break-words">
                     {s.nome ?? s.email}
                     {s.nome && <span className="font-normal text-xs text-[#74777f]"> · {s.email}</span>}
+                    {s.lead && <span className="ml-2 align-[1px] px-2 py-0.5 text-[9px] font-bold tracking-wide rounded-full bg-green-100 text-green-800">Quer saber mais</span>}
+                    {s.problema && <span className="ml-2 align-[1px] px-2 py-0.5 text-[9px] font-bold tracking-wide rounded-full bg-[#fdecea] text-[#b42318]">Teve problema</span>}
                   </p>
                   <p className={`text-xs font-semibold mt-0.5 ${s.situacao === "Saiu da lista" ? "text-[#b42318]" : "text-[#1F7A44]"}`}>{s.situacao}</p>
                   {s.respostas.length > 0 && <p className="text-xs text-[#5b6470] mt-1 leading-relaxed">{s.respostas.join(" · ")}</p>}
+                  {s.problemaTexto && (
+                    <p className="text-xs text-[#0B1F45] mt-1.5 bg-[#fdf3f2] border-l-2 border-[#b42318] px-3 py-2 whitespace-pre-line break-words">
+                      <span className="font-semibold">O que aconteceu:</span> “{s.problemaTexto}”
+                    </p>
+                  )}
                   {s.recado && <p className="text-xs text-[#0B1F45] mt-1.5 bg-[#F6F5F2] px-3 py-2 whitespace-pre-line break-words">“{s.recado}”</p>}
                 </div>
               </li>

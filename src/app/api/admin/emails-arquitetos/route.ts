@@ -5,22 +5,38 @@ import { contaEnvios } from "@/lib/emails-arquitetos/servidor.ts";
 import { JORNADA } from "@/lib/emails-arquitetos/jornada.ts";
 import { assuntoDe } from "@/lib/emails-arquitetos/render.ts";
 import { montaPainel, type FilaPainel, type MesMontado } from "@/lib/emails-arquitetos/painel.ts";
-import { linhaSaidaPainel, type RespostasSaida, type SaidaPainel } from "@/lib/emails-arquitetos/saida.ts";
+import { linhaSaidaPainel, totaisSaidas, type RespostasSaida, type SaidaPainel, type TotaisSaidas } from "@/lib/emails-arquitetos/saida.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 type LinhaSaida = Partial<RespostasSaida> & { email: string; escolha: string; atualizado_em: string };
 
+const COLUNAS_SAIDA =
+  "email, conhecia, como_conheceu, como_detalhe, viu_painel, resultado, resultado_detalhe, interesse, motivos, motivo_outro, recado, escolha, atualizado_em";
+
+/** Todas as respostas, só as colunas dos totais, em páginas de 1000 (teto do Supabase por pedido). */
+async function todasAsRespostas(db: SupabaseClient): Promise<Partial<RespostasSaida>[] | null> {
+  const todas: Partial<RespostasSaida>[] = [];
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await db.from("arq_email_saidas").select("conhecia, como_conheceu, resultado, interesse").order("email").range(de, de + 999);
+    if (error) return null;
+    todas.push(...((data ?? []) as Partial<RespostasSaida>[]));
+    if (!data || data.length < 1000) return todas;
+  }
+}
+
 /**
- * "Quem saiu e por quê": as respostas mais recentes da página /sair e quantos
+ * "Quem saiu e por quê": as respostas mais recentes da página /sair (40), os
+ * totais de todas (canal, se já conhecia, quem quer saber mais) e quantos
  * estão com 1 e-mail por mês. Sem a migração 093, volta vazio.
  */
-async function saidasRecentes(db: SupabaseClient): Promise<{ saidas: SaidaPainel[]; mensais: number }> {
-  const [{ data: saidas, error: e1 }, { data: mensais, error: e2 }, { data: fora }] = await Promise.all([
-    db.from("arq_email_saidas").select("email, conhecia, viu_painel, motivos, motivo_outro, recado, escolha, atualizado_em").order("atualizado_em", { ascending: false }).limit(40),
+async function saidasRecentes(db: SupabaseClient): Promise<{ saidas: SaidaPainel[]; mensais: number; totais: TotaisSaidas | null }> {
+  const [{ data: saidas, error: e1 }, { data: mensais, error: e2 }, { data: fora }, todas] = await Promise.all([
+    db.from("arq_email_saidas").select(COLUNAS_SAIDA).order("atualizado_em", { ascending: false }).limit(40),
     db.from("arq_email_mensais").select("email"),
     db.from("arq_email_descadastros").select("email"),
+    todasAsRespostas(db),
   ]);
-  if (e1 || e2) return { saidas: [], mensais: 0 };
+  if (e1 || e2) return { saidas: [], mensais: 0, totais: null };
   const linhas = (saidas ?? []) as LinhaSaida[];
   // Nome como chegou no e-mail (arq_email_envios guarda o e-mail já em minúsculas).
   const nomes = new Map<string, string>();
@@ -34,6 +50,7 @@ async function saidasRecentes(db: SupabaseClient): Promise<{ saidas: SaidaPainel
   return {
     saidas: linhas.map((l) => linhaSaidaPainel(l, nomes.get(l.email.toLowerCase()) ?? null, setFora, setMensais)),
     mensais: setMensais.size,
+    totais: todas ? totaisSaidas(todas) : null,
   };
 }
 
@@ -58,6 +75,6 @@ export async function GET(req: NextRequest) {
       .filter((i) => ["enviando", "enviado", "falhou"].includes(i.status))
       .map(async (i) => Object.assign(i, await contaEnvios(db, i.id))),
   );
-  const { saidas, mensais } = await saidasRecentes(db);
-  return NextResponse.json({ meses: montaPainel(linhas, (meses ?? []) as MesMontado[], JORNADA, assuntoDe), saidas, mensais });
+  const { saidas, mensais, totais } = await saidasRecentes(db);
+  return NextResponse.json({ meses: montaPainel(linhas, (meses ?? []) as MesMontado[], JORNADA, assuntoDe), saidas, mensais, totais });
 }

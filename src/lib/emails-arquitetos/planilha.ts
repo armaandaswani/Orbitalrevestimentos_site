@@ -9,7 +9,8 @@
  * Depois da data vem " · abriu" ou " · abriu e clicou" (logs do Brevo, ver
  * aberturas.ts) e " · saiu da lista" para quem recebeu e depois se descadastrou.
  * Quem saiu pela página /sair respondendo as perguntas ganha o resumo junto
- * ("X (saiu da lista · já conhecia · viu aplicado · e-mails demais)"); quem
+ * ("X (saiu da lista · já conhecia · indicação de Maria · viu aplicado · e-mails demais)",
+ * com o canal, o resultado de quem especificou e o interesse de quem não conhecia); quem
  * escolheu ficar com 1 e-mail por mês ganha " · só 1 por mês" nas datas e
  * "pulado · só 1 por mês" nos e-mails do mês que não recebeu.
  * Puro, para testar com `node --test`.

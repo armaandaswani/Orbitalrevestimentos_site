@@ -484,7 +484,10 @@ test("sair passo a passo: respostas só entre as opções, até 2 motivos, texto
   const { validaRespostas, respondeuAlgo, MOTIVO_OUTRO_MAX, RECADO_MAX } = await import("./saida.ts");
   const ok = validaRespostas({ conhecia: "sim", viu_painel: "viu_aplicado", motivos: ["outro", "demais"], motivo_outro: "  mudei de área \u0007 ", recado: "  obrigado!  " });
   assert.ok(ok.ok);
-  assert.deepEqual(ok.respostas, { conhecia: "sim", viu_painel: "viu_aplicado", motivos: ["demais", "outro"], motivo_outro: "mudei de área", recado: "obrigado!" });
+  assert.deepEqual(ok.respostas, {
+    conhecia: "sim", como_conheceu: null, como_detalhe: null, viu_painel: "viu_aplicado", resultado: null, resultado_detalhe: null,
+    interesse: null, motivos: ["demais", "outro"], motivo_outro: "mudei de área", recado: "obrigado!",
+  });
   // "Sair agora" logo na abertura: nada respondido, ainda válido.
   const vazio = validaRespostas(undefined);
   assert.ok(vazio.ok && !respondeuAlgo(vazio.respostas));
