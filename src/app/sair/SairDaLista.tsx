@@ -284,15 +284,13 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
             progresso={fracao}
             controles={s.modo === "perguntas"}
             onVoltar={voltar}
-            onSairAgora={() => sair()}
-            enviando={enviando}
             passo={prog.passo}
             total={prog.total}
           />
         )}
 
         {s.modo === "abertura" ? (
-          <Abertura nome={nome} onResponder={comecar} onSairJa={() => sair(undefined, true)} enviando={enviando} erro={erro} tituloRef={tituloRef} corpoRef={corpoRef} />
+          <Abertura nome={nome} onResponder={comecar} erro={erro} tituloRef={tituloRef} corpoRef={corpoRef} />
         ) : (
           <>
             <div
@@ -352,9 +350,9 @@ export default function SairDaLista({ e, t, email, nome, jaSaiu, previa = false,
   );
 }
 
-// ── Barra do topo: voltar, progresso, "Sair agora" ─────────────────────────────
-function Barra({ progresso, controles, onVoltar, onSairAgora, enviando, passo, total }: {
-  progresso: number; controles: boolean; onVoltar: () => void; onSairAgora: () => void; enviando: boolean; passo: number; total: number;
+// ── Barra do topo: voltar e progresso (sem "Sair agora": dono, 08/12) ─────────
+function Barra({ progresso, controles, onVoltar, passo, total }: {
+  progresso: number; controles: boolean; onVoltar: () => void; passo: number; total: number;
 }) {
   return (
     <div className="relative flex-none flex items-center gap-3 sm:gap-4 px-3 sm:px-5 box-content h-16 pt-[env(safe-area-inset-top)] sm:pt-0">
@@ -381,22 +379,14 @@ function Barra({ progresso, controles, onVoltar, onSairAgora, enviando, passo, t
           style={{ transform: `scaleX(${progresso})` }}
         />
       </div>
-      <button
-        type="button"
-        onClick={onSairAgora}
-        disabled={enviando || !controles}
-        className={`min-h-11 px-1.5 whitespace-nowrap text-[14px] text-[#2347A0] underline underline-offset-2 hover:text-[#0B1F45] disabled:opacity-60 ${foco} ${controles ? "" : "invisible"}`}
-        tabIndex={controles ? 0 : -1}
-      >
-        Sair agora
-      </button>
+      <span aria-hidden="true" className="w-11 h-11 flex-none" />
     </div>
   );
 }
 
 // ── Tela 1: abertura com a foto do Salão de Festas ────────────────────────────
-function Abertura({ nome, onResponder, onSairJa, enviando, erro, tituloRef, corpoRef }: {
-  nome: string | null; onResponder: () => void; onSairJa: () => void; enviando: boolean; erro: boolean;
+function Abertura({ nome, onResponder, erro, tituloRef, corpoRef }: {
+  nome: string | null; onResponder: () => void; erro: boolean;
   tituloRef: React.RefObject<HTMLHeadingElement | null>; corpoRef: React.RefObject<HTMLDivElement | null>;
 }) {
   const botoes = (
@@ -405,9 +395,6 @@ function Abertura({ nome, onResponder, onSairJa, enviando, erro, tituloRef, corp
       <button type="button" onClick={onResponder} className={`${botaoVerde} w-full`}>
         Responder e sair
         <Seta />
-      </button>
-      <button type="button" onClick={onSairJa} disabled={enviando} className={`${linkCls} self-center justify-center disabled:opacity-60`}>
-        Sair agora, sem responder
       </button>
     </div>
   );
