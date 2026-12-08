@@ -476,3 +476,31 @@ test("painel do admin: um bloco por mês pela data de saída; o forte de 2/1 vai
   assert.ok(!p[1].linhas.some((l) => l.chave === "novidades-2027"), "o forte não aparece duas vezes");
   assert.ok(p[1].linhas.slice(1).every((l) => l.situacao === "previsao" && l.ver.startsWith("/api/admin/emails-arquitetos/previa?slug=")));
 });
+
+test("convite do Instagram em todos os 13 e-mails da jornada, antes do rodapé, no HTML e no texto (dono, 08/12/2026)", () => {
+  const url = "https://www.instagram.com/orbitalrevestimentos/";
+  assert.equal(JORNADA.length, 13);
+  for (const e of JORNADA) {
+    const html = renderEmail(e);
+    assert.ok(html.includes(url), `${e.slug}: sem o link do Instagram`);
+    assert.equal(html.split("Siga a Orbital no Instagram").length - 1, 1, `${e.slug}: convite do Instagram ausente ou repetido`);
+    assert.ok(html.includes(">Seguir no Instagram</a>"), `${e.slug}: sem o botão Seguir no Instagram`);
+    assert.match(html, /<img src="https:\/\/orbitalrevestimentos\.com\.br\/images\/email\/instagram\.png" width="40" height="40" alt="Instagram"/, `${e.slug}: ícone do Instagram`);
+    // Antes do rodapé: no modelo, antes do CNPJ; no comunicado pronto, antes do marcador dele.
+    const rodape = e.pronto ? html.indexOf("<!-- Rodapé -->") : html.indexOf("CNPJ 58.013.651/0001-04");
+    assert.ok(rodape > 0 && html.indexOf("Siga a Orbital no Instagram") < rodape, `${e.slug}: convite depois do rodapé`);
+    if (!e.pronto) assert.ok(html.indexOf("Este e-mail foi útil para você?") < html.indexOf("Siga a Orbital no Instagram"), `${e.slug}: convite antes do "foi útil?"`);
+    assert.ok(renderTexto(e).includes(`Instagram: ${url}`), `${e.slug}: texto puro sem o Instagram`);
+  }
+});
+
+test("o comunicado pronto só ganha o convite do Instagram; o resto fica igual ao aprovado", async () => {
+  const { comunicadoMetropolitanoHtml, COMUNICADO_METROPOLITANO_TEXTO } = await import("../comunicado-metropolitano-email.ts");
+  const e = JORNADA.find((j) => j.pronto);
+  const html = renderEmail(e);
+  const inicio = html.indexOf('<tr><td class="px" align="left"');
+  const fim = html.indexOf("<!-- Rodapé -->");
+  assert.ok(inicio > 0 && fim > inicio);
+  assert.equal(html.slice(0, inicio) + html.slice(fim), comunicadoMetropolitanoHtml());
+  assert.ok(renderTexto(e).startsWith(COMUNICADO_METROPOLITANO_TEXTO));
+});

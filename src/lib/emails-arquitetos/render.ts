@@ -13,8 +13,9 @@
  * - sem seta no botão, sem pontinho entre os links do rodapé.
  *
  * Ordem fixa: faixa azul (pilar + manchete), foto, abertura, blocos, destaque,
- * convite, assinatura, "foi útil?", rodapé. Foto, blocos e destaque são
- * opcionais.
+ * convite, assinatura, "foi útil?", convite do Instagram, rodapé. Foto, blocos
+ * e destaque são opcionais. O convite do Instagram vai em todos os e-mails da
+ * jornada, inclusive nos estilos e no comunicado "pronto" (dono, 08/12/2026).
  *
  * Tabelas e estilos inline (Gmail, Apple Mail e Outlook). Puro (sem banco),
  * para testar com `node --test`. Por pessoa troca só {{SAUDACAO}},
@@ -26,6 +27,7 @@ import { ESTILOS, CSS_ESTILOS } from "./estilos.ts";
 export const SITE = "https://orbitalrevestimentos.com.br";
 const LOGO = `${SITE}/images/brand/orbital-assinatura-negativo-email.png`;
 const ICONES = `${SITE}/images/email`;
+export const INSTAGRAM_URL = "https://www.instagram.com/orbitalrevestimentos/";
 
 /**
  * Assunto de cada e-mail: a própria manchete, sem o ponto final (dono, 07/12/2026:
@@ -171,12 +173,32 @@ const UTIL = `<tr><td class="px" style="padding:28px 40px 32px;background:${FUND
     <a href="{{UTIL_NAO}}" style="display:inline-block;border:1px solid #CFCBC2;border-radius:999px;padding:9px 24px;margin-left:8px;font-family:${ARIAL};font-size:14px;color:${AZUL};text-decoration:none;background:#ffffff;">Pouco útil</a>
   </td></tr>`;
 
+/**
+ * Convite para seguir a Orbital no Instagram, entre o "foi útil?" e o rodapé
+ * (dono, 08/12/2026: o link pequeno do rodapé ninguém via). `align="left"` no
+ * td porque o comunicado "pronto" é todo centralizado.
+ */
+const INSTAGRAM = `<tr><td class="px" align="left" style="padding:32px 40px 36px;background:${FUNDO};border-top:1px solid ${LINHA};">
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+      <td width="56" valign="middle" style="padding:0;"><a href="${INSTAGRAM_URL}" style="text-decoration:none;"><img src="${ICONES}/instagram.png" width="40" height="40" alt="Instagram" style="display:block;border:0;width:40px;height:40px;"></a></td>
+      <td valign="middle" style="padding:0;">
+        <p style="margin:0 0 2px;font-family:${GEORGIA};font-size:19px;line-height:1.3;color:${AZUL};">Siga a Orbital no Instagram</p>
+        <p style="margin:0;font-family:${ARIAL};font-size:14px;line-height:1.5;"><a href="${INSTAGRAM_URL}" style="color:${AZUL_VIVO};text-decoration:none;font-weight:700;">@orbitalrevestimentos</a></p>
+      </td>
+    </tr></table>
+    <p style="margin:16px 0 20px;font-family:${ARIAL};font-size:14px;line-height:1.55;color:${APOIO};">Projetos em Manaus, lançamentos e bastidores.</p>
+    <a href="${INSTAGRAM_URL}" style="display:inline-block;border:1px solid #CFCBC2;border-radius:999px;padding:9px 24px;font-family:${ARIAL};font-size:14px;color:${AZUL};text-decoration:none;background:#ffffff;">Seguir no Instagram</a>
+  </td></tr>`;
+
+/** Onde o convite do Instagram entra no comunicado "pronto" (antes do rodapé dele). */
+const MARCA_RODAPE_PRONTO = "<!-- Rodapé -->";
+
 const RODAPE = `<tr><td class="px" style="padding:40px;background:${AZUL};">
     <img src="${LOGO}" width="110" height="35" alt="Orbital Revestimentos" style="display:block;border:0;width:110px;height:35px;margin:0 0 24px;">
     <p style="margin:0 0 16px;font-family:${ARIAL};font-size:12px;line-height:1.7;color:#C9CFDB;">${QUEM_SOMOS}<br>CNPJ 58.013.651/0001-04<br>Manaus, Amazonas</p>
     <p style="margin:0 0 16px;font-family:${ARIAL};font-size:12px;line-height:1.8;">
       <a href="${SITE}" style="color:#ffffff;text-decoration:underline;">Site</a>&nbsp;&nbsp;&nbsp;
-      <a href="https://www.instagram.com/orbitalrevestimentos/" style="color:#ffffff;text-decoration:underline;">Instagram</a>&nbsp;&nbsp;&nbsp;
+      <a href="${INSTAGRAM_URL}" style="color:#ffffff;text-decoration:underline;">Instagram</a>&nbsp;&nbsp;&nbsp;
       <a href="${SITE}/privacidade" style="color:#ffffff;text-decoration:underline;">Privacidade</a>&nbsp;&nbsp;&nbsp;
       <a href="{{SAIR_URL}}" style="color:#ffffff;text-decoration:underline;">Sair da lista</a>
     </p>
@@ -185,7 +207,12 @@ const RODAPE = `<tr><td class="px" style="padding:40px;background:${AZUL};">
 
 /** Corpo do e-mail, ainda com os marcadores por pessoa. */
 export function renderEmail(e: EmailArquiteto): string {
-  if (e.pronto) return e.pronto.html();
+  if (e.pronto) {
+    // O texto do comunicado fica igual ao aprovado; só ganha o convite do Instagram antes do rodapé.
+    const html = e.pronto.html();
+    if (!html.includes(MARCA_RODAPE_PRONTO)) throw new Error(`${e.slug}: e-mail pronto sem o marcador do rodapé`);
+    return html.replace(MARCA_RODAPE_PRONTO, () => `${INSTAGRAM}\n\n  ${MARCA_RODAPE_PRONTO}`);
+  }
   const corpo = e.estilo
     ? `${ESTILOS[e.estilo]({ SITE, escapa, link: (c) => linkComUtm(c, e.slug), assinatura: "" }, e)}
   ${e.estilo === "dado" || e.estilo === "historia" ? `<tr><td style="padding:48px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>` : ""}
@@ -220,6 +247,7 @@ export function renderEmail(e: EmailArquiteto): string {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;">
   ${corpo}
   ${UTIL}
+  ${INSTAGRAM}
   ${RODAPE}
 </table>
 </td></tr>
@@ -230,7 +258,8 @@ export function renderEmail(e: EmailArquiteto): string {
 
 /** Texto puro (versão alternativa do e-mail; melhora a entrega). */
 export function renderTexto(e: EmailArquiteto): string {
-  if (e.pronto) return e.pronto.texto;
+  const instagram = `Instagram: ${INSTAGRAM_URL}`;
+  if (e.pronto) return `${e.pronto.texto}\n\n${instagram}`;
   const limpa = (s: string) => s.replace(/<br\s*\/?>/g, " ").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
   const partes = [`${e.manchete[0]} ${e.manchete[1]}`, `{{SAUDACAO}} ${limpa(e.abertura)}`];
   if (e.blocos?.length) partes.push(e.blocos.map((b) => `- ${b.titulo}: ${limpa(b.texto)}`).join("\n"));
@@ -244,6 +273,7 @@ export function renderTexto(e: EmailArquiteto): string {
   if (e.convite.outro) partes.push(`${e.convite.outro.texto}: ${linkComUtm(e.convite.outro.caminho, e.slug)}`);
   partes.push(`${ASSINANTE.nome}\n${ASSINANTE.cargo}\nOrbital Revestimentos | ${ASSINATURA_FRASE}`);
   if (e.nota) partes.push(limpa(e.nota));
+  partes.push(instagram);
   partes.push(`Orbital Revestimentos. ${QUEM_SOMOS}`);
   partes.push("Não quer mais receber? {{SAIR_URL}}");
   return partes.join("\n\n");
