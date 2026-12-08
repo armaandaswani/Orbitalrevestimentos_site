@@ -247,6 +247,13 @@ test("página /sair: link assinado e gravação (sair, 1 por mês, voltar) sem m
   assert.deepEqual(await gravaSaida(db, "mensal", "bia@x.com", { ...vazio, motivos: ["demais"] }), { ok: true });
   assert.equal(fora("bia@x.com").length, 0);
   assert.equal(mensal("bia@x.com"), true);
+  // Página dinâmica (08/12): as respostas novas chegam inteiras à linha de arq_email_saidas.
+  const novas = { como_conheceu: "indicacao", como_detalhe: "Maria", viu_painel: "especificou", resultado: "problema", resultado_detalhe: "Descolou.", interesse: null };
+  assert.deepEqual(await gravaSaida(db, "sair", "caio@x.com", { ...vazio, conhecia: "sim", ...novas, motivos: ["assunto"] }), { ok: true });
+  const linha = tabelas.arq_email_saidas.find((x) => x.email === "caio@x.com");
+  for (const [k, v] of Object.entries(novas)) assert.equal(linha[k], v, k);
+  assert.deepEqual(await gravaSaida(db, "mensal", "duda@x.com", { ...vazio, conhecia: "nao", interesse: "sim", motivos: ["demais"] }), { ok: true });
+  assert.equal(tabelas.arq_email_saidas.find((x) => x.email === "duda@x.com").interesse, "sim");
 });
 
 test("página /sair: sem a migração 093 (tabelas novas com erro) a pessoa ainda sai da lista", async () => {
