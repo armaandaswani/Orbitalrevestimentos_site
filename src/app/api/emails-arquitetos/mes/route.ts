@@ -6,7 +6,7 @@
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { lerMes, itensDoMes, jaSaiuHoje, type Mes } from "@/lib/emails-arquitetos/servidor.ts";
+import { lerMes, itensDoMes, jaSaiuHoje, contaEnvios, type Mes } from "@/lib/emails-arquitetos/servidor.ts";
 import { dataCurta, nomeDoMes, hojeEmManaus, diaSemEnvio } from "@/lib/emails-arquitetos/calendario.ts";
 import { cotaDoDia } from "@/lib/emails-arquitetos/cota.ts";
 import { pagina, escapaHtml } from "@/lib/emails-arquitetos/paginas.ts";
@@ -19,17 +19,6 @@ async function mesValido(m: string | null, t: string | null): Promise<Mes | null
 
 /** Registro de cada envio no Brevo (Transactional > Logs). */
 const BREVO_LOGS = "https://app.brevo.com/transactional/email/logs";
-
-async function contaEnvios(db: SupabaseClient, filaId: string) {
-  const conta = async (status?: string) => {
-    let q = db.from("arq_email_envios").select("email", { count: "exact", head: true }).eq("fila_id", filaId);
-    if (status) q = q.eq("status", status);
-    const { count } = await q;
-    return count ?? 0;
-  };
-  const [total, enviados, falhas] = await Promise.all([conta(), conta("enviado"), conta("falhou")]);
-  return { total, enviados, falhas };
-}
 
 /** "ainda hoje" se hoje é dia de envio, antes das 17h de Manaus e com cota; senão o próximo dia de envio. */
 async function proximoDiaDeEnvio(db: SupabaseClient): Promise<string> {

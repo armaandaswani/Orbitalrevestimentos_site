@@ -451,3 +451,28 @@ test("eventos do Brevo: primeira abertura e primeiro clique por mensagem; carreg
     "<c>": { aberto_em: null, clicou_em: "2026-12-07T21:00:00.000Z" },
   });
 });
+
+test("painel do admin: um bloco por mês pela data de saída; o forte de 2/1 vai para janeiro, com a previsão (dono, 07/12/2026)", async () => {
+  const { montaPainel } = await import("./painel.ts");
+  const fila = [
+    { id: "a", mes: "2026-12", slug: "por-que-existimos", envio_em: "2026-12-07", assunto: "A", preview: "", status: "enviando", enviados: 295, total: 646 },
+    { id: "b", mes: "2026-12", slug: "cinco-milimetros", envio_em: "2026-12-10", assunto: "B", preview: "", status: "retirado" },
+  ];
+  const meses = [{ mes: "2026-12", token: "tk", aprovado_em: "2026-12-07T12:00:00Z" }];
+  let p = montaPainel(fila, meses, JORNADA, assuntoDe);
+  assert.deepEqual(p.map((m) => [m.mes, m.situacao]), [["2026-12", "aprovado"], ["2027-01", "previsao"]]);
+  assert.deepEqual(p[0].linhas.map((l) => l.situacao), ["enviando", "esperando_ok"]);
+  assert.equal(p[0].linhas[1].acao, "/api/emails-arquitetos/mes?m=2026-12&t=tk");
+  const jan = p[1];
+  assert.ok(!jan.linhas.some((l) => l.chave === "por-que-existimos" || l.chave === "cinco-milimetros"), "já usados não voltam na previsão");
+  assert.equal(jan.linhas[0].chave, "consultorio-domingo", "previsão na ordem da jornada");
+  assert.match(jan.aviso, /O e-mail de dezembro que ainda espera o seu OK no dia 2 passa para este mês/);
+  // Depois do OK: o forte é linha de dezembro com saída em 2/1 e aparece em janeiro.
+  fila.push({ id: "f", mes: "2026-12", slug: "novidades-2027", envio_em: "2027-01-02", assunto: "Três novidades para 2027", preview: "", status: "na_fila" });
+  p = montaPainel(fila, meses, JORNADA, assuntoDe);
+  assert.equal(p[1].mes, "2027-01");
+  assert.equal(p[1].linhas[0].chave, "f");
+  assert.equal(p[1].linhas[0].ver, "/api/emails-arquitetos/ver?id=f&t=tk");
+  assert.ok(!p[1].linhas.some((l) => l.chave === "novidades-2027"), "o forte não aparece duas vezes");
+  assert.ok(p[1].linhas.slice(1).every((l) => l.situacao === "previsao" && l.ver.startsWith("/api/admin/emails-arquitetos/previa?slug=")));
+});

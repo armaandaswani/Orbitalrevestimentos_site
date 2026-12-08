@@ -37,7 +37,6 @@ import {
   panelGrid,
 } from "@/lib/render-prompt";
 import { BAIRROS_DISTANTES, FRETE_DISTANTE, FRETE_PADRAO } from "@/lib/frete-pedido";
-import ComunicadoMetropolitano from "./ComunicadoMetropolitano";
 import EmailsArquitetos from "./EmailsArquitetos";
 import { PasskeyCard, PasskeyConvite, PasskeyLoginButton } from "@/components/Passkey";
 import { voltaDoLoginAdmin } from "@/lib/projeto-parceiro";
@@ -407,7 +406,6 @@ export default function AdminPage() {
 
   const [campaigns, setCampaigns] = useState<EmailCampaign[]>([]);
   const [campaignsLoading, setCampaignsLoading] = useState(false);
-  const [campaignGenerating, setCampaignGenerating] = useState(false);
   const [expandedCampaignId, setExpandedCampaignId] = useState<string | null>(null);
   const [editingCampaignId, setEditingCampaignId] = useState<string | null>(null);
   const [campaignEditSubject, setCampaignEditSubject] = useState("");
@@ -1130,13 +1128,6 @@ export default function AdminPage() {
       if (pollingRef.current) { clearInterval(pollingRef.current); pollingRef.current = null; }
     };
   }, [authed, fetchPartners, fetchReps, fetchUses]);
-
-  async function generateCampaign() {
-    setCampaignGenerating(true);
-    await fetch("/api/email-campaigns", { method: "POST" });
-    await loadCampaigns();
-    setCampaignGenerating(false);
-  }
 
   async function sendCampaignTest(id: string) {
     setCampaignTestSending(id);
@@ -4590,30 +4581,24 @@ export default function AdminPage() {
         {tab === "campaigns" && (
           <div>
             <EmailsArquitetos />
-            <ComunicadoMetropolitano />
-            <div className="flex items-center justify-between mb-6">
-              <h2 className="font-serif text-[#0B1F45] text-xl font-normal">
-                Campanhas de E-mail
-              </h2>
-              <button
-                onClick={generateCampaign}
-                disabled={campaignGenerating}
-                className="bg-[#0B1F45] text-white text-xs tracking-[0.12em] uppercase font-bold px-5 py-2.5 hover:bg-[#2347A0] transition-colors disabled:opacity-50"
-              >
-                {campaignGenerating ? "Gerando..." : "+ Gerar Próxima Campanha"}
-              </button>
-            </div>
-
+            {/* Sistema anterior (desligado em 02/12/2026): só as campanhas que saíram, fechadas.
+                Os rascunhos semanais que nunca saíram ficam no banco, fora da tela (dono, 07/12/2026). */}
+            <details className="group bg-white border border-[#e2e2e2]">
+              <summary className="list-none cursor-pointer px-5 sm:px-6 py-4 flex items-center gap-3 [&::-webkit-details-marker]:hidden">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#74777f" strokeWidth="2" className="flex-shrink-0 transition-transform group-open:rotate-90" aria-hidden="true">
+                  <path d="M9 6l6 6-6 6" />
+                </svg>
+                <span className="font-serif text-[#0B1F45] text-lg">Campanhas antigas</span>
+                <span className="ml-auto text-[11px] text-[#74777f]">sistema anterior, enviadas em julho de 2026</span>
+              </summary>
+            <div className="border-t border-[#f0f0f0] p-4">
             {campaignsLoading ? (
               <p className="text-[#74777f] text-sm">Carregando...</p>
-            ) : campaigns.length === 0 ? (
-              <div className="bg-white border border-[#e2e2e2] px-6 py-12 text-center">
-                <p className="text-[#74777f] text-sm">Nenhuma campanha criada ainda.</p>
-                <p className="text-[#74777f] text-xs mt-1">Clique em &ldquo;Gerar Próxima Campanha&rdquo; para começar.</p>
-              </div>
+            ) : campaigns.filter((c) => c.status === "sent").length === 0 ? (
+              <p className="text-[#74777f] text-xs">Nenhuma campanha antiga enviada.</p>
             ) : (
               <div className="space-y-3">
-                {campaigns.map((c) => {
+                {campaigns.filter((c) => c.status === "sent").map((c) => {
                   const isExpanded = expandedCampaignId === c.id;
                   const isEditing = editingCampaignId === c.id;
                   const statusCls = c.status === 'sent' ? 'bg-green-100 text-green-800' : c.status === 'pending_approval' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-100 text-gray-600';
@@ -4905,6 +4890,8 @@ export default function AdminPage() {
                 })}
               </div>
             )}
+            </div>
+            </details>
           </div>
         )}
 

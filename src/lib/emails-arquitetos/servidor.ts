@@ -51,6 +51,18 @@ export async function itensDoMes(db: SupabaseClient, mes: string): Promise<ItemF
   return (data ?? []) as ItemFila[];
 }
 
+/** Quantos receberam um e-mail da fila (página do mês e aba Campanhas do admin). */
+export async function contaEnvios(db: SupabaseClient, filaId: string): Promise<{ total: number; enviados: number; falhas: number }> {
+  const conta = async (status?: string) => {
+    let q = db.from("arq_email_envios").select("email", { count: "exact", head: true }).eq("fila_id", filaId);
+    if (status) q = q.eq("status", status);
+    const { count } = await q;
+    return count ?? 0;
+  };
+  const [total, enviados, falhas] = await Promise.all([conta(), conta("enviado"), conta("falhou")]);
+  return { total, enviados, falhas };
+}
+
 /**
  * Monta a fila de um mês no fluxo contínuo (segunda a sábado, ver
  * agendaFluxo): a data de cada próximo e-mail da jornada é o dia em que o

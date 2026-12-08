@@ -413,6 +413,9 @@ export const PAUTA = [
   { ordem: 14, pilar: "Ver de perto", tema: "A visita do consultor: o que ele leva, quanto tempo dura, como agendar." },
   { ordem: 15, pilar: "O material", tema: "TechStone: a pedra flexível para fachada e interior, chegando a Manaus. Sem preço, data nem laudo." },
   { ordem: 16, pilar: "O material", tema: "A nova composição com substrato em fibra de bambu carbonizado (PFB Luxury). Só depois que o site com Prime e Luxury estiver no ar; sem número." },
+  // Ideias dos rascunhos semanais antigos (nunca enviados; dono, 07/12/2026), com os fatos conferidos de novo antes de escrever.
+  { ordem: 17, pilar: "Especificação", tema: "Onde o Painel vai e onde não vai: parede e teto internos, sobre revestimento bem aderido, móveis de MDF caso a caso; fachada é a TechStone. Conferir no vault antes de escrever (área molhada, piso)." },
+  { ordem: 18, pilar: "O material", tema: "Bambu renovável e sem formaldeído, para o cliente que pede material responsável. Sem comparar com outro material e sem número que a Orbital não tem." },
 ] as const;
 
 export function emailPorSlug(slug: string): EmailArquiteto | undefined {
