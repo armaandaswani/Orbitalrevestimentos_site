@@ -9,6 +9,7 @@ import { JORNADA } from "@/lib/emails-arquitetos/jornada.ts";
 import { assuntoDe } from "@/lib/emails-arquitetos/render.ts";
 import { destinatarios } from "@/lib/emails-arquitetos/servidor.ts";
 import { montaPlanilha, paraCsv, type EnvioPlanilha, type ItemPlanilha } from "@/lib/emails-arquitetos/planilha.ts";
+import type { RespostasSaida } from "@/lib/emails-arquitetos/saida.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -41,10 +42,13 @@ export async function GET(req: NextRequest) {
     if (!data || data.length < 1000) break;
   }
 
-  const [sairam, devolvidos, lista] = await Promise.all([
+  const [sairam, devolvidos, lista, saidas, mensais] = await Promise.all([
     db.from("arq_email_descadastros").select("email"),
     db.from("arq_email_devolvidos").select("email"),
     destinatarios(db),
+    // Página /sair (migração 093). Sem a tabela, a planilha sai como antes.
+    db.from("arq_email_saidas").select("email, conhecia, viu_painel, motivos, motivo_outro, recado"),
+    db.from("arq_email_mensais").select("email"),
   ]);
   const conjunto = (r: { data: { email: string }[] | null }) => new Set((r.data ?? []).map((x) => x.email.toLowerCase()));
 
@@ -55,6 +59,10 @@ export async function GET(req: NextRequest) {
     conjunto(sairam),
     conjunto(devolvidos),
     lista.length,
+    {
+      respostas: new Map(((saidas.data ?? []) as (Partial<RespostasSaida> & { email: string })[]).map((r) => [r.email.toLowerCase(), r])),
+      mensais: conjunto(mensais),
+    },
   );
   return new Response(paraCsv(tabela), { headers: { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store" } });
 }

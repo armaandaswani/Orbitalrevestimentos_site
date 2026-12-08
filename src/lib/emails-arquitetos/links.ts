@@ -36,10 +36,16 @@ export function normalizaEmail(e: string): string {
   return e.trim().toLowerCase();
 }
 
-/** Link "Sair da lista" de uma pessoa. Serve também para o cabeçalho List-Unsubscribe. */
+/**
+ * Link "Sair da lista" de uma pessoa: a página /sair, passo a passo (dono,
+ * 07/12/2026). O token é o mesmo de antes; os e-mails já enviados apontam para
+ * /api/emails-arquitetos/sair, que redireciona para cá. Um cabeçalho
+ * List-Unsubscribe (hoje desligado) teria de apontar para a rota da API, que
+ * aceita o POST de um clique (RFC 8058), e não para a página.
+ */
 export function linkSair(segredo: string, email: string): string {
   const e = normalizaEmail(email);
-  return `${SITE_LINKS}/api/emails-arquitetos/sair?e=${b64url(e)}&t=${assina(segredo, "sair", e)}`;
+  return `${SITE_LINKS}/sair?e=${b64url(e)}&t=${assina(segredo, "sair", e)}`;
 }
 
 /** Links "Útil" e "Pouco útil" de uma pessoa num e-mail da fila. */

@@ -164,3 +164,112 @@ test("aviso: um e-mail de dezembro que escorregou para depois da virada sai em 2
   const r = await enviarDoDia(db, async () => ({ id: "x" }), "s", "2027-01-02", "o@ex.com.br", 295, 5, () => new Date("2027-01-02T14:00:00Z"));
   assert.equal(r.assunto, "oitavo");
 });
+
+test("1 e-mail por mês (página /sair): só o primeiro do mês chega; os outros terminam sem esperar por ela", async () => {
+  const mesJan = { mes: "2027-01", token: "t", aprovado_em: "2026-12-20T14:00:00Z", aprovado_por: "dono" };
+  const itemJan = { ...item("d", "2027-01-04"), mes: "2027-01" };
+  const tabelas = {
+    arq_email_meses: [...mesAprovado, mesJan],
+    arq_email_fila: [item("a", "2026-12-07"), item("b", "2026-12-09"), item("c", "2026-12-10"), itemJan],
+    aniversarios: pessoas(10),
+    arq_email_mensais: [{ email: "P0003@ex.com.br" }],
+  };
+  const db = bancoFalso(tabelas);
+  const recebeu = [];
+  const enviar = async (m) => { recebeu.push(m.to); return { id: "x" }; };
+  for (const d of ["2026-12-07", "2026-12-09", "2026-12-10", "2026-12-11", "2027-01-04"]) {
+    await enviarDoDia(db, enviar, "s", d, "o@ex.com.br", 295, 5, () => new Date(`${d}T14:00:00Z`));
+  }
+  assert.equal(recebeu.filter((e) => e === "p0003@ex.com.br").length, 2, "um em dezembro (o 'a') e um em janeiro");
+  const fila = Object.fromEntries(tabelas.arq_email_fila.map((i) => [i.id, i]));
+  assert.deepEqual(["a", "b", "c", "d"].map((k) => [k, fila[k].status, fila[k].enviados]), [["a", "enviado", 10], ["b", "enviado", 9], ["c", "enviado", 9], ["d", "enviado", 10]]);
+  const linhas = (id) => tabelas.arq_email_envios.filter((r) => r.fila_id === id && r.email === "p0003@ex.com.br");
+  assert.equal(linhas("b").length + linhas("c").length, 0, "não é destinatária de b nem de c");
+  assert.equal(linhas("d")[0].status, "enviado");
+});
+
+test("1 por mês escolhido com um e-mail já saindo: a reserva dela sai e o e-mail termina", async () => {
+  const tabelas = { arq_email_meses: mesAprovado, arq_email_fila: [item("a", "2026-12-07"), item("b", "2026-12-09")], aniversarios: pessoas(10) };
+  const db = bancoFalso(tabelas);
+  const enviar = async () => ({ id: "x" });
+  await enviarDoDia(db, enviar, "s", "2026-12-07", "o@ex.com.br", 10, 5, () => new Date("2026-12-07T14:00:00Z"));
+  const r1 = await enviarDoDia(db, enviar, "s", "2026-12-09", "o@ex.com.br", 4, 5, () => new Date("2026-12-09T14:00:00Z"));
+  assert.equal(r1.ok, 4);
+  // p0008 escolhe "só 1 por mês" com o 'b' no meio do caminho (já recebeu o 'a' em dezembro).
+  tabelas.arq_email_mensais = [{ email: "p0008@ex.com.br" }];
+  const r2 = await enviarDoDia(db, enviar, "s", "2026-12-10", "o@ex.com.br", 4, 5, () => new Date("2026-12-10T14:00:00Z"));
+  assert.equal(r2.ok, 4, "a cota do dia não é gasta com quem foi pulado");
+  const r3 = await enviarDoDia(db, enviar, "s", "2026-12-11", "o@ex.com.br", 4, 5, () => new Date("2026-12-11T14:00:00Z"));
+  assert.equal(r3.ok, 1);
+  const b = tabelas.arq_email_fila.find((i) => i.id === "b");
+  assert.equal(b.status, "enviado");
+  assert.equal(b.enviados, 9);
+  assert.ok(!tabelas.arq_email_envios.some((r) => r.fila_id === "b" && r.email === "p0008@ex.com.br"));
+});
+
+test("página /sair: link assinado e gravação (sair, 1 por mês, voltar) sem mexer em reclamação", async () => {
+  const { emailDoLinkSair, gravaSaida } = await import("./saida-servidor.ts");
+  const { linkSair } = await import("./links.ts");
+  process.env.CRON_SECRET = "segredo-de-teste";
+  const u = new URL(linkSair("segredo-de-teste", "Ana@X.com"));
+  assert.equal(emailDoLinkSair(u.searchParams.get("e"), u.searchParams.get("t")), "ana@x.com");
+  const outro = Buffer.from("bia@x.com").toString("base64url");
+  assert.equal(emailDoLinkSair(outro, u.searchParams.get("t")), null, "trocar o e-mail invalida o link");
+  assert.equal(emailDoLinkSair(u.searchParams.get("e"), null), null);
+
+  const vazio = { conhecia: null, viu_painel: null, motivos: [], motivo_outro: null, recado: null };
+  const tabelas = {
+    arq_email_descadastros: [{ email: "zeca@x.com", origem: "reclamacao" }],
+    arq_email_mensais: [{ email: "ana@x.com" }, { email: "zeca@x.com" }],
+  };
+  const db = bancoFalso(tabelas);
+  const fora = (e) => tabelas.arq_email_descadastros.filter((r) => r.email === e);
+  const mensal = (e) => tabelas.arq_email_mensais.some((r) => r.email === e);
+
+  // sair: entra como "pagina", sai do 1 por mês, guarda as respostas.
+  assert.deepEqual(await gravaSaida(db, "sair", "ana@x.com", { ...vazio, conhecia: "sim", motivos: ["demais"] }), { ok: true });
+  assert.equal(fora("ana@x.com")[0].origem, "pagina");
+  assert.equal(mensal("ana@x.com"), false);
+  assert.equal(tabelas.arq_email_saidas.find((r) => r.email === "ana@x.com").escolha, "saiu");
+  // sair de quem saiu por reclamação: a origem fica.
+  assert.deepEqual(await gravaSaida(db, "sair", "zeca@x.com", vazio), { ok: true });
+  assert.deepEqual(fora("zeca@x.com").map((r) => r.origem), ["reclamacao"]);
+  assert.ok(!tabelas.arq_email_saidas.some((r) => r.email === "zeca@x.com"), "sair sem responder não grava respostas vazias");
+  // voltar: desfaz a saída pela página; a de reclamação não volta (409).
+  assert.deepEqual(await gravaSaida(db, "voltar", "ana@x.com", vazio), { ok: true });
+  assert.equal(fora("ana@x.com").length, 0);
+  tabelas.arq_email_mensais.push({ email: "zeca@x.com" });
+  const r = await gravaSaida(db, "voltar", "zeca@x.com", vazio);
+  assert.equal(r.ok, false);
+  assert.equal(r.status, 409);
+  assert.equal(fora("zeca@x.com").length, 1);
+  // mensal: fica na lista, com 1 por mês.
+  assert.deepEqual(await gravaSaida(db, "mensal", "bia@x.com", { ...vazio, motivos: ["demais"] }), { ok: true });
+  assert.equal(fora("bia@x.com").length, 0);
+  assert.equal(mensal("bia@x.com"), true);
+});
+
+test("página /sair: sem a migração 093 (tabelas novas com erro) a pessoa ainda sai da lista", async () => {
+  const { gravaSaida } = await import("./saida-servidor.ts");
+  const tabelas = { arq_email_descadastros: [] };
+  const base = bancoFalso(tabelas);
+  const semTabela = { then: (ok) => Promise.resolve({ data: null, error: { code: "42P01", message: "relation does not exist" } }).then(ok) };
+  const db = {
+    from(nome) {
+      if (nome === "arq_email_saidas" || nome === "arq_email_mensais") {
+        const q = { upsert: () => q, delete: () => q, eq: () => q, then: semTabela.then };
+        return q;
+      }
+      return base.from(nome);
+    },
+  };
+  const erro = console.error;
+  console.error = () => {};
+  try {
+    const r = await gravaSaida(db, "sair", "ana@x.com", { conhecia: "sim", viu_painel: null, motivos: [], motivo_outro: null, recado: null });
+    assert.deepEqual(r, { ok: true });
+  } finally {
+    console.error = erro;
+  }
+  assert.equal(tabelas.arq_email_descadastros[0].origem, "pagina");
+});

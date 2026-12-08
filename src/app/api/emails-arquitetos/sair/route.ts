@@ -1,9 +1,10 @@
 /**
- * "Sair da lista". GET mostra a confirmação (leitores de link não tiram
- * ninguém da lista); POST confirma. O POST também atende o botão "Cancelar
- * inscrição" do Gmail e da Apple (List-Unsubscribe-Post, RFC 8058).
+ * "Sair da lista" dos e-mails já enviados. Desde 07/12/2026 o GET leva (302)
+ * para a página /sair, passo a passo, com o mesmo e e t (a página confere o
+ * link). O POST continua como era: confirma a saída e atende o botão
+ * "Cancelar inscrição" do Gmail e da Apple (List-Unsubscribe-Post, RFC 8058).
  */
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { confere, deB64url, normalizaEmail } from "@/lib/emails-arquitetos/links.ts";
 import { pagina, escapaHtml } from "@/lib/emails-arquitetos/paginas.ts";
@@ -16,15 +17,14 @@ function emailDoLink(req: NextRequest): string | null {
   return confere(segredo, req.nextUrl.searchParams.get("t"), "sair", email) ? email : null;
 }
 
-export async function GET(req: NextRequest) {
-  const email = emailDoLink(req);
-  if (!email) return pagina("Link inválido", "<h1>Link inválido</h1><p>Responda o e-mail com “sair” que a gente tira você da lista.</p>", 404);
-  return pagina(
-    "Sair da lista",
-    `<h1>Quer mesmo sair da lista?</h1>
-     <p>Você deixa de receber os e-mails da Orbital para arquitetos e profissionais em <strong>${escapaHtml(email)}</strong>.</p>
-     <form method="post"><button>Sim, quero sair</button></form>`,
-  );
+export function GET(req: NextRequest) {
+  // Leitores de link (antivírus, pré-visualização) só seguem o redirecionamento: ninguém sai por um GET.
+  const destino = new URL("/sair", req.nextUrl.origin);
+  for (const k of ["e", "t"]) {
+    const v = req.nextUrl.searchParams.get(k);
+    if (v) destino.searchParams.set(k, v);
+  }
+  return NextResponse.redirect(destino, 302);
 }
 
 export async function POST(req: NextRequest) {

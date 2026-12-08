@@ -12,6 +12,7 @@ import { agendaFluxo, dataCurta, nomeDoMes, diaSemEnvio, cabeAntesDoRecesso, PRI
 import { juntaDestinatarios, type Contato } from "./destinatarios.ts";
 import { linkSair, linksUtil } from "./links.ts";
 import { cotaDoDia, itemDaVez } from "./cota.ts";
+import { janelaDoMes, mensaisParaPular } from "./mensais.ts";
 import type { Enviador } from "./brevo.ts";
 
 export const REMETENTE = "Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>";
@@ -230,6 +231,40 @@ export async function jaSaiuHoje(db: SupabaseClient, hoje: string): Promise<{ re
   return { receberam: new Set(lista.map((r) => r.email.toLowerCase())), usados: lista.length, comecou: (res ?? []).length > 0 };
 }
 
+/** Tabela ainda não criada (migração 093 não aplicada): Postgres 42P01 ou PostgREST PGRST205. */
+function tabelaNaoExiste(e: { code?: string; message?: string }): boolean {
+  return e.code === "42P01" || e.code === "PGRST205" || /does not exist|could not find the table/i.test(e.message ?? "");
+}
+
+/**
+ * Quem escolheu "só 1 e-mail por mês" (página /sair) e já recebeu um e-mail da
+ * jornada no mês de Manaus de `hoje` (envio "enviado" com enviado_em no mês;
+ * os envios só têm reservado/enviado/falhou). Essas pessoas ficam fora de
+ * qualquer outro e-mail até o mês virar. Lido do banco a cada e-mail da
+ * rodada, porque a sobra da cota pode começar um 2º e-mail no mesmo dia.
+ */
+export async function mensaisJaAtendidos(db: SupabaseClient, hoje: string): Promise<Set<string>> {
+  const { data: mensais, error } = await db.from("arq_email_mensais").select("email");
+  if (error) {
+    // Antes da migração 093 ninguém é "1 por mês": o envio segue como sempre.
+    if (tabelaNaoExiste(error)) return new Set();
+    throw new Error(error.message);
+  }
+  const emails = [...new Set((mensais ?? []).map((m: { email: string }) => m.email.trim().toLowerCase()))];
+  if (!emails.length) return new Set();
+  const { de, ate } = janelaDoMes(hoje);
+  // Filtrado pelos e-mails do "1 por mês": a leitura não esbarra no teto de 1000 linhas do Supabase.
+  const { data: env, error: e2 } = await db
+    .from("arq_email_envios")
+    .select("email")
+    .eq("status", "enviado")
+    .in("email", emails)
+    .gte("enviado_em", de)
+    .lt("enviado_em", ate);
+  if (e2) throw new Error(e2.message);
+  return mensaisParaPular(emails, ((env ?? []) as { email: string }[]).map((r) => r.email));
+}
+
 /**
  * Envia a parte de hoje (ver ./cota.ts): termina o e-mail que já começou e,
  * se sobrar cota, começa o próximo que chegou. Na primeira vez reserva cada
@@ -286,10 +321,13 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
   const m = await lerMes(db, it.mes);
   if (!m || !liberado(m)) return { enviado: false, motivo: "mês não aprovado" } as const;
 
+  // "Só 1 por mês" que já recebeu um e-mail neste mês: não é destinatário deste.
+  const pular = await mensaisJaAtendidos(db, hoje);
+
   const comecou = it.status === "na_fila";
   if (comecou) {
     if (!podeComecar) return { enviado: false, motivo: "um e-mail novo por dia" } as const;
-    const lista = await destinatarios(db);
+    const lista = (await destinatarios(db)).filter((c) => !pular.has(c.email));
     // Não começa um e-mail que a virada do ano cortaria ao meio: fica para depois dela.
     // cota = sobra de hoje; cotaDia = cota cheia dos próximos dias.
     const hojeCabe = Math.min(cota, Math.max(0, lista.length - receberamHoje.size));
@@ -300,6 +338,15 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
       // created_at marca o dia em que o e-mail começou (ver jaSaiuHoje).
       .upsert(lista.map((c) => ({ fila_id: it.id, email: c.email, nome: c.nome, created_at: agora().toISOString() })), { onConflict: "fila_id,email", ignoreDuplicates: true });
     if (eR) throw new Error(eR.message);
+  }
+
+  // Quem foi reservado antes de receber o e-mail do mês (ou escolheu "1 por mês"
+  // com este e-mail já saindo) deixa de ser destinatário: a linha sai, para o
+  // e-mail não ficar "enviando" para sempre esperando por ela. Antes de ler os
+  // pendentes, para a cota do dia não ser gasta com quem vai ser pulado.
+  if (pular.size) {
+    const { error: eD } = await db.from("arq_email_envios").delete().eq("fila_id", it.id).eq("status", "reservado").in("email", [...pular]);
+    if (eD) throw new Error(eD.message);
   }
 
   const { data: pendentes, error: eP } = await db

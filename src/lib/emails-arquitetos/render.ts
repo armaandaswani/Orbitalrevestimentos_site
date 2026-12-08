@@ -256,13 +256,18 @@ const PALAVRAS_DE_EMPRESA = /\b(arquitetura|arquitetos|arq\.?|studio|estúdio|es
  * vazio ou estranho. Nomes da base vêm como "Ana Letícia Miranzi (MIRANZI…)".
  */
 export function saudacao(nome: string | null | undefined): string {
+  const primeiro = primeiroNome(nome);
+  return primeiro ? `Oi, ${primeiro}!` : "Olá!";
+}
+
+/** Primeiro nome quando parece de pessoa ("Ana"); null para escritório, vazio ou estranho. */
+export function primeiroNome(nome: string | null | undefined): string | null {
   const limpo = (nome ?? "").replace(/\(.*?\)/g, "").trim();
-  if (!limpo) return "Olá!";
+  if (!limpo) return null;
   const primeiro = limpo.split(/\s+/)[0];
-  if (PALAVRAS_DE_EMPRESA.test(limpo.split(/\s+/).slice(0, 2).join(" "))) return "Olá!";
-  if (!/^[A-Za-zÀ-ÿ'-]{2,}$/.test(primeiro)) return "Olá!";
-  const bonito = primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase();
-  return `Oi, ${bonito}!`;
+  if (PALAVRAS_DE_EMPRESA.test(limpo.split(/\s+/).slice(0, 2).join(" "))) return null;
+  if (!/^[A-Za-zÀ-ÿ'-]{2,}$/.test(primeiro)) return null;
+  return primeiro.charAt(0).toUpperCase() + primeiro.slice(1).toLowerCase();
 }
 
 /** Links de uma pessoa: sair da lista e a pergunta "foi útil?". */

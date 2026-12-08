@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { MesPainel, LinhaPainel } from "@/lib/emails-arquitetos/painel";
+import type { SaidaPainel } from "@/lib/emails-arquitetos/saida";
 
 /**
  * Aba Campanhas: os e-mails aos arquitetos separados por mês (dono, 07/12/2026).
@@ -10,6 +11,7 @@ import type { MesPainel, LinhaPainel } from "@/lib/emails-arquitetos/painel";
  */
 export default function EmailsArquitetos() {
   const [meses, setMeses] = useState<MesPainel[] | null>(null);
+  const [saidas, setSaidas] = useState<{ lista: SaidaPainel[]; mensais: number } | null>(null);
   const [erro, setErro] = useState("");
 
   useEffect(() => {
@@ -18,6 +20,7 @@ export default function EmailsArquitetos() {
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || `Erro ${r.status}`);
         setMeses(j.meses ?? []);
+        setSaidas({ lista: j.saidas ?? [], mensais: j.mensais ?? 0 });
       })
       .catch((e) => setErro(e instanceof Error ? e.message : "Falha ao carregar."));
   }, []);
@@ -34,6 +37,7 @@ export default function EmailsArquitetos() {
       {meses && meses.length === 0 && <p className="text-xs text-[#74777f]">Nenhum mês montado ainda.</p>}
       <div className="space-y-3">
         {meses?.map((m) => <Mes key={m.mes} m={m} />)}
+        {saidas && <QuemSaiu lista={saidas.lista} mensais={saidas.mensais} />}
       </div>
     </section>
   );
@@ -120,5 +124,47 @@ function Linha({ l }: { l: LinhaPainel }) {
         </p>
       </div>
     </li>
+  );
+}
+
+/** "Quem saiu e por quê": respostas da página /sair (mais recentes primeiro). */
+function QuemSaiu({ lista, mensais }: { lista: SaidaPainel[]; mensais: number }) {
+  const sairam = lista.filter((s) => s.situacao === "Saiu da lista").length;
+  return (
+    <details className="group bg-white border border-[#e2e2e2]">
+      <summary className="list-none cursor-pointer px-5 sm:px-6 py-4 flex items-center gap-3 [&::-webkit-details-marker]:hidden">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#74777f" strokeWidth="2" className="flex-shrink-0 transition-transform group-open:rotate-90" aria-hidden="true">
+          <path d="M9 6l6 6-6 6" />
+        </svg>
+        <span className="font-serif text-[#0B1F45] text-lg">Quem saiu e por quê</span>
+        <span className="ml-auto text-[11px] text-[#74777f]">
+          {sairam} saíram pela página · {mensais} com 1 por mês
+        </span>
+      </summary>
+      <div className="border-t border-[#f0f0f0] px-5 sm:px-6 pb-4">
+        {lista.length === 0 ? (
+          <p className="text-xs text-[#74777f] mt-3">Ninguém respondeu as perguntas de saída ainda.</p>
+        ) : (
+          <ul>
+            {lista.map((s) => (
+              <li key={s.email} className="py-3 border-b border-[#f0f0f0] last:border-b-0 flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-4">
+                <span className="text-[11px] text-[#74777f] sm:w-24 flex-shrink-0 sm:pt-0.5">
+                  {new Date(s.quando).toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: "America/Manaus" })}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-[#0B1F45] break-words">
+                    {s.nome ?? s.email}
+                    {s.nome && <span className="font-normal text-xs text-[#74777f]"> · {s.email}</span>}
+                  </p>
+                  <p className={`text-xs font-semibold mt-0.5 ${s.situacao === "Saiu da lista" ? "text-[#b42318]" : "text-[#1F7A44]"}`}>{s.situacao}</p>
+                  {s.respostas.length > 0 && <p className="text-xs text-[#5b6470] mt-1 leading-relaxed">{s.respostas.join(" · ")}</p>}
+                  {s.recado && <p className="text-xs text-[#0B1F45] mt-1.5 bg-[#F6F5F2] px-3 py-2 whitespace-pre-line break-words">“{s.recado}”</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </details>
   );
 }

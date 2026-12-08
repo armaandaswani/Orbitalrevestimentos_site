@@ -8,8 +8,13 @@
  * se descadastrou. Vazio = ainda não chegou a vez dela.
  * Depois da data vem " · abriu" ou " · abriu e clicou" (logs do Brevo, ver
  * aberturas.ts) e " · saiu da lista" para quem recebeu e depois se descadastrou.
+ * Quem saiu pela página /sair respondendo as perguntas ganha o resumo junto
+ * ("X (saiu da lista · já conhecia · viu aplicado · e-mails demais)"); quem
+ * escolheu ficar com 1 e-mail por mês ganha " · só 1 por mês" nas datas e
+ * "pulado · só 1 por mês" nos e-mails do mês que não recebeu.
  * Puro, para testar com `node --test`.
  */
+import { resumoSaida, type RespostasSaida } from "./saida.ts";
 
 export interface ItemPlanilha {
   id: string;
@@ -52,6 +57,12 @@ function leitura(e: EnvioPlanilha): string {
   return e.aberto_em ? " · abriu" : "";
 }
 
+/** O que veio da página /sair: respostas de quem saiu e quem ficou com 1 por mês. */
+export interface ExtrasPlanilha {
+  respostas?: Map<string, Partial<RespostasSaida>>;
+  mensais?: Set<string>;
+}
+
 export function montaPlanilha(
   jornada: JornadaPlanilha[],
   itens: ItemPlanilha[],
@@ -59,7 +70,14 @@ export function montaPlanilha(
   sairam: Set<string>,
   devolvidos: Set<string>,
   pessoas: number,
+  extras: ExtrasPlanilha = {},
 ): string[][] {
+  // " · já conhecia · viu aplicado · e-mails demais" de quem saiu respondendo; vazio sem respostas.
+  const resumo = (email: string) => {
+    const r = resumoSaida(extras.respostas?.get(email));
+    return r ? ` · ${r}` : "";
+  };
+  const mensal = (email: string) => !sairam.has(email) && !!extras.mensais?.has(email);
   const ordem = [...jornada].sort((a, b) => a.ordem - b.ordem);
   // O item da fila de cada e-mail da jornada que já começou (o mais recente, se houver dois).
   const itemDe = new Map<string, ItemPlanilha>();
@@ -99,10 +117,17 @@ export function montaPlanilha(
         continue;
       }
       const e = porItem.get(it.id)?.get(email);
-      if (e?.status === "enviado" && e.enviado_em) linha.push(devolvidos.has(email) ? "X" : diaManaus(e.enviado_em) + leitura(e) + (sairam.has(email) ? " · saiu da lista" : ""));
-      else if (e?.status === "enviado") linha.push("recebeu");
+      if (e?.status === "enviado" && e.enviado_em) {
+        linha.push(
+          devolvidos.has(email)
+            ? "X"
+            : diaManaus(e.enviado_em) + leitura(e) + (sairam.has(email) ? ` · saiu da lista${resumo(email)}` : mensal(email) ? " · só 1 por mês" : ""),
+        );
+      } else if (e?.status === "enviado") linha.push("recebeu");
       else if (e?.status === "falhou" || devolvidos.has(email)) linha.push("X");
-      else if (sairam.has(email)) linha.push("X (saiu da lista)");
+      else if (sairam.has(email)) linha.push(`X (saiu da lista${resumo(email)})`);
+      // Sem linha neste e-mail que já começou: o "1 por mês" foi pulado (já tinha recebido um no mês).
+      else if (!e && mensal(email)) linha.push("pulado · só 1 por mês");
       else linha.push("");
     }
     return linha;

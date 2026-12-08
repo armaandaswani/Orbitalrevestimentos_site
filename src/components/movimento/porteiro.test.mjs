@@ -92,6 +92,13 @@ test("/admin/x: nada (nem a chave, nem o atributo)", () => {
   assert.deepEqual(atributos, {});
 });
 
+test("/sair (vem do e-mail, 1ª página da visita): nada, nem a chave", () => {
+  const { dados, atributos } = rodar("/sair");
+  assert.deepEqual(dados, {});
+  assert.deepEqual(atributos, {});
+  assert.equal(rodar("/sairx").atributos["data-intro"], "1", "/sairx segue a regra comum");
+});
+
 test("/ com movimento reduzido: nada", () => {
   const { dados, atributos } = rodar("/", { reduzido: true });
   assert.deepEqual(dados, {});

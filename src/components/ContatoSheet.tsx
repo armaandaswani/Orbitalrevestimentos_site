@@ -135,27 +135,50 @@ function IconeWhats() {
   );
 }
 
+/**
+ * Cores das opções. "padrao": as do pré-contato (navy e verde). "marca": as
+ * do logo, azul (página /sair): borda e fundo azuis, bolinha/quadrado azul
+ * com a marca branca. Classes inteiras, para o Tailwind achar cada uma.
+ */
+const CORES_OPCAO = {
+  padrao: {
+    caixa: ["border-[#0B1F45] bg-[#F6F5F2]", "border-[#d9dce1] bg-white hover:border-[#0B1F45]"],
+    marca: "border-[#36A35C] bg-[#36A35C]",
+    bolinha: "bg-[#0B1F45]",
+    visto: "text-[#0B1F45]",
+  },
+  marca: {
+    caixa: ["border-[#2347A0] bg-[#EEF2FB]", "border-[#d9dce1] bg-white hover:border-[#2347A0]"],
+    marca: "border-[#2347A0] bg-[#2347A0]",
+    bolinha: "bg-white",
+    visto: "text-white",
+  },
+} as const;
+export type CoresOpcao = keyof typeof CORES_OPCAO;
+
 /** Uma opção grande, com a bolinha à direita (escolha única). */
-export function OpcaoCard({ label, ativo, onClick, k = 0 }: { label: string; ativo: boolean; onClick: () => void; k?: number }) {
+export function OpcaoCard({ label, ativo, onClick, k = 0, cores = "padrao", disabled = false }: { label: string; ativo: boolean; onClick: () => void; k?: number; cores?: CoresOpcao; disabled?: boolean }) {
+  const c = CORES_OPCAO[cores];
   return (
     <button
       type="button"
       role="radio"
       aria-checked={ativo}
+      disabled={disabled}
       onClick={onClick}
       style={cascata(k)}
       className={`pc-item w-full min-h-[64px] flex items-center justify-between gap-4 px-5 py-4 text-left border transition-[border-color,background-color,transform] duration-150 motion-safe:active:scale-[0.985] ${foco} ${
-        ativo ? "border-[#0B1F45] bg-[#F6F5F2]" : "border-[#d9dce1] bg-white hover:border-[#0B1F45]"
+        ativo ? c.caixa[0] : c.caixa[1]
       }`}
     >
       <span className="text-[17px] leading-snug text-[#0B1F45] font-medium">{label}</span>
       <span
         aria-hidden
         className={`flex-shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors duration-150 ${
-          ativo ? "border-[#36A35C] bg-[#36A35C]" : "border-[#b9bec7]"
+          ativo ? c.marca : "border-[#b9bec7]"
         }`}
       >
-        {ativo && <span className="pc-marca w-2.5 h-2.5 rounded-full bg-[#0B1F45]" />}
+        {ativo && <span className={`pc-marca w-2.5 h-2.5 rounded-full ${c.bolinha}`} />}
       </span>
     </button>
   );
@@ -172,7 +195,8 @@ export function Opcoes({ rotulo, opcoes, valor, onPick }: { rotulo: string; opco
 }
 
 /** Opção de escolha múltipla, com o quadrado à direita. */
-export function OpcaoMulti({ label, ativo, cheio, onClick, k }: { label: string; ativo: boolean; cheio: boolean; onClick: () => void; k: number }) {
+export function OpcaoMulti({ label, ativo, cheio, onClick, k, cores = "padrao" }: { label: string; ativo: boolean; cheio: boolean; onClick: () => void; k: number; cores?: CoresOpcao }) {
+  const c = CORES_OPCAO[cores];
   return (
     <button
       type="button"
@@ -182,14 +206,14 @@ export function OpcaoMulti({ label, ativo, cheio, onClick, k }: { label: string;
       onClick={() => !cheio && onClick()}
       style={cascata(k)}
       className={`pc-item w-full min-h-[64px] flex items-center justify-between gap-4 px-5 py-4 text-left border transition-[border-color,background-color,transform,opacity] duration-150 motion-safe:active:scale-[0.985] ${foco} ${
-        ativo ? "border-[#0B1F45] bg-[#F6F5F2]" : "border-[#d9dce1] bg-white hover:border-[#0B1F45]"
+        ativo ? c.caixa[0] : c.caixa[1]
       } ${cheio ? "opacity-50 cursor-not-allowed hover:border-[#d9dce1]" : ""}`}
     >
       <span className="text-[17px] leading-snug text-[#0B1F45] font-medium">{label}</span>
       <span
         aria-hidden
         className={`flex-shrink-0 w-6 h-6 rounded-[5px] border-2 flex items-center justify-center transition-colors duration-150 ${
-          ativo ? "border-[#36A35C] bg-[#36A35C] text-[#0B1F45]" : "border-[#b9bec7]"
+          ativo ? `${c.marca} ${c.visto}` : "border-[#b9bec7]"
         }`}
       >
         {ativo && (

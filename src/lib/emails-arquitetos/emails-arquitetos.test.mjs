@@ -174,6 +174,9 @@ test("destinatários: concorrentes e empresas de fora nunca recebem (dono, 07/12
 test("links assinados: sair e útil", () => {
   const s = "segredo";
   const u = new URL(linkSair(s, "Ana@X.com"));
+  // Página passo a passo (07/12/2026); a rota antiga da API só redireciona para cá.
+  assert.equal(u.origin + u.pathname, "https://orbitalrevestimentos.com.br/sair");
+  assert.deepEqual([...u.searchParams.keys()], ["e", "t"]);
   assert.equal(deB64url(u.searchParams.get("e")), "ana@x.com");
   assert.ok(confere(s, u.searchParams.get("t"), "sair", "ana@x.com"));
   assert.ok(!confere(s, u.searchParams.get("t"), "sair", "outra@x.com"));
@@ -475,4 +478,77 @@ test("painel do admin: um bloco por mês pela data de saída; o forte de 2/1 vai
   assert.equal(p[1].linhas[0].ver, "/api/emails-arquitetos/ver?id=f&t=tk");
   assert.ok(!p[1].linhas.some((l) => l.chave === "novidades-2027"), "o forte não aparece duas vezes");
   assert.ok(p[1].linhas.slice(1).every((l) => l.situacao === "previsao" && l.ver.startsWith("/api/admin/emails-arquitetos/previa?slug=")));
+});
+
+test("sair passo a passo: respostas só entre as opções, até 2 motivos, texto aparado e com teto", async () => {
+  const { validaRespostas, respondeuAlgo, MOTIVO_OUTRO_MAX, RECADO_MAX } = await import("./saida.ts");
+  const ok = validaRespostas({ conhecia: "sim", viu_painel: "viu_aplicado", motivos: ["outro", "demais"], motivo_outro: "  mudei de área \u0007 ", recado: "  obrigado!  " });
+  assert.ok(ok.ok);
+  assert.deepEqual(ok.respostas, { conhecia: "sim", viu_painel: "viu_aplicado", motivos: ["demais", "outro"], motivo_outro: "mudei de área", recado: "obrigado!" });
+  // "Sair agora" logo na abertura: nada respondido, ainda válido.
+  const vazio = validaRespostas(undefined);
+  assert.ok(vazio.ok && !respondeuAlgo(vazio.respostas));
+  assert.equal(validaRespostas({ conhecia: "talvez" }).ok, false);
+  assert.equal(validaRespostas({ viu_painel: "sim" }).ok, false);
+  assert.equal(validaRespostas({ motivos: ["demais", "assunto", "outro"] }).ok, false, "no máximo 2");
+  assert.equal(validaRespostas({ motivos: ["spam"] }).ok, false);
+  assert.equal(validaRespostas({ motivos: "demais" }).ok, false);
+  // Quem não conhecia não respondeu a pergunta do painel; o texto do "Outro" só fica com "Outro motivo".
+  const nao = validaRespostas({ conhecia: "nao", viu_painel: "fotos", motivos: ["demais"], motivo_outro: "x" });
+  assert.equal(nao.respostas.viu_painel, null);
+  assert.equal(nao.respostas.motivo_outro, null);
+  const grande = validaRespostas({ motivos: ["outro"], motivo_outro: "a".repeat(900), recado: "b".repeat(5000) });
+  assert.equal(grande.respostas.motivo_outro.length, MOTIVO_OUTRO_MAX);
+  assert.equal(grande.respostas.recado.length, RECADO_MAX);
+  assert.equal(validaRespostas({ recado: "   " }).respostas.recado, null);
+});
+
+test("sair passo a passo: resumo em palavras simples e linha do admin", async () => {
+  const { resumoSaida, linhaSaidaPainel } = await import("./saida.ts");
+  assert.equal(resumoSaida({ conhecia: "sim", viu_painel: "viu_aplicado", motivos: ["demais"] }), "já conhecia · viu aplicado · e-mails demais");
+  assert.equal(resumoSaida({ conhecia: "nao", motivos: ["outro"], motivo_outro: "mudei\nde área", recado: "oi" }), "não conhecia · outro: mudei de área · deixou recado");
+  assert.equal(resumoSaida({ motivos: [] }), "");
+  assert.equal(resumoSaida(undefined), "");
+  const base = { email: "Ana@x.com", conhecia: "sim", viu_painel: "fotos", motivos: ["demais", "outro"], motivo_outro: "muitos", recado: null, atualizado_em: "2026-12-08T14:00:00Z" };
+  const saiu = linhaSaidaPainel({ ...base, escolha: "saiu" }, "Ana Souza", new Set(["ana@x.com"]), new Set());
+  assert.equal(saiu.situacao, "Saiu da lista");
+  assert.deepEqual(saiu.respostas, ["Orbital: já conhecia", "Painel: só viu por fotos", "Motivo: e-mails demais, outro: “muitos”"]);
+  assert.equal(linhaSaidaPainel({ ...base, escolha: "saiu" }, null, new Set(), new Set()).situacao, "Voltou para a lista");
+  assert.equal(linhaSaidaPainel({ ...base, escolha: "mensal" }, null, new Set(), new Set(["ana@x.com"])).situacao, "Ficou com 1 e-mail por mês");
+});
+
+test("primeiro nome da página de saída: pessoa sim, escritório não", async () => {
+  const { primeiroNome } = await import("./render.ts");
+  assert.equal(primeiroNome("ANA Letícia Miranzi (MIRANZI ARQUITETURA)"), "Ana");
+  assert.equal(primeiroNome("Creatio Arquitetura"), null);
+  assert.equal(primeiroNome("  "), null);
+  assert.equal(primeiroNome(null), null);
+});
+
+test("1 e-mail por mês: janela do mês de Manaus e quem já recebeu fica de fora", async () => {
+  const { janelaDoMes, mensaisParaPular } = await import("./mensais.ts");
+  assert.deepEqual(janelaDoMes("2026-12-07"), { de: "2026-12-01T04:00:00.000Z", ate: "2027-01-01T04:00:00.000Z" });
+  assert.deepEqual(janelaDoMes("2027-01-31"), { de: "2027-01-01T04:00:00.000Z", ate: "2027-02-01T04:00:00.000Z" });
+  assert.deepEqual([...mensaisParaPular(["Ana@x.com", "bia@x.com"], ["ana@x.com", "caio@x.com"])], ["ana@x.com"]);
+  assert.equal(mensaisParaPular([], ["ana@x.com"]).size, 0);
+});
+
+test("planilha: resumo de quem saiu pela página e o '1 por mês' (07/12/2026)", async () => {
+  const { montaPlanilha } = await import("./planilha.ts");
+  const jornada = [{ slug: "a", ordem: 1, assunto: "A" }, { slug: "b", ordem: 2, assunto: "B" }];
+  const itens = [{ id: "i1", slug: "a", assunto: "A", status: "enviado", enviados: 3 }, { id: "i2", slug: "b", assunto: "B", status: "enviado", enviados: 1 }];
+  const env = (fila_id, email, enviado_em) => ({ fila_id, email, nome: email, status: enviado_em ? "enviado" : "reservado", enviado_em });
+  const envios = [
+    env("i1", "ana@x.com", "2026-12-07T14:00:00Z"),
+    env("i1", "bia@x.com", "2026-12-07T14:00:00Z"),
+    env("i1", "caio@x.com", "2026-12-07T14:00:00Z"),
+    env("i2", "caio@x.com", "2026-12-09T14:00:00Z"),
+  ];
+  const respostas = new Map([["ana@x.com", { conhecia: "sim", viu_painel: "viu_aplicado", motivos: ["demais"] }]]);
+  const t = montaPlanilha(jornada, itens, envios, new Set(["ana@x.com"]), new Set(), 3, { respostas, mensais: new Set(["bia@x.com"]) });
+  assert.deepEqual(t.slice(1).map((l) => [l[0], l[2], l[3]]), [
+    ["ana@x.com", "07/12/2026 · saiu da lista · já conhecia · viu aplicado · e-mails demais", "X (saiu da lista · já conhecia · viu aplicado · e-mails demais)"],
+    ["bia@x.com", "07/12/2026 · só 1 por mês", "pulado · só 1 por mês"],
+    ["caio@x.com", "07/12/2026", "09/12/2026"],
+  ]);
 });

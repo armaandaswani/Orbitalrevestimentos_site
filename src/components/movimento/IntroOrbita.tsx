@@ -15,7 +15,7 @@ import {
  * Porteiro da intro, inline e síncrono no começo do <body>: roda antes da
  * primeira pintura, então a cortina já nasce na tela (sem piscar o site antes)
  * ou não aparece nunca. Só liga `data-intro="1"` fora das áreas restritas
- * (/admin, /parceiro, /representante, /orcamento e /o, com subcaminhos; por
+ * (/admin, /parceiro, /representante, /orcamento, /o e /sair, com subcaminhos; por
  * segmento, para não pegar /parcerias nem /orcamentos-x), sem movimento reduzido, com
  * sessionStorage funcionando e na primeira página da visita. Nas áreas
  * restritas nem a chave é gravada: a intro fica para a primeira página pública.
@@ -29,7 +29,7 @@ import {
  */
 export const PORTEIRO = `(function(){try{
 if(/^\\/onde-comprar(\\/|$)/.test(location.pathname)){try{sessionStorage.setItem("orbital-intro","1")}catch(e){}return;}
-if(/^\\/(admin|parceiro|representante|orcamento|o)(\\/|$)/.test(location.pathname))return;
+if(/^\\/(admin|parceiro|representante|orcamento|o|sair)(\\/|$)/.test(location.pathname))return;
 if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
 var s=window.sessionStorage;
 if(s.getItem("orbital-intro")!==null)return;

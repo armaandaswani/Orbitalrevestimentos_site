@@ -5,6 +5,37 @@ import { contaEnvios } from "@/lib/emails-arquitetos/servidor.ts";
 import { JORNADA } from "@/lib/emails-arquitetos/jornada.ts";
 import { assuntoDe } from "@/lib/emails-arquitetos/render.ts";
 import { montaPainel, type FilaPainel, type MesMontado } from "@/lib/emails-arquitetos/painel.ts";
+import { linhaSaidaPainel, type RespostasSaida, type SaidaPainel } from "@/lib/emails-arquitetos/saida.ts";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+type LinhaSaida = Partial<RespostasSaida> & { email: string; escolha: string; atualizado_em: string };
+
+/**
+ * "Quem saiu e por quê": as respostas mais recentes da página /sair e quantos
+ * estão com 1 e-mail por mês. Sem a migração 093, volta vazio.
+ */
+async function saidasRecentes(db: SupabaseClient): Promise<{ saidas: SaidaPainel[]; mensais: number }> {
+  const [{ data: saidas, error: e1 }, { data: mensais, error: e2 }, { data: fora }] = await Promise.all([
+    db.from("arq_email_saidas").select("email, conhecia, viu_painel, motivos, motivo_outro, recado, escolha, atualizado_em").order("atualizado_em", { ascending: false }).limit(40),
+    db.from("arq_email_mensais").select("email"),
+    db.from("arq_email_descadastros").select("email"),
+  ]);
+  if (e1 || e2) return { saidas: [], mensais: 0 };
+  const linhas = (saidas ?? []) as LinhaSaida[];
+  // Nome como chegou no e-mail (arq_email_envios guarda o e-mail já em minúsculas).
+  const nomes = new Map<string, string>();
+  if (linhas.length) {
+    const { data: env } = await db.from("arq_email_envios").select("email, nome").in("email", linhas.map((l) => l.email.toLowerCase())).not("nome", "is", null);
+    for (const r of (env ?? []) as { email: string; nome: string }[]) if (!nomes.has(r.email)) nomes.set(r.email, r.nome);
+  }
+  const conjunto = (rows: { email: string }[] | null) => new Set((rows ?? []).map((r) => r.email.toLowerCase()));
+  const setMensais = conjunto(mensais);
+  const setFora = conjunto(fora);
+  return {
+    saidas: linhas.map((l) => linhaSaidaPainel(l, nomes.get(l.email.toLowerCase()) ?? null, setFora, setMensais)),
+    mensais: setMensais.size,
+  };
+}
 
 export const dynamic = "force-dynamic";
 
@@ -27,5 +58,6 @@ export async function GET(req: NextRequest) {
       .filter((i) => ["enviando", "enviado", "falhou"].includes(i.status))
       .map(async (i) => Object.assign(i, await contaEnvios(db, i.id))),
   );
-  return NextResponse.json({ meses: montaPainel(linhas, (meses ?? []) as MesMontado[], JORNADA, assuntoDe) });
+  const { saidas, mensais } = await saidasRecentes(db);
+  return NextResponse.json({ meses: montaPainel(linhas, (meses ?? []) as MesMontado[], JORNADA, assuntoDe), saidas, mensais });
 }
