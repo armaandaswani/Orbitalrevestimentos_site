@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { COOKIE_SAIR } from "@/lib/emails-arquitetos/cookie-sair";
 import { supabaseAdmin } from "@/lib/supabase";
 import { emailDoLinkSair, jaSaiu, primeiroNomeDe } from "@/lib/emails-arquitetos/saida-servidor.ts";
 import SairDaLista from "./SairDaLista";
@@ -30,8 +32,10 @@ export default async function Page({ searchParams }: { searchParams: Busca }) {
     return <SairDaLista previa e="" t="" email="ana.souza@exemplo.com" nome="Ana" jaSaiu={false} tela={um("tela")} />;
   }
 
-  const e = um("e") ?? "";
-  const t = um("t") ?? "";
+  // O proxy (src/proxy.ts) tira e/t do endereço e guarda num cookie só do servidor.
+  const [ce, ct] = ((await cookies()).get(COOKIE_SAIR)?.value ?? "").split(".");
+  const e = ce || um("e") || "";
+  const t = ct || um("t") || "";
   const email = emailDoLinkSair(e, t);
   if (!email) return <LinkInvalido />;
 
