@@ -532,7 +532,7 @@ function Pergunta({ passo, r, tituloRef, enviando, outroRef, onEscolher, onMotiv
     return (
       <>
         <p className={`mt-5 ${olho}`}>Antes de ir</p>
-        {cabeca("E se fosse só 1 e-mail por mês?", "mt-2")}
+        {cabeca("E se fosse só 1 e\u2011mail por mês?", "mt-2")}
         <p className={sub}>Um e-mail por mês, com as novidades e os projetos novos em Manaus. Nada além disso.</p>
         <div role="radiogroup" aria-labelledby="sair-titulo" className="mt-6 space-y-3">
           <OpcaoCard k={0} cores="marca" label="Quero só 1 por mês 🙌" ativo={false} disabled={enviando} onClick={onMensal} />
