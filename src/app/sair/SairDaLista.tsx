@@ -425,7 +425,7 @@ function Abertura({ nome, onResponder, onSairJa, enviando, erro, tituloRef, corp
             >
               {nome ? `Poxa, ${nome}, já vai? 🥺` : "Poxa, já vai? 🥺"}
             </h1>
-            <p className="mt-3 text-[15px] leading-relaxed text-[#43474e]">Antes de sair, 3 perguntas rápidas. Leva menos de 30 segundos.</p>
+            <p className="mt-3 text-[15px] leading-relaxed text-[#43474e]">Antes de sair, umas perguntas rápidas, só de tocar. Leva menos de um minuto.</p>
           </div>
           <div className="hidden sm:block mt-8">{botoes}</div>
         </div>
@@ -647,7 +647,7 @@ function Pergunta({ passo, r, tituloRef, enviando, outroRef, onEscolher, onDetal
   return (
     <>
       {cabeca("Quer deixar um recado para a gente?")}
-      <p className={sub}>Opcional. A gente lê todos, um por um.</p>
+      <p className={sub}>A gente lê todos, um por um.</p>
       <label className="block mt-6">
         <span className="sr-only">Recado</span>
         <textarea
