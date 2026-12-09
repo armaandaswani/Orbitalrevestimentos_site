@@ -4,7 +4,7 @@
  * escolhe um estilo; dois seguidos nunca repetem (teste em
  * emails-arquitetos.test.mjs). O modelo padrão continua em ./render.ts.
  *
- *  - dado: os números da placa são a manchete visual, em letra grande no azul;
+ *  - dado: os números da placa numa faixa clara, em linha, e a lista com ícones;
  *  - historia: manchete no branco, foto inteira e a obra contada como agenda;
  *  - galeria: fotos em pares com legenda; quem não tem foto vira cartão;
  *  - passos: números grandes 01, 02, 03… para um passo a passo, sem foto;
@@ -66,36 +66,57 @@ function convite(p: Pecas, e: EmailArquiteto, fundo = "#ffffff"): string {
   </td></tr>`;
 }
 
-/** 2: os números grandes no azul fazem a manchete visual. */
+/**
+ * 2: os números da placa numa faixa clara, em linha e no tamanho de leitura,
+ * e os blocos com ícone (dono, 09/12/2026: números de 64 px empilhados no azul
+ * ficaram "grandes e grotescos"; sem ícone o texto vira parede).
+ */
 function dado(p: Pecas, e: EmailArquiteto): string {
   const d = e.destaque!;
+  const n = d.numeros.length;
   const numeros = d.numeros
-    .map(
-      (x, i) => `<tr><td style="padding:${i ? 22 : 0}px 0 22px;${i < d.numeros.length - 1 ? "border-bottom:1px solid #24396A;" : ""}">
-        <p class="hero" style="margin:0;font-family:${GEORGIA};font-size:64px;line-height:1;color:#ffffff;white-space:nowrap;">${x.valor}</p>
-        <p style="margin:8px 0 0;font-family:${ARIAL};font-size:14px;color:${AZUL_CLARO};">${p.escapa(x.rotulo)}</p>
-      </td></tr>`,
-    )
-    .join("");
-  const itens = (e.blocos ?? [])
-    .map(
-      (b) => `<p style="margin:0 0 20px;font-family:${ARIAL};font-size:15px;line-height:1.6;color:${APOIO};"><strong style="font-family:${GEORGIA};font-size:18px;font-weight:normal;color:${AZUL};">${p.escapa(b.titulo)}.</strong> ${b.texto}</p>`,
-    )
+    .map((x, i) => {
+      const pad = i === 0 ? "padding:0 8px 0 0;" : `padding:0 ${i === n - 1 ? 0 : 8}px 0 16px;border-left:1px solid ${LINHA};`;
+      return `<td width="${Math.floor(100 / n)}%" valign="top" style="${pad}">
+        <p class="num" style="margin:0;font-family:${GEORGIA};font-size:30px;line-height:1;color:${AZUL};white-space:nowrap;">${x.valor}</p>
+        <p style="margin:8px 0 0;font-family:${ARIAL};font-size:13px;line-height:1.4;color:${APOIO};">${p.escapa(x.rotulo)}</p>
+      </td>`;
+    })
     .join("");
   return `<tr><td class="px" style="padding:36px 40px 0;">${logoEscuro(p, "0")}</td></tr>
-  <tr><td class="px" style="padding:36px 40px 40px;">
+  <tr><td class="px" style="padding:36px 40px 36px;">
     ${rotulo(p.escapa(e.pilar))}
     <h1 class="h1" style="margin:0;font-family:${GEORGIA};font-size:32px;line-height:1.25;font-weight:normal;color:${AZUL};">${p.escapa(e.manchete[0])}<br>${p.escapa(e.manchete[1])}</h1>
   </td></tr>
-  <tr><td class="px" bgcolor="${AZUL}" style="background:${AZUL};padding:44px 40px 26px;">
-    ${rotulo(p.escapa(d.titulo), AZUL_CLARO)}
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${numeros}</table>
-    ${d.texto ? `<p style="margin:4px 0 0;padding-top:18px;border-top:1px solid #24396A;font-family:${ARIAL};font-size:15px;line-height:1.55;color:#ffffff;">${d.texto}</p>` : ""}
+  <tr><td class="px" bgcolor="${FUNDO}" style="background:${FUNDO};padding:28px 40px;border-top:1px solid ${LINHA};border-bottom:1px solid ${LINHA};">
+    ${rotulo(p.escapa(d.titulo))}
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${numeros}</tr></table>
+    ${d.texto ? `<p style="margin:18px 0 0;font-family:${ARIAL};font-size:14px;line-height:1.55;color:${TEXTO};">${d.texto}</p>` : ""}
   </td></tr>
   ${e.foto ? `<tr><td style="padding:0;"><img src="${e.foto.src}" width="600" alt="${p.escapa(e.foto.alt)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>` : ""}
   ${abertura(e, 44)}
-  <tr><td class="px" style="padding:28px 40px 8px;border-bottom:1px solid ${LINHA};">${itens}</td></tr>
+  <tr><td class="px" style="padding:32px 40px 44px;border-bottom:1px solid ${LINHA};">${listaComIcones(p, e)}</td></tr>
   ${convite(p, e, FUNDO)}`;
+}
+
+/** Blocos com o ícone do PFB à esquerda (o dono quer ícone em toda lista: quebra o texto e deixa visual). */
+function listaComIcones(p: Pecas, e: EmailArquiteto): string {
+  const linhas = (e.blocos ?? [])
+    .map((b, i) => {
+      const topo = `padding:${i ? 22 : 0}px 0 0;`;
+      const icone = b.icone
+        ? `<td width="60" valign="top" style="${topo}"><img src="${p.SITE}/images/email/pfb-icone-${b.icone}-email.png" width="40" height="40" alt="" style="display:block;border:0;border-radius:8px;"></td>`
+        : "";
+      return `<tr>
+        ${icone}
+        <td valign="top" style="${topo}">
+          <p style="margin:0 0 4px;font-family:${GEORGIA};font-size:19px;line-height:1.3;color:${AZUL};">${p.escapa(b.titulo)}</p>
+          <p style="margin:0;font-family:${ARIAL};font-size:15px;line-height:1.55;color:${APOIO};">${b.texto}</p>
+        </td>
+      </tr>`;
+    })
+    .join("");
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhas}</table>`;
 }
 
 /** 3: a obra contada como agenda, com a foto inteira logo depois da manchete. */
@@ -151,7 +172,7 @@ function galeria(p: Pecas, e: EmailArquiteto): string {
   const faixaNumero = d
     ? `<tr><td class="px" bgcolor="${AZUL}" style="background:${AZUL};padding:36px 40px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-      <td class="col" valign="middle" style="padding:0 24px 0 0;white-space:nowrap;"><p class="hero" style="margin:0;font-family:${GEORGIA};font-size:56px;line-height:1;color:#ffffff;">${d.numeros[0].valor}</p></td>
+      <td class="col" valign="middle" style="padding:0 24px 0 0;white-space:nowrap;"><p class="num" style="margin:0;font-family:${GEORGIA};font-size:34px;line-height:1;color:#ffffff;">${d.numeros[0].valor}</p></td>
       <td class="col" valign="middle" style="padding:0;">
         <p style="margin:0 0 4px;font-family:${ARIAL};font-size:15px;line-height:1.45;color:#ffffff;">${p.escapa(d.numeros[0].rotulo)}</p>
         ${d.texto ? `<p style="margin:0;font-family:${ARIAL};font-size:13px;line-height:1.5;color:${AZUL_CLARO};">${d.texto}</p>` : ""}

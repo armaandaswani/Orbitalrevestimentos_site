@@ -117,13 +117,13 @@ export const JORNADA: EmailArquiteto[] = [
     ordem: 2,
     estilo: "dado",
     pilar: "O material",
-    manchete: ["Um painel flexível, leve", "e pronto em Manaus."],
-    preview: "Flexível, leve e com pronta entrega em Manaus, com a textura de cada modelo para o seu render.",
+    manchete: ["Leve, flexível e à", "pronta entrega em Manaus."],
+    preview: "O que muda no projeto e na obra, e a textura de cada modelo para usar no seu render.",
     foto: { src: `${IMG}/ambiente-sala-jantar-faixa.jpg`, alt: "Sala de jantar com a parede revestida com o Painel" },
     abertura: `Hoje mostramos o que o nosso ${PFB} muda no projeto e na obra, com mármore e madeira para parede e teto.`,
     blocos: [
       { icone: "flex", titulo: "Flexível", texto: "A placa acompanha curvas e formas orgânicas, e o desenho do projeto vai além da parede reta." },
-      { icone: "pu", titulo: "Obra ágil", texto: "Colada com cola PU-40 e cortada com estilete, sem quebradeira. Pronta entrega em Manaus." },
+      { icone: "pu", titulo: "Obra ágil", texto: "Colada com cola PU-40 e cortada com estilete, sem quebradeira." },
       { icone: "eco", titulo: "Bambu ecológico", texto: "Fibra renovável, sem formaldeído e com composição adaptada à Amazônia. Resiste a água, umidade, mofo e cupim, e não propaga chamas." },
     ],
     destaque: {
