@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CIDADES, CONHECE, ESPERA, ESPERA_COM_DETALHE, ESPERA_DETALHE_MAX, EVENTO_CONTATO, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA,
+  CIDADES, CONHECE, ESPERA, ESPERA_DETALHE_MAX, EVENTO_CONTATO, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA,
   areaTexto, detalheEspera, linkWhatsappContato, pendenciasContato, rotulosEspera,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
@@ -105,7 +105,6 @@ function ehObrigatorioOk(p: Passo, r: RespostasContato, produtos: ProdutoContato
     case "conhece": return !!r.conhece;
     case "perfil": return !!r.perfil;
     case "valoriza": return !!r.valoriza;
-    case "espera": return !!r.espera?.length;
     case "prazo": return !!r.prazo;
     case "cidade": return !!r.cidade && (r.cidade !== "outra" || !!r.cidadeOutra?.trim());
     default: return true;
@@ -501,7 +500,6 @@ export default function ContatoSheet() {
   const modeloVisto = vendo && catalogo?.modelos.find((m) => m.code === vendo.code);
   const projetosDe = (code: string) => catalogo?.projetos.filter((p) => p.codigos.includes(code)) ?? [];
   const espera = r.espera ?? [];
-  const comDetalhe = espera.includes(ESPERA_COM_DETALHE);
   const detalhe = detalheEspera(r);
 
   // ── Cabeçalho de cada pergunta ────────────────────────────────────────────
@@ -511,7 +509,7 @@ export default function ContatoSheet() {
     explica: { o: "Painel Flexível em Fibra de Bambu (PFB)", t: "Pensado para o clima de Manaus" },
     perfil: { t: "Para quem é o projeto?" },
     valoriza: { t: "O que você mais valoriza em um revestimento?" },
-    espera: { t: "O que te trouxe até aqui? ✨", s: `Conta pra gente o que você quer mudar. Escolha até ${MAX_ESPERA}.` },
+    espera: { t: "O que te trouxe até aqui? ✨", s: `Escolha até ${MAX_ESPERA} ou conta com suas palavras.` },
     prazo: { t: "Quando pretende realizar seu projeto?" },
     medidas: { t: "Qual o tamanho da área?", s: "Se souber, ajuda o consultor a calcular as placas. Pode pular." },
     cidade: { t: "Em qual cidade é a obra?" },
@@ -525,7 +523,7 @@ export default function ContatoSheet() {
     { rotulo: "Já conhecia o PFB", valor: r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "", passo: "conhece" },
     { rotulo: "Perfil", valor: rotulo(PERFIS, r.perfil), passo: "perfil" },
     { rotulo: "O que mais valoriza", valor: rotulo(VALORIZA, r.valoriza), passo: "valoriza" },
-    { rotulo: "O que te trouxe", valor: [...rotulosEspera(espera), ...(detalhe ? [`“${detalhe}”`] : [])].join("\n"), passo: "espera" },
+    ...(espera.length || detalhe ? [{ rotulo: "O que te trouxe", valor: [...rotulosEspera(espera), ...(detalhe ? [`“${detalhe}”`] : [])].join("\n"), passo: "espera" as Passo }] : []),
     { rotulo: "Quando", valor: rotulo(PRAZOS, r.prazo), passo: "prazo" },
     ...(area || r.areasDetalhe?.length ? [{ rotulo: "Área", valor: [area, ...(r.areasDetalhe ?? [])].filter(Boolean).join("\n"), passo: "medidas" as Passo }] : []),
     { rotulo: "Cidade", valor: cidadeTxt ?? "", passo: "cidade" },
@@ -763,41 +761,42 @@ export default function ContatoSheet() {
               )}
 
               {passo === "espera" && (
-                <div role="group" aria-label={titulos.espera.t} className="space-y-3">
-                  {ESPERA.map((o, k) => {
-                    const ativo = espera.includes(o.value);
-                    return (
-                      <div key={o.value}>
+                <>
+                  <div role="group" aria-label={titulos.espera.t} className="space-y-3">
+                    {ESPERA.map((o, k) => {
+                      const ativo = espera.includes(o.value);
+                      return (
                         <OpcaoMulti
+                          key={o.value}
                           k={k}
                           label={o.label}
                           ativo={ativo}
                           cheio={!ativo && espera.length >= MAX_ESPERA}
                           onClick={() => alternarEspera(o.value)}
                         />
-                        {o.value === ESPERA_COM_DETALHE && comDetalhe && (
-                          <label className="pc-surge-curto block mt-3">
-                            <span className="block text-[14px] text-[#43474e] mb-2">Se quiser, conta qual</span>
-                            <textarea
-                              name="espera-detalhe"
-                              rows={2}
-                              maxLength={ESPERA_DETALHE_MAX}
-                              value={r.esperaDetalhe ?? ""}
-                              onChange={(e) => setR((x) => ({ ...x, esperaDetalhe: e.target.value.slice(0, ESPERA_DETALHE_MAX) }))}
-                              placeholder="Ex.: vou vender o imóvel, quero mudar a fachada…"
-                              className={`${campoCls} block py-3 resize-none leading-snug`}
-                            />
-                            {(r.esperaDetalhe?.length ?? 0) > ESPERA_DETALHE_MAX - 40 && (
-                              <span className="block mt-1 text-right text-[13px] text-[#43474e]" aria-live="polite">
-                                {r.esperaDetalhe?.length ?? 0}/{ESPERA_DETALHE_MAX}
-                              </span>
-                            )}
-                          </label>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                  {/* Sempre à vista (dono, 08/12): quem quiser conta com as próprias palavras;
+                      quem não quiser toca numa opção ou em Pular. */}
+                  <label className="pc-item block mt-5" style={cascata(ESPERA.length)}>
+                    <span className="block text-[15px] font-medium text-[#0B1F45] mb-2">Quer contar com suas palavras?</span>
+                    <textarea
+                      name="espera-detalhe"
+                      rows={2}
+                      maxLength={ESPERA_DETALHE_MAX}
+                      value={r.esperaDetalhe ?? ""}
+                      onChange={(e) => setR((x) => ({ ...x, esperaDetalhe: e.target.value.slice(0, ESPERA_DETALHE_MAX) }))}
+                      placeholder="Ex.: a parede da sala vive com mofo…"
+                      className={`${campoCls} block py-3 resize-none leading-snug`}
+                    />
+                    {(r.esperaDetalhe?.length ?? 0) > ESPERA_DETALHE_MAX - 40 && (
+                      <span className="block mt-1 text-right text-[13px] text-[#43474e]" aria-live="polite">
+                        {r.esperaDetalhe?.length ?? 0}/{ESPERA_DETALHE_MAX}
+                      </span>
+                    )}
+                  </label>
+                </>
               )}
 
               {passo === "prazo" && (
@@ -938,6 +937,11 @@ export default function ContatoSheet() {
                 <div className={`min-w-0 text-[14px] text-[#43474e] ${passo === "explica" ? "hidden" : ""}`} aria-live="polite">
                   {contagem}
                   {passo === "medidas" && !r.largura && !r.altura && (
+                    <button type="button" onClick={avancar} className={linkCls}>
+                      Pular
+                    </button>
+                  )}
+                  {passo === "espera" && !espera.length && !r.esperaDetalhe?.trim() && (
                     <button type="button" onClick={avancar} className={linkCls}>
                       Pular
                     </button>

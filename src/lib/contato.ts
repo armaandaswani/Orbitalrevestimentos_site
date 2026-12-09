@@ -70,8 +70,10 @@ export const VALORIZA_LEGADO = [
 /**
  * O que trouxe o cliente até aqui: até MAX_ESPERA, na ordem da tela (dono,
  * 08/12/2026: era "O que você espera do PFB?", e 3 de 4 que marcavam "resolver
- * um problema" não contavam qual; agora o motivo vem na própria opção). O banco
- * guarda os rótulos, então os contatos antigos continuam com as frases antigas.
+ * um problema" não contavam qual; agora o motivo vem na própria opção). O passo
+ * é opcional (Pular, como nas medidas) e tem sempre a caixa "Quer contar com
+ * suas palavras?" embaixo das opções. O banco guarda os rótulos, então os
+ * contatos antigos continuam com as frases antigas.
  */
 export const ESPERA = [
   { value: "umidade_mofo", label: "Minha parede tem umidade, mofo ou infiltração" },
@@ -79,11 +81,8 @@ export const ESPERA = [
   { value: "construindo_reformando", label: "Estou construindo ou reformando" },
   { value: "obra_rapida", label: "Preciso de uma obra rápida, sem quebra-quebra" },
   { value: "mais_em_conta", label: "Procuro a opção mais em conta" },
-  { value: "outro_motivo", label: "Outro motivo" },
 ] as const;
 export const MAX_ESPERA = 3;
-/** "Se quiser, conta qual": só vale com "outro_motivo" marcado. */
-export const ESPERA_COM_DETALHE = "outro_motivo";
 export const ESPERA_DETALHE_MAX = 200;
 
 export const PRAZOS = [
@@ -105,7 +104,7 @@ export interface RespostasContato {
   valoriza?: string;
   /** O que trouxe o cliente (valores de ESPERA, até MAX_ESPERA). */
   espera?: string[];
-  /** O outro motivo contado pelo cliente (só com ESPERA_COM_DETALHE). */
+  /** O motivo nas palavras do cliente (caixa do passo, opcional). */
   esperaDetalhe?: string;
   /** Quando pretende fazer o projeto (PRAZOS). */
   prazo?: string;
@@ -148,14 +147,14 @@ export function whatsappValido(v?: string): boolean {
 
 /**
  * O que falta para enviar, na ordem das telas: se conhece o painel, perfil, o
- * que valoriza, o que espera, prazo e cidade (com o nome, se "Outra").
+ * que valoriza, prazo e cidade (com o nome, se "Outra"). O que trouxe o cliente
+ * é opcional desde 08/12/2026.
  */
 export function pendenciasContato(r: RespostasContato): CampoObrigatorio[] {
   const faltam: CampoObrigatorio[] = [];
   if (!r.conhece) faltam.push("conhece");
   if (!r.perfil) faltam.push("perfil");
   if (!r.valoriza) faltam.push("valoriza");
-  if (!r.espera?.length) faltam.push("espera");
   if (!r.prazo) faltam.push("prazo");
   if (!r.cidade || (r.cidade === "outra" && !r.cidadeOutra?.trim())) faltam.push("cidade");
   return faltam;
@@ -176,9 +175,8 @@ export function rotulosEspera(v?: readonly string[]): string[] {
   return ESPERA.filter((o) => v.includes(o.value)).map((o) => o.label);
 }
 
-/** Texto livre do outro motivo, numa linha e no limite; vazio sem a opção marcada. */
+/** O que o cliente escreveu com as palavras dele, numa linha e no limite. */
 export function detalheEspera(r: RespostasContato): string {
-  if (!r.espera?.includes(ESPERA_COM_DETALHE)) return "";
   return String(r.esperaDetalhe ?? "").replace(/\s+/g, " ").trim().slice(0, ESPERA_DETALHE_MAX);
 }
 
@@ -238,7 +236,7 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
   const espera = rotulosEspera(r.espera);
   if (espera.length) dados.push(`• O que me trouxe aqui: ${espera.join("; ")}`);
   const detalhe = detalheEspera(r);
-  if (detalhe) dados.push(`• Meu motivo: ${detalhe}`);
+  if (detalhe) dados.push(`• Nas minhas palavras: ${detalhe}`);
   const prazo = rotulo(PRAZOS, r.prazo);
   if (prazo) dados.push(`• Quando: ${prazo}`);
   const etapa = rotulo(ETAPAS, r.etapa);
