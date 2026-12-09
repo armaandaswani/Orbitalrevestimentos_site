@@ -33,7 +33,7 @@ function WhatsLink({ phone }: { phone: string | null }) {
   );
 }
 
-/** O que espera do painel e, se veio, o problema contado pelo cliente. */
+/** O que trouxe o cliente e, se veio, o motivo contado por ele (contatos antigos: o que esperava do PFB). */
 function Espera({ c }: { c: SiteContato }) {
   const lista = esperaContato(c);
   if (!lista && !c.espera_detalhe) return <>—</>;
@@ -197,7 +197,7 @@ export default function ContatosTab() {
                           <Field label="Perfil">{PERFIL_ROTULO[c.perfil] ?? c.perfil}</Field>
                           <Field label="Conhece o PFB">{conheceContato(c) || "—"}</Field>
                           <Field label="Valoriza">{valorizaContato(c) || "—"}</Field>
-                          <Field label="Espera"><Espera c={c} /></Field>
+                          <Field label="O que trouxe"><Espera c={c} /></Field>
                           <Field label="Quando">{prazoContato(c) || "—"}</Field>
                           <Field label="Cidade">{c.cidade}</Field>
                           <Field label="Revestimento"><span className="break-words">{c.produtos || "—"}</span></Field>
@@ -217,7 +217,7 @@ export default function ContatosTab() {
                         <th className={thCls}>Perfil</th>
                         <th className={thCls}>Conhece o PFB</th>
                         <th className={thCls}>Valoriza</th>
-                        <th className={thCls}>Espera</th>
+                        <th className={thCls}>O que trouxe</th>
                         <th className={thCls}>Quando</th>
                         <th className={thCls}>Cidade</th>
                         <th className={thCls}>Revestimento</th>

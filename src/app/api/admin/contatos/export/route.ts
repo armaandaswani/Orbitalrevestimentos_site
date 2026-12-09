@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
 
   const cabecalho = [
     "Data", "Nome", "WhatsApp", "WhatsApp (só números)", "Perfil", "Conhece o PFB", "O que valoriza",
-    "O que espera do PFB", "Problema a resolver", "Quando",
+    "O que trouxe o cliente", "Motivo contado", "Quando",
     "Cidade", "Revestimento", "Área", "Página de origem",
   ].join(";");
 

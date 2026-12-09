@@ -511,7 +511,7 @@ export default function ContatoSheet() {
     explica: { o: "Painel Flexível em Fibra de Bambu (PFB)", t: "Pensado para o clima de Manaus" },
     perfil: { t: "Para quem é o projeto?" },
     valoriza: { t: "O que você mais valoriza em um revestimento?" },
-    espera: { t: "O que você espera do Painel Flexível em Fibra de Bambu?", s: `Escolha até ${MAX_ESPERA}.` },
+    espera: { t: "O que te trouxe até aqui? ✨", s: `Conta pra gente o que você quer mudar. Escolha até ${MAX_ESPERA}.` },
     prazo: { t: "Quando pretende realizar seu projeto?" },
     medidas: { t: "Qual o tamanho da área?", s: "Se souber, ajuda o consultor a calcular as placas. Pode pular." },
     cidade: { t: "Em qual cidade é a obra?" },
@@ -525,7 +525,7 @@ export default function ContatoSheet() {
     { rotulo: "Já conhecia o PFB", valor: r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "", passo: "conhece" },
     { rotulo: "Perfil", valor: rotulo(PERFIS, r.perfil), passo: "perfil" },
     { rotulo: "O que mais valoriza", valor: rotulo(VALORIZA, r.valoriza), passo: "valoriza" },
-    { rotulo: "O que espera", valor: [...rotulosEspera(espera), ...(detalhe ? [`“${detalhe}”`] : [])].join("\n"), passo: "espera" },
+    { rotulo: "O que te trouxe", valor: [...rotulosEspera(espera), ...(detalhe ? [`“${detalhe}”`] : [])].join("\n"), passo: "espera" },
     { rotulo: "Quando", valor: rotulo(PRAZOS, r.prazo), passo: "prazo" },
     ...(area || r.areasDetalhe?.length ? [{ rotulo: "Área", valor: [area, ...(r.areasDetalhe ?? [])].filter(Boolean).join("\n"), passo: "medidas" as Passo }] : []),
     { rotulo: "Cidade", valor: cidadeTxt ?? "", passo: "cidade" },
@@ -777,14 +777,14 @@ export default function ContatoSheet() {
                         />
                         {o.value === ESPERA_COM_DETALHE && comDetalhe && (
                           <label className="pc-surge-curto block mt-3">
-                            <span className="block text-[14px] text-[#43474e] mb-2">Conte qual (opcional)</span>
+                            <span className="block text-[14px] text-[#43474e] mb-2">Se quiser, conta qual</span>
                             <textarea
                               name="espera-detalhe"
                               rows={2}
                               maxLength={ESPERA_DETALHE_MAX}
                               value={r.esperaDetalhe ?? ""}
                               onChange={(e) => setR((x) => ({ ...x, esperaDetalhe: e.target.value.slice(0, ESPERA_DETALHE_MAX) }))}
-                              placeholder="Ex.: parede com umidade, quero renovar a sala…"
+                              placeholder="Ex.: vou vender o imóvel, quero mudar a fachada…"
                               className={`${campoCls} block py-3 resize-none leading-snug`}
                             />
                             {(r.esperaDetalhe?.length ?? 0) > ESPERA_DETALHE_MAX - 40 && (

@@ -67,17 +67,23 @@ export const VALORIZA_LEGADO = [
   { value: "custo_beneficio", label: "Custo-benefício e praticidade" },
 ] as const;
 
-/** O que o cliente espera do painel: até MAX_ESPERA, na ordem da tela. */
+/**
+ * O que trouxe o cliente até aqui: até MAX_ESPERA, na ordem da tela (dono,
+ * 08/12/2026: era "O que você espera do PFB?", e 3 de 4 que marcavam "resolver
+ * um problema" não contavam qual; agora o motivo vem na própria opção). O banco
+ * guarda os rótulos, então os contatos antigos continuam com as frases antigas.
+ */
 export const ESPERA = [
-  { value: "resolver_problema", label: "Que resolva um problema do meu ambiente" },
-  { value: "mais_em_conta", label: "Que seja a opção mais em conta" },
-  { value: "umidade_calor", label: "Que resista à umidade e ao calor" },
-  { value: "obra_rapida", label: "Que a obra seja rápida e sem quebra-quebra" },
-  { value: "sofisticado", label: "Que deixe o ambiente sofisticado" },
+  { value: "umidade_mofo", label: "Minha parede tem umidade, mofo ou infiltração" },
+  { value: "cara_nova", label: "Quero dar uma cara nova ao ambiente" },
+  { value: "construindo_reformando", label: "Estou construindo ou reformando" },
+  { value: "obra_rapida", label: "Preciso de uma obra rápida, sem quebra-quebra" },
+  { value: "mais_em_conta", label: "Procuro a opção mais em conta" },
+  { value: "outro_motivo", label: "Outro motivo" },
 ] as const;
 export const MAX_ESPERA = 3;
-/** "Conte qual (opcional)": só vale com "resolver_problema" marcado. */
-export const ESPERA_COM_DETALHE = "resolver_problema";
+/** "Se quiser, conta qual": só vale com "outro_motivo" marcado. */
+export const ESPERA_COM_DETALHE = "outro_motivo";
 export const ESPERA_DETALHE_MAX = 200;
 
 export const PRAZOS = [
@@ -97,9 +103,9 @@ export interface RespostasContato {
   perfil?: string;
   /** O que o cliente mais valoriza num revestimento (VALORIZA). */
   valoriza?: string;
-  /** O que espera do painel (valores de ESPERA, até MAX_ESPERA). */
+  /** O que trouxe o cliente (valores de ESPERA, até MAX_ESPERA). */
   espera?: string[];
-  /** Qual problema quer resolver (opcional, só com ESPERA_COM_DETALHE). */
+  /** O outro motivo contado pelo cliente (só com ESPERA_COM_DETALHE). */
   esperaDetalhe?: string;
   /** Quando pretende fazer o projeto (PRAZOS). */
   prazo?: string;
@@ -164,13 +170,13 @@ export function rotuloValoriza(v?: string): string {
   return rotulo(VALORIZA, v) || rotulo(VALORIZA_LEGADO, v);
 }
 
-/** Rótulos do que espera, na ordem da tela; ignora valor desconhecido. */
+/** Rótulos do que trouxe o cliente, na ordem da tela; ignora valor desconhecido. */
 export function rotulosEspera(v?: readonly string[]): string[] {
   if (!v?.length) return [];
   return ESPERA.filter((o) => v.includes(o.value)).map((o) => o.label);
 }
 
-/** Texto livre do problema, numa linha e no limite; vazio sem a opção marcada. */
+/** Texto livre do outro motivo, numa linha e no limite; vazio sem a opção marcada. */
 export function detalheEspera(r: RespostasContato): string {
   if (!r.espera?.includes(ESPERA_COM_DETALHE)) return "";
   return String(r.esperaDetalhe ?? "").replace(/\s+/g, " ").trim().slice(0, ESPERA_DETALHE_MAX);
@@ -230,10 +236,9 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
   const valoriza = rotuloValoriza(r.valoriza);
   if (valoriza) dados.push(`• O que mais valorizo: ${valoriza}`);
   const espera = rotulosEspera(r.espera);
-  // Nome completo na primeira vez que o painel aparece na mensagem.
-  if (espera.length) dados.push(`• O que espero do ${conhece ? "PFB" : "Painel Flexível em Fibra de Bambu"}: ${espera.join("; ")}`);
+  if (espera.length) dados.push(`• O que me trouxe aqui: ${espera.join("; ")}`);
   const detalhe = detalheEspera(r);
-  if (detalhe) dados.push(`• Problema que quero resolver: ${detalhe}`);
+  if (detalhe) dados.push(`• Meu motivo: ${detalhe}`);
   const prazo = rotulo(PRAZOS, r.prazo);
   if (prazo) dados.push(`• Quando: ${prazo}`);
   const etapa = rotulo(ETAPAS, r.etapa);
