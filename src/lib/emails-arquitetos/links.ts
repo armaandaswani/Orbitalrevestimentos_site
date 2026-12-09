@@ -54,3 +54,14 @@ export function linksUtil(segredo: string, filaId: string, email: string): { uti
   const base = `${SITE_LINKS}/api/emails-arquitetos/util?f=${filaId}&e=${b64url(e)}&t=${assina(segredo, "util", filaId, e)}`;
   return { utilSim: `${base}&v=1`, utilNao: `${base}&v=0` };
 }
+
+/**
+ * Parâmetros do botão "Receber as amostras" de uma pessoa (dono, 09/12/2026):
+ * o pré-contato do site lê o e-mail assinado, busca o nome na base e abre o
+ * formulário do arquiteto já com o nome preenchido. Mesmo token do "Sair da
+ * lista", com outro propósito na assinatura.
+ */
+export function paramsAmostras(segredo: string, email: string): string {
+  const e = normalizaEmail(email);
+  return `a=${b64url(e)}&k=${assina(segredo, "amostras", e)}`;
+}

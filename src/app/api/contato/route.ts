@@ -3,11 +3,12 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/db-compat";
 import { isMissingColumn } from "@/lib/db-compat";
 import {
-  ACOMPANHA, CAMPOS_NOVOS, CIDADES, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
+  ACOMPANHA, CAMPOS_NOVOS, CIDADES, ESCRITORIO_MAX, ORIGEM_EMAIL, PROJETO_ARQ, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
   areaTexto, detalheEspera, nomeProduto, numero, pendenciasContato, rotuloValoriza, rotulosEspera,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
 import { normalizarCupom } from "@/lib/cupom-indicacao";
+import { confere, deB64url, normalizaEmail } from "@/lib/emails-arquitetos/links.ts";
 
 /**
  * POST /api/contato — registra um envio do pré-contato.
@@ -36,7 +37,7 @@ function juntar(...partes: unknown[]): string | null {
 
 export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as
-    | { respostas?: RespostasContato; produtos?: ProdutoContato[]; pagina?: string; website?: string }
+    | { respostas?: RespostasContato; produtos?: ProdutoContato[]; pagina?: string; website?: string; a?: string; k?: string }
     | null;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Requisição inválida." }, { status: 400 });
   // Campo-isca: só robô preenche. Responde sucesso e não grava.
@@ -54,6 +55,9 @@ export async function POST(req: NextRequest) {
     conhece: limpo(raw.conhece, 10),
     perfil: limpo(raw.perfil, 20),
     acompanha: limpo(raw.acompanha, 20),
+    projeto: limpo(raw.projeto, 20),
+    escritorio: limpo(raw.escritorio, ESCRITORIO_MAX),
+    origem: limpo(raw.origem, 10) === ORIGEM_EMAIL ? ORIGEM_EMAIL : undefined,
     valoriza: limpo(raw.valoriza, 40),
     espera,
     esperaDetalhe: limpo(raw.esperaDetalhe, ESPERA_DETALHE_MAX),
@@ -72,10 +76,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Preencha perfil, o que valoriza, quando e cidade." }, { status: 400 });
   }
   if (
+    // Presença: pendenciasContato (cada perfil tem as suas). Aqui, só o valor.
     !PERFIS.some((o) => o.value === r.perfil) ||
-    !(VALORIZA.some((o) => o.value === r.valoriza) || VALORIZA_LEGADO.some((o) => o.value === r.valoriza)) ||
-    !PRAZOS.some((o) => o.value === r.prazo) ||
-    !CIDADES.some((o) => o.value === r.cidade) ||
+    (!!r.valoriza && !(VALORIZA.some((o) => o.value === r.valoriza) || VALORIZA_LEGADO.some((o) => o.value === r.valoriza))) ||
+    (!!r.prazo && !PRAZOS.some((o) => o.value === r.prazo)) ||
+    (!!r.cidade && !CIDADES.some((o) => o.value === r.cidade)) ||
+    (!!r.projeto && !PROJETO_ARQ.some((o) => o.value === r.projeto)) ||
     (!!r.conhece && !CONHECE.some((o) => o.value === r.conhece)) ||
     (!!r.acompanha && !ACOMPANHA.some((o) => o.value === r.acompanha)) ||
     espera.length > MAX_ESPERA ||
@@ -95,18 +101,29 @@ export async function POST(req: NextRequest) {
   const conhecePfb = r.conhece === "sim" ? true : r.conhece === "nao" ? false : null;
   // Só proprietário responde; arquiteto que trocou de perfil não leva a resposta.
   const temArquiteto = r.perfil === "proprietario" ? rotulo(ACOMPANHA, r.acompanha) : "";
+  // Arquiteto: tem projeto agora vai na coluna do quando ("Projeto agora: …").
+  const projetoArq = r.perfil === "arquiteto" ? rotulo(PROJETO_ARQ, r.projeto) : "";
+  // Veio do e-mail: o e-mail só entra se o link assinado conferir.
+  const segredo = process.env.CRON_SECRET;
+  const eLink = deB64url(limpo(body.a, 200));
+  const emailArq = segredo && eLink && confere(segredo, limpo(body.k, 60), "amostras", normalizaEmail(eLink)) ? normalizaEmail(eLink) : "";
 
   const db = supabaseAdmin();
   let linha: Record<string, unknown> = {
     name: r.nome || null,
     phone: null,
     perfil: r.perfil,
-    valoriza: rotuloValoriza(r.valoriza),
-    prazo: rotulo(PRAZOS, r.prazo),
+    valoriza: rotuloValoriza(r.valoriza) || null,
+    prazo: rotulo(PRAZOS, r.prazo) || (projetoArq ? `Projeto agora: ${projetoArq}` : null),
     largura_m: numero(r.largura),
     altura_m: numero(r.altura),
-    areas_detalhe: juntar(r.areasDetalhe?.length ? r.areasDetalhe.join("; ") : "", cupom ? `Indicação de parceiro: cupom ${cupom}` : ""),
-    cidade,
+    areas_detalhe: juntar(
+      r.areasDetalhe?.length ? r.areasDetalhe.join("; ") : "",
+      cupom ? `Indicação de parceiro: cupom ${cupom}` : "",
+      r.perfil === "arquiteto" && r.escritorio ? `Escritório: ${r.escritorio}` : "",
+      r.origem === ORIGEM_EMAIL ? `Pediu amostras pelo e-mail${emailArq ? ` (${emailArq})` : ""}` : "",
+    ),
+    cidade: cidade || "",
     produtos: produtosTxt || null,
     pagina: limpo(body.pagina, 120) || null,
     // Migração 074.

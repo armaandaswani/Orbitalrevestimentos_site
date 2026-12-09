@@ -18,7 +18,7 @@ test("três respostas, na ordem da tela", () => {
 test("proprietário precisa responder; arquiteto não vê a pergunta", () => {
   assert.deepEqual(pendenciasContato({ ...base, perfil: "proprietario" }), ["acompanha"]);
   assert.deepEqual(pendenciasContato({ ...base, perfil: "proprietario", acompanha: "nao" }), []);
-  assert.deepEqual(pendenciasContato({ ...base, perfil: "arquiteto" }), []);
+  assert.ok(!pendenciasContato({ ...base, perfil: "arquiteto" }).includes("acompanha"));
   // Aba aberta antes da troca: o servidor aceita sem a resposta.
   assert.ok(CAMPOS_NOVOS.includes("acompanha"));
 });

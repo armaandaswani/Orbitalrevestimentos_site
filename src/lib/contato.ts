@@ -51,6 +51,20 @@ export const ACOMPANHA = [
   { value: "nao", label: "Não, vou cuidar da obra por conta própria" },
 ] as const;
 
+/**
+ * Arquiteto (dono, 09/12/2026): o formulário do arquiteto pula o que é de
+ * cliente final (o que valoriza, quando, medidas) e pergunta se tem projeto
+ * agora. Quem vem do botão "Receber as amostras" do e-mail também pula o
+ * perfil, o "conhece" e a cidade, e chega com o nome preenchido.
+ */
+export const PROJETO_ARQ = [
+  { value: "especificando", label: "Sim, estou especificando" },
+  { value: "proximos", label: "Para os próximos projetos" },
+] as const;
+/** Origem "email": veio do e-mail aos arquitetos (amostras no escritório). */
+export const ORIGEM_EMAIL = "email";
+export const ESCRITORIO_MAX = 80;
+
 /** Estágio da obra — pergunta antiga (até out/2026); fica para ler envios antigos. */
 export const ETAPAS = [
   { value: "inicial", label: "Inicial" },
@@ -116,6 +130,14 @@ export interface RespostasContato {
   perfil?: string;
   /** Proprietário: tem arquiteto ou profissional acompanhando (ACOMPANHA). */
   acompanha?: string;
+  /** Arquiteto: tem projeto agora (PROJETO_ARQ). */
+  projeto?: string;
+  /** Arquiteto: nome do escritório. */
+  escritorio?: string;
+  /** ORIGEM_EMAIL: veio do botão do e-mail aos arquitetos. */
+  origem?: string;
+  /** E-mail de quem clicou no e-mail (lido do link assinado). */
+  email?: string;
   /** O que o cliente mais valoriza num revestimento (VALORIZA). */
   valoriza?: string;
   /** O que trouxe o cliente (valores de ESPERA, até MAX_ESPERA). */
@@ -138,13 +160,13 @@ export interface RespostasContato {
   cupom?: string;
 }
 
-export type CampoObrigatorio = "conhece" | "perfil" | "acompanha" | "valoriza" | "prazo" | "cidade";
+export type CampoObrigatorio = "conhece" | "perfil" | "acompanha" | "valoriza" | "prazo" | "projeto" | "cidade" | "nome";
 
 /**
  * Perguntas que entraram depois (conhece em out/2026, arquiteto em dez/2026).
  * O formulário exige; o servidor aceita sem elas, para não perder o envio de uma aba aberta antes da troca.
  */
-export const CAMPOS_NOVOS: readonly CampoObrigatorio[] = ["conhece", "acompanha"];
+export const CAMPOS_NOVOS: readonly CampoObrigatorio[] = ["conhece", "acompanha", "projeto", "nome"];
 
 /** (92) 9 0000-0000 — só formata o que foi digitado, nunca bloqueia. */
 export function mascaraWhatsapp(raw: string): string {
@@ -168,6 +190,16 @@ export function whatsappValido(v?: string): boolean {
  */
 export function pendenciasContato(r: RespostasContato): CampoObrigatorio[] {
   const faltam: CampoObrigatorio[] = [];
+  // Arquiteto: projeto agora e o nome; quem veio do e-mail não responde
+  // "conhece" nem cidade.
+  if (r.perfil === "arquiteto") {
+    const doEmail = r.origem === ORIGEM_EMAIL;
+    if (!doEmail && !r.conhece) faltam.push("conhece");
+    if (!r.projeto) faltam.push("projeto");
+    if (!doEmail && (!r.cidade || (r.cidade === "outra" && !r.cidadeOutra?.trim()))) faltam.push("cidade");
+    if (!r.nome?.trim()) faltam.push("nome");
+    return faltam;
+  }
   if (!r.conhece) faltam.push("conhece");
   if (!r.perfil) faltam.push("perfil");
   if (r.perfil === "proprietario" && !r.acompanha) faltam.push("acompanha");
@@ -230,6 +262,8 @@ export function areaTexto(r: RespostasContato): string {
  * vazia ou "não informado" para o consultor decifrar.
  */
 export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato): string {
+  if (r.perfil === "arquiteto" && r.origem === ORIGEM_EMAIL) return mensagemAmostras(produtos, r);
+  const arq = r.perfil === "arquiteto";
   const itens = produtos.map(nomeProduto).filter(Boolean);
   const linhas: string[] = [];
 
@@ -244,15 +278,20 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
   const dados: string[] = [];
   const nome = r.nome?.trim();
   if (nome) dados.push(`• Nome: ${nome}`);
+  const escritorio = arq ? r.escritorio?.trim() : "";
+  if (escritorio) dados.push(`• Escritório: ${escritorio}`);
   const perfil = r.perfil === "arquiteto" ? "Arquiteto(a)" : r.perfil === "proprietario" ? "Proprietário(a)" : "";
   if (perfil) dados.push(`• Perfil: ${perfil}`);
   const acompanha = r.perfil === "proprietario" ? rotulo(ACOMPANHA, r.acompanha) : "";
   if (acompanha) dados.push(`• Arquiteto ou profissional: ${acompanha}`);
   const conhece = r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "";
   if (conhece) dados.push(`• Já conheço o Painel Flexível em Fibra de Bambu: ${conhece}`);
-  const valoriza = rotuloValoriza(r.valoriza);
+  const projeto = arq ? rotulo(PROJETO_ARQ, r.projeto) : "";
+  if (projeto) dados.push(`• Projeto agora: ${projeto}`);
+  // O que valoriza e quando são perguntas de cliente final.
+  const valoriza = arq ? "" : rotuloValoriza(r.valoriza);
   if (valoriza) dados.push(`• O que mais valorizo: ${valoriza}`);
-  const prazo = rotulo(PRAZOS, r.prazo);
+  const prazo = arq ? "" : rotulo(PRAZOS, r.prazo);
   if (prazo) dados.push(`• Quando: ${prazo}`);
   const etapa = rotulo(ETAPAS, r.etapa);
   if (etapa) dados.push(`• Estágio da obra: ${etapa}`);
@@ -265,6 +304,29 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
   if (cupom) dados.push(`• Indicação de parceiro: cupom ${cupom}`);
 
   if (dados.length) linhas.push("", "*Sobre o projeto*", ...dados);
+  return linhas.join("\n");
+}
+
+/**
+ * Mensagem de quem tocou em "Receber as amostras" no e-mail: o pedido vem
+ * primeiro, depois os modelos (ou o mostruário) e o que ajuda a Ste.
+ */
+function mensagemAmostras(produtos: ProdutoContato[], r: RespostasContato): string {
+  const nome = r.nome?.trim();
+  const itens = produtos.map(nomeProduto).filter(Boolean);
+  const linhas = [`Olá! ${nome ? `Aqui é ${nome}. ` : ""}Recebi o e-mail da Orbital e quero receber as amostras no meu escritório.`];
+  if (itens.length) linhas.push("", itens.length === 1 ? "Quero ver este modelo:" : "Quero ver estes modelos:", ...itens.map((i) => `• *${i}*`));
+  else linhas.push("", "Pode trazer o mostruário.");
+  const dados: string[] = [];
+  const escritorio = r.escritorio?.trim();
+  if (escritorio) dados.push(`• Escritório: ${escritorio}`);
+  const email = r.email?.trim();
+  if (email) dados.push(`• E-mail: ${email}`);
+  const projeto = rotulo(PROJETO_ARQ, r.projeto);
+  if (projeto) dados.push(`• Projeto agora: ${projeto}`);
+  const cupom = r.cupom?.trim();
+  if (cupom) dados.push(`• Indicação de parceiro: cupom ${cupom}`);
+  if (dados.length) linhas.push("", "*Sobre mim*", ...dados);
   return linhas.join("\n");
 }
 

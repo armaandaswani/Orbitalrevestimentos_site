@@ -305,6 +305,8 @@ export interface LinksPessoa {
   sair: string;
   utilSim: string;
   utilNao: string;
+  /** "a=…&k=…" (paramsAmostras): entra nos links do pré-contato (/?contato). */
+  amostras?: string;
 }
 
 /** Troca os marcadores por pessoa. */
@@ -313,5 +315,10 @@ export function personaliza(modelo: string, nome: string | null | undefined, lin
     .replaceAll("{{SAUDACAO}}", escapa(saudacao(nome)))
     .replaceAll("{{SAIR_URL}}", links.sair)
     .replaceAll("{{UTIL_SIM}}", links.utilSim)
-    .replaceAll("{{UTIL_NAO}}", links.utilNao);
+    .replaceAll("{{UTIL_NAO}}", links.utilNao)
+    // "Receber as amostras" / "Agendar a visita": o site já sabe quem clicou.
+    // Vale também para o HTML já congelado na fila (o link é o de linkComUtm).
+    .replace(/\/\?contato(&(?:amp;)?)utm_source=email/g, (_m, sep: string) =>
+      links.amostras ? `/?contato${sep}${links.amostras.replace(/&/g, sep)}${sep}utm_source=email` : `/?contato${sep}utm_source=email`,
+    );
 }

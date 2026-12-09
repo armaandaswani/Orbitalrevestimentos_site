@@ -10,7 +10,7 @@ import { JORNADA } from "./jornada.ts";
 import { renderEmail, renderTexto, personaliza, SITE, assuntoDe } from "./render.ts";
 import { agendaFluxo, dataCurta, nomeDoMes, diaSemEnvio, cabeAntesDoRecesso, PRIMEIRO_DIA_DE_ENVIO } from "./calendario.ts";
 import { juntaDestinatarios, type Contato } from "./destinatarios.ts";
-import { linkSair, linksUtil } from "./links.ts";
+import { linkSair, linksUtil, paramsAmostras } from "./links.ts";
 import { cotaDoDia, itemDaVez } from "./cota.ts";
 import { janelaDoMes, mensaisParaPular } from "./mensais.ts";
 import type { Enviador } from "./brevo.ts";
@@ -371,7 +371,7 @@ async function enviarItem(db: SupabaseClient, enviar: Enviador, segredo: string,
     const resultados = await Promise.all(
       lote.map((c) => {
         const sair = linkSair(segredo, c.email);
-        const links = { sair, ...linksUtil(segredo, it.id, c.email) };
+        const links = { sair, ...linksUtil(segredo, it.id, c.email), amostras: paramsAmostras(segredo, c.email) };
         return enviar({
           from: REMETENTE,
           to: c.email,

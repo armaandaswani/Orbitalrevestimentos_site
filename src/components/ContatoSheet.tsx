@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ACOMPANHA, CIDADES, CONHECE, EVENTO_CONTATO, PERFIS, PRAZOS, VALORIZA,
+  ACOMPANHA, CIDADES, CONHECE, ESCRITORIO_MAX, EVENTO_CONTATO, ORIGEM_EMAIL, PERFIS, PRAZOS, PROJETO_ARQ, VALORIZA,
   areaTexto, linkWhatsappContato, pendenciasContato,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
@@ -24,6 +24,13 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  * medidas → cidade → enviar. Medidas e nome são opcionais. O WhatsApp do
  * cliente não é pedido: a conversa já traz o número.
  *
+ * Arquiteto (dono, 09/12/2026): depois de "Sou arquiteto" vem "Tem um projeto
+ * agora?" no lugar do que valoriza, quando e medidas, e o nome é pedido no
+ * fim. Quem toca em "Receber as amostras" no e-mail aos arquitetos
+ * (?contato&utm_medium=arquitetos, com a=…&k=… assinados) vê só três telas:
+ * modelos (pode pular: a gente leva o mostruário), projeto agora e o resumo
+ * com o nome já preenchido.
+ *
  * Layout: no celular, tela cheia (100dvh, a área visível, com o branco
  * seguindo por baixo das barras do navegador até 100lvh, para a página de
  * trás nunca aparecer sob a barra translúcida do Safari); no computador,
@@ -34,7 +41,7 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  * prefers-reduced-motion.
  */
 
-type Passo = "modelo" | "conhece" | "explica" | "perfil" | "acompanha" | "valoriza" | "prazo" | "medidas" | "cidade" | "fim";
+type Passo = "modelo" | "conhece" | "explica" | "perfil" | "acompanha" | "projeto" | "valoriza" | "prazo" | "medidas" | "cidade" | "fim";
 type Opcao = { readonly value: string; readonly label: string };
 
 interface ModeloCatalogo {
@@ -62,7 +69,7 @@ const LINHAS: { key: string; desc: string }[] = [
 const MAX_MODELOS = 3;
 
 /** Passos de escolha única: tocar na opção já segue para o próximo. */
-const AUTOMATICOS: readonly Passo[] = ["conhece", "perfil", "acompanha", "valoriza", "prazo"];
+const AUTOMATICOS: readonly Passo[] = ["conhece", "perfil", "acompanha", "projeto", "valoriza", "prazo"];
 
 // Catálogo do pré-contato: as mesmas rotas públicas (e em cache) do site.
 let catalogoPromise: Promise<Catalogo> | null = null;
@@ -101,10 +108,12 @@ function carregarCatalogo(): Promise<Catalogo> {
 function ehObrigatorioOk(p: Passo, r: RespostasContato, produtos: ProdutoContato[], semCatalogo: boolean): boolean {
   switch (p) {
     // Sem fotos (catálogo não carregou), segue sem modelo: o consultor mostra.
-    case "modelo": return produtos.length > 0 || semCatalogo;
+    // Arquiteto pode pular: o consultor leva o mostruário.
+    case "modelo": return produtos.length > 0 || semCatalogo || r.perfil === "arquiteto";
     case "conhece": return !!r.conhece;
     case "perfil": return !!r.perfil;
     case "acompanha": return !!r.acompanha;
+    case "projeto": return !!r.projeto;
     case "valoriza": return !!r.valoriza;
     case "prazo": return !!r.prazo;
     case "cidade": return !!r.cidade && (r.cidade !== "outra" || !!r.cidadeOutra?.trim());
@@ -254,6 +263,10 @@ export default function ContatoSheet() {
   const [fixo, setFixo] = useState(false);
   const [produtos, setProdutos] = useState<ProdutoContato[]>([]);
   const [r, setR] = useState<RespostasContato>({});
+  // Veio do botão do e-mail aos arquitetos (campanha e o link assinado).
+  const [doEmail, setDoEmail] = useState<{ campanha: string; a?: string; k?: string } | null>(null);
+  const [erroNome, setErroNome] = useState(false);
+  const nomeRef = useRef<HTMLInputElement | null>(null);
   const [i, setI] = useState(0);
   // Direção da última troca de pergunta (a nova entra pelo lado certo).
   const [dir, setDir] = useState<1 | -1>(1);
@@ -271,15 +284,19 @@ export default function ContatoSheet() {
   const cidadeOutraRef = useRef<HTMLInputElement | null>(null);
 
   const passos = useMemo<Passo[]>(
-    () => [
-      ...(fixo ? [] : (["modelo"] as Passo[])),
-      "conhece",
-      ...(r.conhece === "nao" ? (["explica"] as Passo[]) : []),
-      "perfil",
-      ...(r.perfil === "proprietario" ? (["acompanha"] as Passo[]) : []),
-      "valoriza", "prazo", "medidas", "cidade", "fim",
-    ],
-    [fixo, r.conhece, r.perfil],
+    () =>
+      doEmail
+        ? [...(fixo ? [] : (["modelo"] as Passo[])), "projeto", "fim"]
+        : [
+            ...(fixo ? [] : (["modelo"] as Passo[])),
+            "conhece",
+            ...(r.conhece === "nao" ? (["explica"] as Passo[]) : []),
+            "perfil",
+            ...(r.perfil === "proprietario" ? (["acompanha"] as Passo[]) : []),
+            ...(r.perfil === "arquiteto" ? (["projeto"] as Passo[]) : (["valoriza", "prazo", "medidas"] as Passo[])),
+            "cidade", "fim",
+          ],
+    [doEmail, fixo, r.conhece, r.perfil],
   );
   const passo = passos[Math.min(i, passos.length - 1)];
 
@@ -290,6 +307,8 @@ export default function ContatoSheet() {
       setProdutos(lista);
       setFixo(lista.length > 0);
       setR(detail?.inicial ?? {});
+      setDoEmail(null);
+      setErroNome(false);
       setI(0);
       setDir(1);
       setVendo(null);
@@ -303,6 +322,22 @@ export default function ContatoSheet() {
         const code = q.get("produto");
         setProdutos(code ? [{ code }] : []);
         setFixo(!!code);
+        if (q.get("utm_medium") === "arquitetos") {
+          const a = q.get("a") ?? undefined;
+          const k = q.get("k") ?? undefined;
+          setDoEmail({ campanha: (q.get("utm_campaign") ?? "").slice(0, 60), a, k });
+          setR({ perfil: "arquiteto", origem: ORIGEM_EMAIL });
+          // Link assinado: o nome vem da base e o formulário já chega preenchido.
+          if (a && k) {
+            fetch(`/api/contato/arquiteto?a=${encodeURIComponent(a)}&k=${encodeURIComponent(k)}`)
+              .then((res) => (res.ok ? res.json() : null))
+              .then((d: { email?: string; nome?: string } | null) => {
+                if (!d?.email) return;
+                setR((x) => ({ ...x, email: d.email, nome: x.nome?.trim() ? x.nome : d.nome || x.nome }));
+              })
+              .catch(() => {});
+          }
+        }
         setAberto(true);
       }
     });
@@ -433,7 +468,7 @@ export default function ContatoSheet() {
   }
 
   /** Escolha única: marca e segue sozinha. */
-  function escolher(campo: "conhece" | "perfil" | "acompanha" | "valoriza" | "prazo", v: string) {
+  function escolher(campo: "conhece" | "perfil" | "acompanha" | "projeto" | "valoriza" | "prazo", v: string) {
     setR((x) => ({ ...x, [campo]: v }));
     seguirSozinho();
   }
@@ -465,6 +500,12 @@ export default function ContatoSheet() {
     const faltam = pendenciasContato(r);
     if (faltam.length) {
       e.preventDefault();
+      // O nome fica nesta mesma tela: avisa e põe o cursor no campo.
+      if (faltam[0] === "nome") {
+        setErroNome(true);
+        nomeRef.current?.focus();
+        return;
+      }
       const alvo = passos.indexOf(faltam[0] as Passo);
       if (alvo >= 0) irPara(alvo);
       return;
@@ -478,8 +519,10 @@ export default function ContatoSheet() {
         body: JSON.stringify({
           respostas: { ...r, cupom: lerCupom() ?? undefined },
           produtos: produtosVistos,
-          pagina: window.location.pathname,
+          pagina: doEmail ? `${window.location.pathname} (e-mail: ${doEmail.campanha || "arquitetos"})` : window.location.pathname,
           website: isca,
+          a: doEmail?.a,
+          k: doEmail?.k,
         }),
         keepalive: true,
       }).catch(() => {});
@@ -496,30 +539,39 @@ export default function ContatoSheet() {
 
   // ── Cabeçalho de cada pergunta ────────────────────────────────────────────
   const titulos: Record<Passo, { o?: string; t: string; s?: string }> = {
-    modelo: { t: "Qual revestimento chamou sua atenção?", s: `Escolha até ${MAX_MODELOS}. Toque em ampliar para ver fotos e projetos.` },
+    modelo: doEmail
+      ? { t: "Quais modelos você quer ver?", s: `Escolha até ${MAX_MODELOS}. Se preferir, pode pular: a gente leva o mostruário.` }
+      : { t: "Qual revestimento chamou sua atenção?", s: `Escolha até ${MAX_MODELOS}. Toque em ampliar para ver fotos e projetos.` },
     conhece: { t: "Você já conhece o Painel Flexível em Fibra de Bambu?" },
     explica: { o: "Painel Flexível em Fibra de Bambu (PFB)", t: "Pensado para o clima de Manaus" },
     perfil: { t: "Para quem é o projeto?" },
     valoriza: { t: "O que você mais valoriza em um revestimento?" },
     acompanha: { t: "Tem arquiteto ou profissional te acompanhando?", s: "Assim a gente já te mostra o melhor caminho 😊" },
+    projeto: { t: "Tem um projeto agora?", s: "Assim o consultor já chega preparado 😊" },
     prazo: { t: "Quando pretende realizar seu projeto?" },
     medidas: { t: "Qual o tamanho da área?", s: "Se souber, ajuda o consultor a calcular as placas. Pode pular." },
     cidade: { t: "Em qual cidade é a obra?" },
-    fim: { t: "Tudo pronto. Vamos conversar?", s: "Suas respostas vão junto na mensagem, e o consultor já começa daqui." },
+    fim: doEmail
+      ? { t: "Tudo pronto. Vamos combinar a visita?", s: "O consultor recebe o seu pedido e combina com você o melhor horário para levar as amostras." }
+      : { t: "Tudo pronto. Vamos conversar?", s: "Suas respostas vão junto na mensagem, e o consultor já começa daqui." },
   };
 
-  const resumo: { rotulo: string; valor: string; passo: Passo }[] = [
+  const resumoTodo: { rotulo: string; valor: string; passo: Passo }[] = [
     ...(produtosVistos.length || !fixo
-      ? [{ rotulo: produtosVistos.length > 1 ? "Revestimentos" : "Revestimento", valor: produtosVistos.length ? produtosVistos.map((p) => (p.name && p.code ? `${p.name} (${p.code})` : p.name || p.code || "")).join("\n") : "Vou escolher com o consultor", passo: "modelo" as Passo }]
+      ? [{ rotulo: produtosVistos.length > 1 ? "Revestimentos" : "Revestimento", valor: produtosVistos.length ? produtosVistos.map((p) => (p.name && p.code ? `${p.name} (${p.code})` : p.name || p.code || "")).join("\n") : doEmail ? "Quero ver o mostruário" : "Vou escolher com o consultor", passo: "modelo" as Passo }]
       : []),
     { rotulo: "Já conhecia o PFB", valor: r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "", passo: "conhece" },
     { rotulo: "Perfil", valor: rotulo(PERFIS, r.perfil), passo: "perfil" },
     ...(r.perfil === "proprietario" ? [{ rotulo: "Arquiteto ou profissional", valor: rotulo(ACOMPANHA, r.acompanha), passo: "acompanha" as Passo }] : []),
+    { rotulo: "Projeto agora", valor: rotulo(PROJETO_ARQ, r.projeto), passo: "projeto" },
     { rotulo: "O que mais valoriza", valor: rotulo(VALORIZA, r.valoriza), passo: "valoriza" },
     { rotulo: "Quando", valor: rotulo(PRAZOS, r.prazo), passo: "prazo" },
     ...(area || r.areasDetalhe?.length ? [{ rotulo: "Área", valor: [area, ...(r.areasDetalhe ?? [])].filter(Boolean).join("\n"), passo: "medidas" as Passo }] : []),
     { rotulo: "Cidade", valor: cidadeTxt ?? "", passo: "cidade" },
   ];
+
+  // Só o que este caminho perguntou (o arquiteto não responde o que valoriza, por exemplo).
+  const resumo = resumoTodo.filter((it) => it.passo === "modelo" || passos.includes(it.passo));
 
   const principal = produtosVistos[0];
   // Barra de ação só quando tem o que fazer: escolha única segue sozinha.
@@ -751,6 +803,9 @@ export default function ContatoSheet() {
                 <Opcoes rotulo={titulos.valoriza.t} opcoes={VALORIZA} valor={r.valoriza} onPick={(v) => escolher("valoriza", v)} />
               )}
 
+              {passo === "projeto" && (
+                <Opcoes rotulo={titulos.projeto.t} opcoes={PROJETO_ARQ} valor={r.projeto} onPick={(v) => escolher("projeto", v)} />
+              )}
               {passo === "acompanha" && (
                 <Opcoes rotulo={titulos.acompanha.t} opcoes={ACOMPANHA} valor={r.acompanha} onPick={(v) => escolher("acompanha", v)} />
               )}
@@ -825,17 +880,42 @@ export default function ContatoSheet() {
               {passo === "fim" && (
                 <div>
                   <label className="block">
-                    <span className="block text-[14px] text-[#43474e] mb-2">Como podemos te chamar? (opcional)</span>
+                    <span className="block text-[14px] text-[#43474e] mb-2">{r.perfil === "arquiteto" ? "Seu nome" : "Como podemos te chamar? (opcional)"}</span>
                     <input
+                      ref={nomeRef}
                       name="name"
                       value={r.nome ?? ""}
-                      onChange={(e) => setR((x) => ({ ...x, nome: e.target.value.slice(0, 80) }))}
+                      onChange={(e) => {
+                        setErroNome(false);
+                        setR((x) => ({ ...x, nome: e.target.value.slice(0, 80) }));
+                      }}
                       autoComplete="name"
-                      enterKeyHint="done"
+                      enterKeyHint={r.perfil === "arquiteto" ? "next" : "done"}
                       placeholder="Seu nome…"
-                      className={`${campoCls} h-14`}
+                      aria-invalid={erroNome || undefined}
+                      aria-describedby={erroNome ? "erro-nome" : undefined}
+                      className={`${campoCls} h-14 ${erroNome ? "border-[#b3261e]" : ""}`}
                     />
+                    {erroNome && (
+                      <span id="erro-nome" role="alert" className="block mt-2 text-[14px] text-[#b3261e]">
+                        Escreve seu nome pra gente te chamar certinho 😊
+                      </span>
+                    )}
                   </label>
+                  {r.perfil === "arquiteto" && (
+                    <label className="block mt-4">
+                      <span className="block text-[14px] text-[#43474e] mb-2">Escritório</span>
+                      <input
+                        name="organization"
+                        value={r.escritorio ?? ""}
+                        onChange={(e) => setR((x) => ({ ...x, escritorio: e.target.value.slice(0, ESCRITORIO_MAX) }))}
+                        autoComplete="organization"
+                        enterKeyHint="done"
+                        placeholder="Nome do escritório…"
+                        className={`${campoCls} h-14`}
+                      />
+                    </label>
+                  )}
 
                   <dl className="mt-6 bg-[#F6F5F2] px-5 py-1">
                     {resumo.map((it, k) => (
@@ -892,6 +972,11 @@ export default function ContatoSheet() {
                     sai do fluxo, senão o gap de 16 px empurra o botão para fora da tela. */}
                 <div className={`min-w-0 text-[14px] text-[#43474e] ${passo === "explica" ? "hidden" : ""}`} aria-live="polite">
                   {contagem}
+                  {passo === "modelo" && r.perfil === "arquiteto" && !produtos.length && (
+                    <button type="button" onClick={avancar} className={linkCls}>
+                      Pular
+                    </button>
+                  )}
                   {passo === "medidas" && !r.largura && !r.altura && (
                     <button type="button" onClick={avancar} className={linkCls}>
                       Pular

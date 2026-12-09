@@ -74,7 +74,7 @@ const PFB = "<strong>Painel Flexível em Fibra de Bambu (PFB)</strong>";
 
 export const NOTA_TEMPO = "*É uma média e varia de projeto para projeto.";
 
-/** Abre o pré-contato do site (perfil "Sou arquiteto"), que leva à Ste com tudo anotado. */
+/** Abre o pré-contato do arquiteto: com utm_medium=arquitetos são 3 telas (modelos, projeto, visita), com o nome já preenchido pela assinatura a/k que o envio põe no link. */
 const VISITA = "/?contato";
 const CATALOGO = "/catalogo/prime";
 const AMOSTRAS = { texto: "Ou receba as amostras no escritório", caminho: VISITA };
