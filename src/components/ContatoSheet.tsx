@@ -4,7 +4,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ACOMPANHA, CIDADES, CONHECE, ESCRITORIO_MAX, EVENTO_CONTATO, ORIGEM_EMAIL, PERFIS, PRAZOS, PROJETO_ARQ, VALORIZA,
-  areaTexto, linkWhatsappContato, pendenciasContato,
+  VISITA_DIAS, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO,
+  areaTexto, linkWhatsappContato, pendenciasContato, visitaTexto,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
 import { modelosDoProjeto } from "@/lib/projeto-modelos";
@@ -27,9 +28,10 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  * Arquiteto (dono, 09/12/2026): depois de "Sou arquiteto" vem "Tem um projeto
  * agora?" no lugar do que valoriza, quando e medidas, e o nome é pedido no
  * fim. Quem toca em "Receber as amostras" no e-mail aos arquitetos
- * (?contato&utm_medium=arquitetos, com a=…&k=… assinados) vê só três telas:
- * modelos (pode pular: a gente leva o mostruário), projeto agora e o resumo
- * com o nome já preenchido.
+ * (?contato&utm_medium=arquitetos, com a=…&k=… assinados) vê só quatro telas:
+ * modelos (pode pular: a gente leva o mostruário), projeto agora, onde e
+ * quando prefere a visita (tudo opcional, começa em "No meu escritório") e o
+ * resumo com o nome já preenchido.
  *
  * Layout: no celular, tela cheia (100dvh, a área visível, com o branco
  * seguindo por baixo das barras do navegador até 100lvh, para a página de
@@ -41,7 +43,7 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  * prefers-reduced-motion.
  */
 
-type Passo = "modelo" | "conhece" | "explica" | "perfil" | "acompanha" | "projeto" | "valoriza" | "prazo" | "medidas" | "cidade" | "fim";
+type Passo = "modelo" | "conhece" | "explica" | "perfil" | "acompanha" | "projeto" | "visita" | "valoriza" | "prazo" | "medidas" | "cidade" | "fim";
 type Opcao = { readonly value: string; readonly label: string };
 
 interface ModeloCatalogo {
@@ -282,11 +284,12 @@ export default function ContatoSheet() {
   const tituloRef = useRef<HTMLHeadingElement | null>(null);
   const avancoRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cidadeOutraRef = useRef<HTMLInputElement | null>(null);
+  const localOutroRef = useRef<HTMLInputElement | null>(null);
 
   const passos = useMemo<Passo[]>(
     () =>
       doEmail
-        ? [...(fixo ? [] : (["modelo"] as Passo[])), "projeto", "fim"]
+        ? [...(fixo ? [] : (["modelo"] as Passo[])), "projeto", "visita", "fim"]
         : [
             ...(fixo ? [] : (["modelo"] as Passo[])),
             "conhece",
@@ -326,7 +329,7 @@ export default function ContatoSheet() {
           const a = q.get("a") ?? undefined;
           const k = q.get("k") ?? undefined;
           setDoEmail({ campanha: (q.get("utm_campaign") ?? "").slice(0, 60), a, k });
-          setR({ perfil: "arquiteto", origem: ORIGEM_EMAIL });
+          setR({ perfil: "arquiteto", origem: ORIGEM_EMAIL, visitaLocal: "escritorio" });
           // Link assinado: o nome vem da base e o formulário já chega preenchido.
           if (a && k) {
             fetch(`/api/contato/arquiteto?a=${encodeURIComponent(a)}&k=${encodeURIComponent(k)}`)
@@ -534,6 +537,29 @@ export default function ContatoSheet() {
   const medida = (v: string) => v.replace(/[^\d.,]/g, "").slice(0, 6);
   const rotulo = (lista: readonly Opcao[], v?: string) => lista.find((o) => o.value === v)?.label ?? "";
   const cidadeTxt = r.cidade === "outra" ? r.cidadeOutra?.trim() : rotulo(CIDADES, r.cidade);
+  // Resumo da visita: "No meu escritório / Terça ou quinta / De manhã".
+  const maiuscula = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+  const visita = visitaTexto(r);
+  const visitaResumo = [
+    visita.outro ? `Em outro local: ${visita.local}` : rotulo(VISITA_LOCAL, r.visitaLocal),
+    maiuscula(visita.dias),
+    maiuscula(visita.periodo),
+  ].filter(Boolean).join("\n") || "Sem preferência";
+  function alternarDia(d: string) {
+    setR((x) => {
+      const dias = x.visitaDias ?? [];
+      return { ...x, visitaDias: dias.includes(d) ? dias.filter((v) => v !== d) : [...dias, d] };
+    });
+  }
+  function escolherLocal(v: string) {
+    setR((x) => ({ ...x, visitaLocal: v }));
+    if (v === "outro") {
+      requestAnimationFrame(() => {
+        localOutroRef.current?.focus({ preventScroll: true });
+        localOutroRef.current?.scrollIntoView({ block: "nearest" });
+      });
+    }
+  }
   const modeloVisto = vendo && catalogo?.modelos.find((m) => m.code === vendo.code);
   const projetosDe = (code: string) => catalogo?.projetos.filter((p) => p.codigos.includes(code)) ?? [];
 
@@ -548,11 +574,12 @@ export default function ContatoSheet() {
     valoriza: { t: "O que você mais valoriza em um revestimento?" },
     acompanha: { t: "Tem arquiteto ou profissional te acompanhando?", s: "Assim a gente já te mostra o melhor caminho 😊" },
     projeto: { t: "Tem um projeto agora?", s: "Assim o consultor já chega preparado 😊" },
+    visita: { t: "Onde e quando fica melhor para você?", s: "É só uma preferência: o consultor confirma o dia com você 😊" },
     prazo: { t: "Quando pretende realizar seu projeto?" },
     medidas: { t: "Qual o tamanho da área?", s: "Se souber, ajuda o consultor a calcular as placas. Pode pular." },
     cidade: { t: "Em qual cidade é a obra?" },
     fim: doEmail
-      ? { t: "Tudo pronto. Vamos combinar a visita?", s: "O consultor recebe o seu pedido e combina com você o melhor horário para levar as amostras." }
+      ? { t: "Tudo pronto. Vamos combinar a visita?", s: "O consultor recebe o seu pedido e confirma com você o dia de levar as amostras." }
       : { t: "Tudo pronto. Vamos conversar?", s: "Suas respostas vão junto na mensagem, e o consultor já começa daqui." },
   };
 
@@ -564,6 +591,7 @@ export default function ContatoSheet() {
     { rotulo: "Perfil", valor: rotulo(PERFIS, r.perfil), passo: "perfil" },
     ...(r.perfil === "proprietario" ? [{ rotulo: "Arquiteto ou profissional", valor: rotulo(ACOMPANHA, r.acompanha), passo: "acompanha" as Passo }] : []),
     { rotulo: "Projeto agora", valor: rotulo(PROJETO_ARQ, r.projeto), passo: "projeto" },
+    { rotulo: "Visita", valor: visitaResumo, passo: "visita" },
     { rotulo: "O que mais valoriza", valor: rotulo(VALORIZA, r.valoriza), passo: "valoriza" },
     { rotulo: "Quando", valor: rotulo(PRAZOS, r.prazo), passo: "prazo" },
     ...(area || r.areasDetalhe?.length ? [{ rotulo: "Área", valor: [area, ...(r.areasDetalhe ?? [])].filter(Boolean).join("\n"), passo: "medidas" as Passo }] : []),
@@ -805,6 +833,79 @@ export default function ContatoSheet() {
 
               {passo === "projeto" && (
                 <Opcoes rotulo={titulos.projeto.t} opcoes={PROJETO_ARQ} valor={r.projeto} onPick={(v) => escolher("projeto", v)} />
+              )}
+
+              {/* Visita (dono, 09/12/2026): onde, dias e período. Tudo opcional:
+                  o local começa no escritório; dia e período tocam de novo para desmarcar. */}
+              {passo === "visita" && (
+                <div data-pc="visita">
+                  <div role="radiogroup" aria-label="Onde" className="space-y-3">
+                    {VISITA_LOCAL.map((o, k) => (
+                      <OpcaoCard key={o.value} k={k} label={o.label} ativo={r.visitaLocal === o.value} onClick={() => escolherLocal(o.value)} />
+                    ))}
+                  </div>
+                  {r.visitaLocal === "outro" && (
+                    <label className="pc-surge-curto block mt-4">
+                      <span className="block text-[14px] text-[#43474e] mb-2">Onde fica?</span>
+                      <input
+                        ref={localOutroRef}
+                        name="local"
+                        value={r.visitaLocalDetalhe ?? ""}
+                        onChange={(e) => setR((x) => ({ ...x, visitaLocalDetalhe: e.target.value.slice(0, VISITA_LOCAL_MAX) }))}
+                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); avancar(); } }}
+                        enterKeyHint="next"
+                        autoComplete="off"
+                        placeholder="Ex.: na obra, no Adrianópolis…"
+                        className={`${campoCls} h-14`}
+                      />
+                    </label>
+                  )}
+
+                  <p className="pc-item mt-7 mb-3 text-[15px] font-medium text-[#0B1F45]" style={cascata(2)}>
+                    Melhores dias <span className="font-normal text-[#43474e]">(pode marcar mais de um)</span>
+                  </p>
+                  <div role="group" aria-label="Melhores dias" className="pc-item grid grid-cols-5 gap-2" style={cascata(3)}>
+                    {VISITA_DIAS.map((d) => {
+                      const ativo = !!r.visitaDias?.includes(d.value);
+                      return (
+                        <button
+                          key={d.value}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={ativo}
+                          aria-label={d.nome}
+                          onClick={() => alternarDia(d.value)}
+                          className={`min-h-[52px] border text-[16px] font-medium transition-[border-color,background-color,color,transform] duration-150 motion-safe:active:scale-[0.97] ${foco} ${
+                            ativo ? "border-[#0B1F45] bg-[#0B1F45] text-white" : "border-[#d9dce1] bg-white text-[#0B1F45] hover:border-[#0B1F45]"
+                          }`}
+                        >
+                          {d.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <p className="pc-item mt-7 mb-3 text-[15px] font-medium text-[#0B1F45]" style={cascata(4)}>Período</p>
+                  <div role="radiogroup" aria-label="Período" className="pc-item grid grid-cols-2 gap-2" style={cascata(5)}>
+                    {VISITA_PERIODO.map((p) => {
+                      const ativo = r.visitaPeriodo === p.value;
+                      return (
+                        <button
+                          key={p.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={ativo}
+                          onClick={() => setR((x) => ({ ...x, visitaPeriodo: ativo ? undefined : p.value }))}
+                          className={`min-h-[52px] border text-[16px] font-medium transition-[border-color,background-color,color,transform] duration-150 motion-safe:active:scale-[0.97] ${foco} ${
+                            ativo ? "border-[#0B1F45] bg-[#0B1F45] text-white" : "border-[#d9dce1] bg-white text-[#0B1F45] hover:border-[#0B1F45]"
+                          }`}
+                        >
+                          {p.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               )}
               {passo === "acompanha" && (
                 <Opcoes rotulo={titulos.acompanha.t} opcoes={ACOMPANHA} valor={r.acompanha} onPick={(v) => escolher("acompanha", v)} />

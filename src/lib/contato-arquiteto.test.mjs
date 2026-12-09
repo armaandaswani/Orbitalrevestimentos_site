@@ -3,7 +3,7 @@
 // "Tem um projeto agora?"; o arquiteto do site pula o que é de cliente final.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ORIGEM_EMAIL, PROJETO_ARQ, mensagemContato, pendenciasContato } from "./contato.ts";
+import { ORIGEM_EMAIL, PROJETO_ARQ, VISITA_DIAS, VISITA_LOCAL, VISITA_PERIODO, mensagemContato, pendenciasContato, visitaLinha, visitaTexto } from "./contato.ts";
 import { personaliza } from "./emails-arquitetos/render.ts";
 import { paramsAmostras, confere, deB64url } from "./emails-arquitetos/links.ts";
 
@@ -43,6 +43,55 @@ test("arquiteto do site: sem o que valoriza e sem quando, com projeto e escritó
   assert.match(msg, /• Nome: Ana\n• Escritório: Studio\n• Perfil: Arquiteto\(a\)/);
   assert.match(msg, /• Projeto agora: Para os próximos projetos/);
   assert.doesNotMatch(msg, /valorizo|Quando:/);
+});
+
+// Visita (dono, 09/12/2026): uma tela com onde, dias e período, tudo opcional.
+test("visita: opções de local, dias úteis e período", () => {
+  assert.deepEqual(VISITA_LOCAL.map((o) => o.label), ["No meu escritório", "Em outro local"]);
+  assert.deepEqual(VISITA_DIAS.map((o) => o.label), ["Seg", "Ter", "Qua", "Qui", "Sex"]);
+  assert.deepEqual(VISITA_PERIODO.map((o) => o.label), ["Manhã", "Tarde"]);
+});
+
+test("visita: nada é obrigatório", () => {
+  assert.deepEqual(pendenciasContato({ ...doEmail, projeto: "proximos", nome: "Ana" }), []);
+});
+
+test("visita: dias na ordem da semana, com 'ou' no fim", () => {
+  assert.equal(visitaTexto({ visitaDias: ["qui", "ter"] }).dias, "terça ou quinta");
+  assert.equal(visitaTexto({ visitaDias: ["sex", "seg", "qua"] }).dias, "segunda, quarta ou sexta");
+  assert.equal(visitaTexto({ visitaDias: ["xyz"] }).dias, "");
+  assert.equal(visitaTexto({ visitaPeriodo: "manha" }).periodo, "de manhã");
+  assert.equal(visitaTexto({ visitaPeriodo: "tarde" }).periodo, "à tarde");
+});
+
+test("mensagem: no escritório, com dias e período", () => {
+  const msg = mensagemContato([], { ...doEmail, nome: "Ana", projeto: "proximos", visitaLocal: "escritorio", visitaDias: ["ter", "qui"], visitaPeriodo: "manha" });
+  assert.match(msg, /quero receber as amostras no meu escritório\./);
+  assert.match(msg, /\*Para a visita\*\n• Melhor dia: terça ou quinta\n• Melhor período: de manhã/);
+  assert.doesNotMatch(msg, /Local:/);
+});
+
+test("mensagem: em outro local, com o lugar que a pessoa escreveu", () => {
+  const msg = mensagemContato([], { ...doEmail, nome: "Ana", projeto: "proximos", visitaLocal: "outro", visitaLocalDetalhe: "  na obra,   no Adrianópolis " });
+  assert.match(msg, /^Olá! Aqui é Ana\. Recebi o e-mail da Orbital e quero ver as amostras\./);
+  assert.match(msg, /\*Para a visita\*\n• Local: na obra, no Adrianópolis/);
+  assert.doesNotMatch(msg, /no meu escritório|Melhor dia|Melhor período/);
+});
+
+test("mensagem: outro local sem dizer onde fica a combinar", () => {
+  const msg = mensagemContato([], { ...doEmail, nome: "Ana", projeto: "proximos", visitaLocal: "outro" });
+  assert.match(msg, /• Local: fora do escritório, a combinar/);
+});
+
+test("mensagem: sem preferência, nada de bloco da visita", () => {
+  const msg = mensagemContato([], { ...doEmail, nome: "Ana", projeto: "proximos", visitaLocal: "escritorio" });
+  assert.doesNotMatch(msg, /Para a visita/);
+});
+
+test("visita: uma linha para o banco", () => {
+  assert.equal(visitaLinha({ visitaLocal: "escritorio", visitaDias: ["ter"], visitaPeriodo: "tarde" }), "Visita: no escritório; terça; à tarde");
+  assert.equal(visitaLinha({ visitaLocal: "outro", visitaLocalDetalhe: "na obra" }), "Visita: na obra");
+  assert.equal(visitaLinha({}), "");
 });
 
 test("e-mail: o botão do pré-contato leva a assinatura de quem recebeu", () => {

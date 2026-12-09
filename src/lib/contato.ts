@@ -65,6 +65,51 @@ export const PROJETO_ARQ = [
 export const ORIGEM_EMAIL = "email";
 export const ESCRITORIO_MAX = 80;
 
+/**
+ * Visita das amostras (dono, 09/12/2026): uma tela antes do resumo com onde,
+ * dias e período. Tudo opcional e só preferência: o consultor confirma o dia
+ * (a Ste nunca confirma agenda). Começa em "No meu escritório", que é o que o
+ * botão do e-mail promete.
+ */
+export const VISITA_LOCAL = [
+  { value: "escritorio", label: "No meu escritório" },
+  { value: "outro", label: "Em outro local" },
+] as const;
+export const VISITA_DIAS = [
+  { value: "seg", label: "Seg", nome: "segunda" },
+  { value: "ter", label: "Ter", nome: "terça" },
+  { value: "qua", label: "Qua", nome: "quarta" },
+  { value: "qui", label: "Qui", nome: "quinta" },
+  { value: "sex", label: "Sex", nome: "sexta" },
+] as const;
+export const VISITA_PERIODO = [
+  { value: "manha", label: "Manhã", texto: "de manhã" },
+  { value: "tarde", label: "Tarde", texto: "à tarde" },
+] as const;
+export const VISITA_LOCAL_MAX = 80;
+
+/** "a, b ou c" */
+function listaOu(itens: string[]): string {
+  return itens.length < 2 ? itens.join("") : `${itens.slice(0, -1).join(", ")} ou ${itens[itens.length - 1]}`;
+}
+
+/** A preferência da visita em pedaços de texto; vazio no que não foi escolhido. */
+export function visitaTexto(r: RespostasContato): { outro: boolean; local: string; dias: string; periodo: string } {
+  const outro = r.visitaLocal === "outro";
+  const detalhe = String(r.visitaLocalDetalhe ?? "").replace(/\s+/g, " ").trim().slice(0, VISITA_LOCAL_MAX);
+  const local = outro ? detalhe || "fora do escritório, a combinar" : r.visitaLocal === "escritorio" ? "no escritório" : "";
+  const dias = listaOu(VISITA_DIAS.filter((d) => r.visitaDias?.includes(d.value)).map((d) => d.nome));
+  const periodo = VISITA_PERIODO.find((p) => p.value === r.visitaPeriodo)?.texto ?? "";
+  return { outro, local, dias, periodo };
+}
+
+/** Uma linha para o banco ("Visita: no escritório; terça; à tarde"); vazia sem escolha. */
+export function visitaLinha(r: RespostasContato): string {
+  const v = visitaTexto(r);
+  const partes = [v.local, v.dias, v.periodo].filter(Boolean);
+  return partes.length ? `Visita: ${partes.join("; ")}` : "";
+}
+
 /** Estágio da obra — pergunta antiga (até out/2026); fica para ler envios antigos. */
 export const ETAPAS = [
   { value: "inicial", label: "Inicial" },
@@ -138,6 +183,11 @@ export interface RespostasContato {
   origem?: string;
   /** E-mail de quem clicou no e-mail (lido do link assinado). */
   email?: string;
+  /** Visita das amostras (VISITA_LOCAL, VISITA_DIAS, VISITA_PERIODO): só preferência. */
+  visitaLocal?: string;
+  visitaLocalDetalhe?: string;
+  visitaDias?: string[];
+  visitaPeriodo?: string;
   /** O que o cliente mais valoriza num revestimento (VALORIZA). */
   valoriza?: string;
   /** O que trouxe o cliente (valores de ESPERA, até MAX_ESPERA). */
@@ -314,7 +364,9 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
 function mensagemAmostras(produtos: ProdutoContato[], r: RespostasContato): string {
   const nome = r.nome?.trim();
   const itens = produtos.map(nomeProduto).filter(Boolean);
-  const linhas = [`Olá! ${nome ? `Aqui é ${nome}. ` : ""}Recebi o e-mail da Orbital e quero receber as amostras no meu escritório.`];
+  const visita = visitaTexto(r);
+  const pedido = visita.outro ? "quero ver as amostras." : "quero receber as amostras no meu escritório.";
+  const linhas = [`Olá! ${nome ? `Aqui é ${nome}. ` : ""}Recebi o e-mail da Orbital e ${pedido}`];
   if (itens.length) linhas.push("", itens.length === 1 ? "Quero ver este modelo:" : "Quero ver estes modelos:", ...itens.map((i) => `• *${i}*`));
   else linhas.push("", "Pode trazer o mostruário.");
   const dados: string[] = [];
@@ -327,6 +379,11 @@ function mensagemAmostras(produtos: ProdutoContato[], r: RespostasContato): stri
   const cupom = r.cupom?.trim();
   if (cupom) dados.push(`• Indicação de parceiro: cupom ${cupom}`);
   if (dados.length) linhas.push("", "*Sobre mim*", ...dados);
+  const prefere: string[] = [];
+  if (visita.outro) prefere.push(`• Local: ${visita.local}`);
+  if (visita.dias) prefere.push(`• Melhor dia: ${visita.dias}`);
+  if (visita.periodo) prefere.push(`• Melhor período: ${visita.periodo}`);
+  if (prefere.length) linhas.push("", "*Para a visita*", ...prefere);
   return linhas.join("\n");
 }
 

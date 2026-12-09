@@ -4,7 +4,8 @@ import { isMissingTable } from "@/lib/db-compat";
 import { isMissingColumn } from "@/lib/db-compat";
 import {
   ACOMPANHA, CAMPOS_NOVOS, CIDADES, ESCRITORIO_MAX, ORIGEM_EMAIL, PROJETO_ARQ, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
-  areaTexto, detalheEspera, nomeProduto, numero, pendenciasContato, rotuloValoriza, rotulosEspera,
+  VISITA_DIAS, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO,
+  areaTexto, detalheEspera, nomeProduto, numero, pendenciasContato, rotuloValoriza, rotulosEspera, visitaLinha,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
 import { normalizarCupom } from "@/lib/cupom-indicacao";
@@ -68,6 +69,11 @@ export async function POST(req: NextRequest) {
     cidade: limpo(raw.cidade, 20),
     cidadeOutra: limpo(raw.cidadeOutra, 60),
     areasDetalhe: Array.isArray(raw.areasDetalhe) ? raw.areasDetalhe.map((a) => limpo(a, 80)).filter(Boolean).slice(0, 10) : [],
+    // Visita das amostras: só preferência; valor desconhecido é descartado, não recusa o envio.
+    visitaLocal: VISITA_LOCAL.find((o) => o.value === limpo(raw.visitaLocal, 20))?.value,
+    visitaLocalDetalhe: limpo(raw.visitaLocalDetalhe, VISITA_LOCAL_MAX),
+    visitaDias: Array.isArray(raw.visitaDias) ? VISITA_DIAS.map((d) => d.value).filter((d) => (raw.visitaDias as unknown[]).includes(d)) : [],
+    visitaPeriodo: VISITA_PERIODO.find((o) => o.value === limpo(raw.visitaPeriodo, 10))?.value,
   };
   const cupom = normalizarCupom(raw.cupom);
   // Conhece / espera são exigidos pelo formulário, mas uma aba aberta antes da
@@ -122,6 +128,7 @@ export async function POST(req: NextRequest) {
       cupom ? `Indicação de parceiro: cupom ${cupom}` : "",
       r.perfil === "arquiteto" && r.escritorio ? `Escritório: ${r.escritorio}` : "",
       r.origem === ORIGEM_EMAIL ? `Pediu amostras pelo e-mail${emailArq ? ` (${emailArq})` : ""}` : "",
+      r.origem === ORIGEM_EMAIL ? visitaLinha(r) : "",
     ),
     cidade: cidade || "",
     produtos: produtosTxt || null,
