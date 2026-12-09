@@ -104,7 +104,8 @@ test("formato do dono: PFB por extenso na abertura, manchete de 2 linhas curtas,
     assert.ok((e.blocos ?? []).length <= 4, `${e.slug}: blocos demais`);
     const comIcone = (e.blocos ?? []).filter((b) => b.icone).length;
     assert.ok(comIcone === 0 || comIcone === e.blocos.length, `${e.slug}: ícone em uns blocos e não em outros`);
-    if (e.destaque) assert.ok(e.destaque.numeros.length >= 1 && e.destaque.numeros.length <= 3);
+    // A faixa do layout "dado" tem números de 30 px e cabe 4 em linha a 390 px (placa inteira: altura, largura, espessura e peso, dono 09/12).
+    if (e.destaque) assert.ok(e.destaque.numeros.length >= 1 && e.destaque.numeros.length <= (e.estilo === "dado" ? 4 : 3), `${e.slug}: números demais no destaque`);
     if (/horas\*/.test(textoDe(e))) assert.equal(e.nota, NOTA_TEMPO, `${e.slug}: falta a nota do asterisco`);
   }
 });

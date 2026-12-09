@@ -129,11 +129,12 @@ export const JORNADA: EmailArquiteto[] = [
     destaque: {
       titulo: "Cada placa",
       numeros: [
-        { valor: "11&nbsp;kg", rotulo: "de peso" },
-        { valor: "3,48&nbsp;m²", rotulo: "de área" },
+        { valor: "2,9&nbsp;m", rotulo: "de altura" },
+        { valor: "1,2&nbsp;m", rotulo: "de largura" },
         { valor: "5&nbsp;mm", rotulo: "de espessura" },
+        { valor: "11&nbsp;kg", rotulo: "de peso" },
       ],
-      texto: "Poucas emendas numa parede inteira.",
+      texto: "Cada placa rende 3,48&nbsp;m², com poucas emendas numa parede inteira.",
     },
     convite: {
       titulo: "Leve o Painel para o render.",

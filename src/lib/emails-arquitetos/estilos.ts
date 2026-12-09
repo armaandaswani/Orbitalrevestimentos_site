@@ -32,6 +32,7 @@ const APOIO = "#5E6470";
 const LINHA = "#E3E1DC";
 const FUNDO = "#F6F5F2";
 const AZUL_PALIDO = "#E9EFF9";
+const LINHA_NO_AZUL = "#2A3D66";
 const GEORGIA = "Georgia,'Times New Roman',serif";
 const ARIAL = "Arial,Helvetica,sans-serif";
 
@@ -67,19 +68,21 @@ function convite(p: Pecas, e: EmailArquiteto, fundo = "#ffffff"): string {
 }
 
 /**
- * 2: os números da placa numa faixa clara, em linha e no tamanho de leitura,
+ * 2: os números da placa numa faixa azul, em linha e no tamanho de leitura,
  * e os blocos com ícone (dono, 09/12/2026: números de 64 px empilhados no azul
- * ficaram "grandes e grotescos"; sem ícone o texto vira parede).
+ * ficaram "grandes e grotescos"; sem ícone o texto vira parede). Na 2ª rodada
+ * do mesmo dia o dono pediu a faixa em azul e a placa no tamanho real (altura
+ * e largura), com os m² como rendimento no texto, não como número da faixa.
  */
 function dado(p: Pecas, e: EmailArquiteto): string {
   const d = e.destaque!;
   const n = d.numeros.length;
   const numeros = d.numeros
     .map((x, i) => {
-      const pad = i === 0 ? "padding:0 8px 0 0;" : `padding:0 ${i === n - 1 ? 0 : 8}px 0 16px;border-left:1px solid ${LINHA};`;
+      const pad = i === 0 ? "padding:0 8px 0 0;" : `padding:0 ${i === n - 1 ? 0 : 8}px 0 14px;border-left:1px solid ${LINHA_NO_AZUL};`;
       return `<td width="${Math.floor(100 / n)}%" valign="top" style="${pad}">
-        <p class="num" style="margin:0;font-family:${GEORGIA};font-size:30px;line-height:1;color:${AZUL};white-space:nowrap;">${x.valor}</p>
-        <p style="margin:8px 0 0;font-family:${ARIAL};font-size:13px;line-height:1.4;color:${APOIO};">${p.escapa(x.rotulo)}</p>
+        <p class="num" style="margin:0;font-family:${GEORGIA};font-size:30px;line-height:1;color:#ffffff;white-space:nowrap;">${x.valor}</p>
+        <p style="margin:8px 0 0;font-family:${ARIAL};font-size:13px;line-height:1.4;color:${AZUL_CLARO};">${p.escapa(x.rotulo)}</p>
       </td>`;
     })
     .join("");
@@ -88,10 +91,10 @@ function dado(p: Pecas, e: EmailArquiteto): string {
     ${rotulo(p.escapa(e.pilar))}
     <h1 class="h1" style="margin:0;font-family:${GEORGIA};font-size:32px;line-height:1.25;font-weight:normal;color:${AZUL};">${p.escapa(e.manchete[0])}<br>${p.escapa(e.manchete[1])}</h1>
   </td></tr>
-  <tr><td class="px" bgcolor="${FUNDO}" style="background:${FUNDO};padding:28px 40px;border-top:1px solid ${LINHA};border-bottom:1px solid ${LINHA};">
-    ${rotulo(p.escapa(d.titulo))}
+  <tr><td class="px" bgcolor="${AZUL}" style="background:${AZUL};padding:32px 40px;">
+    ${rotulo(p.escapa(d.titulo), AZUL_CLARO)}
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${numeros}</tr></table>
-    ${d.texto ? `<p style="margin:18px 0 0;font-family:${ARIAL};font-size:14px;line-height:1.55;color:${TEXTO};">${d.texto}</p>` : ""}
+    ${d.texto ? `<p style="margin:22px 0 0;font-family:${ARIAL};font-size:15px;line-height:1.55;color:#ffffff;">${d.texto}</p>` : ""}
   </td></tr>
   ${e.foto ? `<tr><td style="padding:0;"><img src="${e.foto.src}" width="600" alt="${p.escapa(e.foto.alt)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>` : ""}
   ${abertura(e, 44)}
