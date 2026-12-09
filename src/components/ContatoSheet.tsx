@@ -233,7 +233,9 @@ const PONTOS: { t: string; d: string; icone: React.ReactNode }[] = [
   },
   {
     t: "Resiste à umidade e ao calor",
-    d: "Absorve só 0,2% de umidade. Resistente a mofo e cupim.",
+    // Dono, 08/12/2026: para o cliente final, "absorve 0,2% de umidade" soa como
+    // "vai estragar". Aqui fica o que tranquiliza; o número mora na ficha técnica.
+    d: "Não propaga chamas. Resistente a mofo e cupim.",
     icone: <path d="M12 3s6 6.4 6 11a6 6 0 01-12 0c0-4.6 6-11 6-11z" />,
   },
   {
@@ -931,7 +933,9 @@ export default function ContatoSheet() {
               </>
             ) : (
               <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0 text-[14px] text-[#43474e]" aria-live="polite">
+                {/* No passo do painel o Continuar ocupa a largura toda: o contador vazio
+                    sai do fluxo, senão o gap de 16 px empurra o botão para fora da tela. */}
+                <div className={`min-w-0 text-[14px] text-[#43474e] ${passo === "explica" ? "hidden" : ""}`} aria-live="polite">
                   {contagem}
                   {passo === "medidas" && !r.largura && !r.altura && (
                     <button type="button" onClick={avancar} className={linkCls}>
