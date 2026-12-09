@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/db-compat";
 import { isMissingColumn } from "@/lib/db-compat";
 import {
-  CAMPOS_NOVOS, CIDADES, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
+  ACOMPANHA, CAMPOS_NOVOS, CIDADES, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
   areaTexto, detalheEspera, nomeProduto, numero, pendenciasContato, rotuloValoriza, rotulosEspera,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
   const r: RespostasContato = {
     conhece: limpo(raw.conhece, 10),
     perfil: limpo(raw.perfil, 20),
+    acompanha: limpo(raw.acompanha, 20),
     valoriza: limpo(raw.valoriza, 40),
     espera,
     esperaDetalhe: limpo(raw.esperaDetalhe, ESPERA_DETALHE_MAX),
@@ -76,6 +77,7 @@ export async function POST(req: NextRequest) {
     !PRAZOS.some((o) => o.value === r.prazo) ||
     !CIDADES.some((o) => o.value === r.cidade) ||
     (!!r.conhece && !CONHECE.some((o) => o.value === r.conhece)) ||
+    (!!r.acompanha && !ACOMPANHA.some((o) => o.value === r.acompanha)) ||
     espera.length > MAX_ESPERA ||
     espera.some((v) => !ESPERA.some((o) => o.value === v))
   ) {
@@ -91,9 +93,11 @@ export async function POST(req: NextRequest) {
   const esperaRotulos = rotulosEspera(espera);
   const detalhe = detalheEspera(r);
   const conhecePfb = r.conhece === "sim" ? true : r.conhece === "nao" ? false : null;
+  // Só proprietário responde; arquiteto que trocou de perfil não leva a resposta.
+  const temArquiteto = r.perfil === "proprietario" ? rotulo(ACOMPANHA, r.acompanha) : "";
 
   const db = supabaseAdmin();
-  const linha: Record<string, unknown> = {
+  let linha: Record<string, unknown> = {
     name: r.nome || null,
     phone: null,
     perfil: r.perfil,
@@ -109,8 +113,19 @@ export async function POST(req: NextRequest) {
     conhece_pfb: conhecePfb,
     espera: esperaRotulos.length ? esperaRotulos : null,
     espera_detalhe: detalhe || null,
+    // Migração 094.
+    tem_arquiteto: temArquiteto || null,
   };
   let { error } = await db.from("site_contatos").insert(linha);
+  if (error && isMissingColumn(error)) {
+    // Migração 094 ainda não rodou: a resposta do arquiteto vai no campo de
+    // áreas, e as colunas da 074 continuam valendo.
+    const sem094: Record<string, unknown> = { ...linha };
+    delete sem094.tem_arquiteto;
+    if (temArquiteto) sem094.areas_detalhe = juntar(sem094.areas_detalhe, `Arquiteto ou profissional: ${temArquiteto}`);
+    linha = sem094;
+    ({ error } = await db.from("site_contatos").insert(linha));
+  }
   if (error && isMissingColumn(error)) {
     // Migração 074 ainda não rodou: as respostas novas vão no campo de áreas
     // para não perder o envio.

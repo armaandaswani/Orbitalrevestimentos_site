@@ -195,6 +195,7 @@ export default function ContatosTab() {
                         <div className="flex flex-col gap-1 text-xs">
                           <WhatsLink phone={c.phone} />
                           <Field label="Perfil">{PERFIL_ROTULO[c.perfil] ?? c.perfil}</Field>
+                          {c.tem_arquiteto && <Field label="Arquiteto">{c.tem_arquiteto}</Field>}
                           <Field label="Conhece o PFB">{conheceContato(c) || "—"}</Field>
                           <Field label="Valoriza">{valorizaContato(c) || "—"}</Field>
                           <Field label="O que trouxe"><Espera c={c} /></Field>
@@ -215,6 +216,7 @@ export default function ContatosTab() {
                         <th className={thCls}>Nome</th>
                         <th className={thCls}>WhatsApp</th>
                         <th className={thCls}>Perfil</th>
+                        <th className={thCls}>Arquiteto</th>
                         <th className={thCls}>Conhece o PFB</th>
                         <th className={thCls}>Valoriza</th>
                         <th className={thCls}>O que trouxe</th>
@@ -231,6 +233,7 @@ export default function ContatosTab() {
                           <td className={`${tdCls} text-[#0B1F45] font-semibold`}>{c.name || <span className="text-[#b0b4bc] font-normal">—</span>}</td>
                           <td className={tdCls}><WhatsLink phone={c.phone} /></td>
                           <td className={`${tdCls} whitespace-nowrap`}>{PERFIL_ROTULO[c.perfil] ?? c.perfil}</td>
+                          <td className={tdCls}>{c.tem_arquiteto || "—"}</td>
                           <td className={tdCls}>{conheceContato(c) || "—"}</td>
                           <td className={tdCls}>{valorizaContato(c) || "—"}</td>
                           <td className={tdCls}><Espera c={c} /></td>

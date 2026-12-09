@@ -21,6 +21,8 @@ export interface SiteContato {
   conhece_pfb?: boolean | null;
   espera?: string[] | null;
   espera_detalhe?: string | null;
+  /** Migração 094: proprietário com arquiteto ou profissional (rótulo de ACOMPANHA). */
+  tem_arquiteto?: string | null;
   largura_m: number | null;
   altura_m: number | null;
   areas_detalhe: string | null;

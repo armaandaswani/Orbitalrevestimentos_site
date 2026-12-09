@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
     c.phone,
     digitosContato(c.phone) ? `55${digitosContato(c.phone)}` : "",
     PERFIL_ROTULO[c.perfil] ?? c.perfil,
+    c.tem_arquiteto ?? "",
     conheceContato(c),
     valorizaContato(c),
     esperaContato(c),
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
   ].map(celula).join(";"));
 
   const cabecalho = [
-    "Data", "Nome", "WhatsApp", "WhatsApp (só números)", "Perfil", "Conhece o PFB", "O que valoriza",
+    "Data", "Nome", "WhatsApp", "WhatsApp (só números)", "Perfil", "Arquiteto ou profissional", "Conhece o PFB", "O que valoriza",
     "O que trouxe o cliente", "Motivo contado", "Quando",
     "Cidade", "Revestimento", "Área", "Página de origem",
   ].join(";");

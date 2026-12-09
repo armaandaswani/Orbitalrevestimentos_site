@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  CIDADES, CONHECE, ESPERA, ESPERA_DETALHE_MAX, EVENTO_CONTATO, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA,
-  areaTexto, detalheEspera, linkWhatsappContato, pendenciasContato, rotulosEspera,
+  ACOMPANHA, CIDADES, CONHECE, EVENTO_CONTATO, PERFIS, PRAZOS, VALORIZA,
+  areaTexto, linkWhatsappContato, pendenciasContato,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
 import { modelosDoProjeto } from "@/lib/projeto-modelos";
@@ -20,7 +20,7 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  *   B. veio de qualquer outro lugar → a primeira tela é o catálogo visual
  *      (fotos grandes, ampliar, projetos com aquele modelo).
  * Depois: já conhece o Painel Flexível em Fibra de Bambu? (se não, 3 pontos
- * rápidos) → perfil → o que valoriza → o que espera do painel → quando →
+ * rápidos) → perfil (proprietário: tem arquiteto?) → o que valoriza → quando →
  * medidas → cidade → enviar. Medidas e nome são opcionais. O WhatsApp do
  * cliente não é pedido: a conversa já traz o número.
  *
@@ -34,7 +34,7 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  * prefers-reduced-motion.
  */
 
-type Passo = "modelo" | "conhece" | "explica" | "perfil" | "valoriza" | "espera" | "prazo" | "medidas" | "cidade" | "fim";
+type Passo = "modelo" | "conhece" | "explica" | "perfil" | "acompanha" | "valoriza" | "prazo" | "medidas" | "cidade" | "fim";
 type Opcao = { readonly value: string; readonly label: string };
 
 interface ModeloCatalogo {
@@ -62,7 +62,7 @@ const LINHAS: { key: string; desc: string }[] = [
 const MAX_MODELOS = 3;
 
 /** Passos de escolha única: tocar na opção já segue para o próximo. */
-const AUTOMATICOS: readonly Passo[] = ["conhece", "perfil", "valoriza", "prazo"];
+const AUTOMATICOS: readonly Passo[] = ["conhece", "perfil", "acompanha", "valoriza", "prazo"];
 
 // Catálogo do pré-contato: as mesmas rotas públicas (e em cache) do site.
 let catalogoPromise: Promise<Catalogo> | null = null;
@@ -104,6 +104,7 @@ function ehObrigatorioOk(p: Passo, r: RespostasContato, produtos: ProdutoContato
     case "modelo": return produtos.length > 0 || semCatalogo;
     case "conhece": return !!r.conhece;
     case "perfil": return !!r.perfil;
+    case "acompanha": return !!r.acompanha;
     case "valoriza": return !!r.valoriza;
     case "prazo": return !!r.prazo;
     case "cidade": return !!r.cidade && (r.cidade !== "outra" || !!r.cidadeOutra?.trim());
@@ -274,9 +275,11 @@ export default function ContatoSheet() {
       ...(fixo ? [] : (["modelo"] as Passo[])),
       "conhece",
       ...(r.conhece === "nao" ? (["explica"] as Passo[]) : []),
-      "perfil", "valoriza", "espera", "prazo", "medidas", "cidade", "fim",
+      "perfil",
+      ...(r.perfil === "proprietario" ? (["acompanha"] as Passo[]) : []),
+      "valoriza", "prazo", "medidas", "cidade", "fim",
     ],
-    [fixo, r.conhece],
+    [fixo, r.conhece, r.perfil],
   );
   const passo = passos[Math.min(i, passos.length - 1)];
 
@@ -430,7 +433,7 @@ export default function ContatoSheet() {
   }
 
   /** Escolha única: marca e segue sozinha. */
-  function escolher(campo: "conhece" | "perfil" | "valoriza" | "prazo", v: string) {
+  function escolher(campo: "conhece" | "perfil" | "acompanha" | "valoriza" | "prazo", v: string) {
     setR((x) => ({ ...x, [campo]: v }));
     seguirSozinho();
   }
@@ -446,15 +449,6 @@ export default function ContatoSheet() {
       return;
     }
     seguirSozinho();
-  }
-
-  function alternarEspera(v: string) {
-    setR((x) => {
-      const atual = x.espera ?? [];
-      if (atual.includes(v)) return { ...x, espera: atual.filter((e) => e !== v) };
-      if (atual.length >= MAX_ESPERA) return x;
-      return { ...x, espera: [...atual, v] };
-    });
   }
 
   function alternarModelo(m: ModeloCatalogo) {
@@ -482,7 +476,7 @@ export default function ContatoSheet() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          respostas: { ...r, esperaDetalhe: detalheEspera(r) || undefined, cupom: lerCupom() ?? undefined },
+          respostas: { ...r, cupom: lerCupom() ?? undefined },
           produtos: produtosVistos,
           pagina: window.location.pathname,
           website: isca,
@@ -499,8 +493,6 @@ export default function ContatoSheet() {
   const cidadeTxt = r.cidade === "outra" ? r.cidadeOutra?.trim() : rotulo(CIDADES, r.cidade);
   const modeloVisto = vendo && catalogo?.modelos.find((m) => m.code === vendo.code);
   const projetosDe = (code: string) => catalogo?.projetos.filter((p) => p.codigos.includes(code)) ?? [];
-  const espera = r.espera ?? [];
-  const detalhe = detalheEspera(r);
 
   // ── Cabeçalho de cada pergunta ────────────────────────────────────────────
   const titulos: Record<Passo, { o?: string; t: string; s?: string }> = {
@@ -509,7 +501,7 @@ export default function ContatoSheet() {
     explica: { o: "Painel Flexível em Fibra de Bambu (PFB)", t: "Pensado para o clima de Manaus" },
     perfil: { t: "Para quem é o projeto?" },
     valoriza: { t: "O que você mais valoriza em um revestimento?" },
-    espera: { t: "O que te trouxe até aqui? ✨", s: `Escolha até ${MAX_ESPERA} ou conta com suas palavras.` },
+    acompanha: { t: "Tem arquiteto ou profissional te acompanhando?", s: "Assim a gente já te mostra o melhor caminho 😊" },
     prazo: { t: "Quando pretende realizar seu projeto?" },
     medidas: { t: "Qual o tamanho da área?", s: "Se souber, ajuda o consultor a calcular as placas. Pode pular." },
     cidade: { t: "Em qual cidade é a obra?" },
@@ -522,8 +514,8 @@ export default function ContatoSheet() {
       : []),
     { rotulo: "Já conhecia o PFB", valor: r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "", passo: "conhece" },
     { rotulo: "Perfil", valor: rotulo(PERFIS, r.perfil), passo: "perfil" },
+    ...(r.perfil === "proprietario" ? [{ rotulo: "Arquiteto ou profissional", valor: rotulo(ACOMPANHA, r.acompanha), passo: "acompanha" as Passo }] : []),
     { rotulo: "O que mais valoriza", valor: rotulo(VALORIZA, r.valoriza), passo: "valoriza" },
-    ...(espera.length || detalhe ? [{ rotulo: "O que te trouxe", valor: [...rotulosEspera(espera), ...(detalhe ? [`“${detalhe}”`] : [])].join("\n"), passo: "espera" as Passo }] : []),
     { rotulo: "Quando", valor: rotulo(PRAZOS, r.prazo), passo: "prazo" },
     ...(area || r.areasDetalhe?.length ? [{ rotulo: "Área", valor: [area, ...(r.areasDetalhe ?? [])].filter(Boolean).join("\n"), passo: "medidas" as Passo }] : []),
     { rotulo: "Cidade", valor: cidadeTxt ?? "", passo: "cidade" },
@@ -534,7 +526,6 @@ export default function ContatoSheet() {
   const comRodape = !AUTOMATICOS.includes(passo) && (passo !== "cidade" || r.cidade === "outra");
   const contagem =
     passo === "modelo" && produtos.length ? `${produtos.length} de ${MAX_MODELOS} escolhido${produtos.length > 1 ? "s" : ""}`
-    : passo === "espera" && espera.length ? `${espera.length} de ${MAX_ESPERA} escolhida${espera.length > 1 ? "s" : ""}`
     : "";
 
   return (
@@ -760,43 +751,8 @@ export default function ContatoSheet() {
                 <Opcoes rotulo={titulos.valoriza.t} opcoes={VALORIZA} valor={r.valoriza} onPick={(v) => escolher("valoriza", v)} />
               )}
 
-              {passo === "espera" && (
-                <>
-                  <div role="group" aria-label={titulos.espera.t} className="space-y-3">
-                    {ESPERA.map((o, k) => {
-                      const ativo = espera.includes(o.value);
-                      return (
-                        <OpcaoMulti
-                          key={o.value}
-                          k={k}
-                          label={o.label}
-                          ativo={ativo}
-                          cheio={!ativo && espera.length >= MAX_ESPERA}
-                          onClick={() => alternarEspera(o.value)}
-                        />
-                      );
-                    })}
-                  </div>
-                  {/* Sempre à vista (dono, 08/12): quem quiser conta com as próprias palavras;
-                      quem não quiser toca numa opção ou em Pular. */}
-                  <label className="pc-item block mt-5" style={cascata(ESPERA.length)}>
-                    <span className="block text-[15px] font-medium text-[#0B1F45] mb-2">Quer contar com suas palavras?</span>
-                    <textarea
-                      name="espera-detalhe"
-                      rows={2}
-                      maxLength={ESPERA_DETALHE_MAX}
-                      value={r.esperaDetalhe ?? ""}
-                      onChange={(e) => setR((x) => ({ ...x, esperaDetalhe: e.target.value.slice(0, ESPERA_DETALHE_MAX) }))}
-                      placeholder="Ex.: a parede da sala vive com mofo…"
-                      className={`${campoCls} block py-3 resize-none leading-snug`}
-                    />
-                    {(r.esperaDetalhe?.length ?? 0) > ESPERA_DETALHE_MAX - 40 && (
-                      <span className="block mt-1 text-right text-[13px] text-[#43474e]" aria-live="polite">
-                        {r.esperaDetalhe?.length ?? 0}/{ESPERA_DETALHE_MAX}
-                      </span>
-                    )}
-                  </label>
-                </>
+              {passo === "acompanha" && (
+                <Opcoes rotulo={titulos.acompanha.t} opcoes={ACOMPANHA} valor={r.acompanha} onPick={(v) => escolher("acompanha", v)} />
               )}
 
               {passo === "prazo" && (
@@ -937,11 +893,6 @@ export default function ContatoSheet() {
                 <div className={`min-w-0 text-[14px] text-[#43474e] ${passo === "explica" ? "hidden" : ""}`} aria-live="polite">
                   {contagem}
                   {passo === "medidas" && !r.largura && !r.altura && (
-                    <button type="button" onClick={avancar} className={linkCls}>
-                      Pular
-                    </button>
-                  )}
-                  {passo === "espera" && !espera.length && !r.esperaDetalhe?.trim() && (
                     <button type="button" onClick={avancar} className={linkCls}>
                       Pular
                     </button>

@@ -4,9 +4,9 @@
  * Todo botão comercial do site (e o assistente de IA) abre a aba de
  * pré-contato: o cliente escolhe o revestimento (ou já chega com ele, vindo da
  * página do produto), diz se já conhece o Painel Flexível em Fibra de Bambu (se
- * não, vê uma apresentação de 3 pontos), responde perfil, o que mais valoriza,
- * o que espera do painel, quando pretende fazer o projeto e a cidade
- * (obrigatórios), medidas e nome (opcionais), e cai no WhatsApp com uma
+ * não, vê uma apresentação de 3 pontos), responde perfil (o proprietário diz
+ * se tem arquiteto ou profissional acompanhando), o que mais valoriza, quando
+ * pretende fazer o projeto e a cidade (obrigatórios), medidas e nome (opcionais), e cai no WhatsApp com uma
  * mensagem organizada para o consultor. O WhatsApp do
  * cliente não é pedido: a própria conversa já traz o número. Cada envio fica
  * registrado (POST /api/contato → tabela site_contatos).
@@ -36,6 +36,19 @@ export interface ProdutoContato {
 export const PERFIS = [
   { value: "proprietario", label: "Sou proprietário" },
   { value: "arquiteto", label: "Sou arquiteto" },
+] as const;
+
+/**
+ * Só para proprietário (dono, 08/12/2026): tem arquiteto ou profissional
+ * acompanhando? É o que decide o caminho da Ste: com profissional, o
+ * atendimento da Orbital; por conta própria, a revenda. Entrou no lugar de
+ * "O que te trouxe até aqui?": o motivo a Ste pergunta na conversa, aberto,
+ * com as palavras do cliente.
+ */
+export const ACOMPANHA = [
+  { value: "sim", label: "Sim, tenho" },
+  { value: "procurando", label: "Ainda não, estou procurando" },
+  { value: "nao", label: "Não, vou cuidar da obra por conta própria" },
 ] as const;
 
 /** Estágio da obra — pergunta antiga (até out/2026); fica para ler envios antigos. */
@@ -68,7 +81,8 @@ export const VALORIZA_LEGADO = [
 ] as const;
 
 /**
- * O que trouxe o cliente até aqui: até MAX_ESPERA, na ordem da tela (dono,
+ * Legado (fora do formulário desde 08/12/2026, trocado pela pergunta do
+ * arquiteto): o servidor ainda aceita de uma aba aberta antes. O que trouxe o cliente até aqui: até MAX_ESPERA, na ordem da tela (dono,
  * 08/12/2026: era "O que você espera do PFB?", e 3 de 4 que marcavam "resolver
  * um problema" não contavam qual; agora o motivo vem na própria opção). O passo
  * é opcional (Pular, como nas medidas) e tem sempre a caixa "Quer contar com
@@ -100,6 +114,8 @@ export interface RespostasContato {
   /** Já conhece o Painel Flexível em Fibra de Bambu (CONHECE: "sim" | "nao"). */
   conhece?: string;
   perfil?: string;
+  /** Proprietário: tem arquiteto ou profissional acompanhando (ACOMPANHA). */
+  acompanha?: string;
   /** O que o cliente mais valoriza num revestimento (VALORIZA). */
   valoriza?: string;
   /** O que trouxe o cliente (valores de ESPERA, até MAX_ESPERA). */
@@ -122,13 +138,13 @@ export interface RespostasContato {
   cupom?: string;
 }
 
-export type CampoObrigatorio = "conhece" | "perfil" | "valoriza" | "espera" | "prazo" | "cidade";
+export type CampoObrigatorio = "conhece" | "perfil" | "acompanha" | "valoriza" | "prazo" | "cidade";
 
 /**
- * Perguntas que entraram em out/2026. O formulário exige; o servidor aceita
- * sem elas, para não perder o envio de uma aba aberta antes da troca.
+ * Perguntas que entraram depois (conhece em out/2026, arquiteto em dez/2026).
+ * O formulário exige; o servidor aceita sem elas, para não perder o envio de uma aba aberta antes da troca.
  */
-export const CAMPOS_NOVOS: readonly CampoObrigatorio[] = ["conhece", "espera"];
+export const CAMPOS_NOVOS: readonly CampoObrigatorio[] = ["conhece", "acompanha"];
 
 /** (92) 9 0000-0000 — só formata o que foi digitado, nunca bloqueia. */
 export function mascaraWhatsapp(raw: string): string {
@@ -146,14 +162,15 @@ export function whatsappValido(v?: string): boolean {
 }
 
 /**
- * O que falta para enviar, na ordem das telas: se conhece o painel, perfil, o
- * que valoriza, prazo e cidade (com o nome, se "Outra"). O que trouxe o cliente
- * é opcional desde 08/12/2026.
+ * O que falta para enviar, na ordem das telas: se conhece o painel, perfil,
+ * se tem arquiteto (só proprietário), o que valoriza, prazo e cidade (com o
+ * nome, se "Outra").
  */
 export function pendenciasContato(r: RespostasContato): CampoObrigatorio[] {
   const faltam: CampoObrigatorio[] = [];
   if (!r.conhece) faltam.push("conhece");
   if (!r.perfil) faltam.push("perfil");
+  if (r.perfil === "proprietario" && !r.acompanha) faltam.push("acompanha");
   if (!r.valoriza) faltam.push("valoriza");
   if (!r.prazo) faltam.push("prazo");
   if (!r.cidade || (r.cidade === "outra" && !r.cidadeOutra?.trim())) faltam.push("cidade");
@@ -229,14 +246,12 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
   if (nome) dados.push(`• Nome: ${nome}`);
   const perfil = r.perfil === "arquiteto" ? "Arquiteto(a)" : r.perfil === "proprietario" ? "Proprietário(a)" : "";
   if (perfil) dados.push(`• Perfil: ${perfil}`);
+  const acompanha = r.perfil === "proprietario" ? rotulo(ACOMPANHA, r.acompanha) : "";
+  if (acompanha) dados.push(`• Arquiteto ou profissional: ${acompanha}`);
   const conhece = r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "";
   if (conhece) dados.push(`• Já conheço o Painel Flexível em Fibra de Bambu: ${conhece}`);
   const valoriza = rotuloValoriza(r.valoriza);
   if (valoriza) dados.push(`• O que mais valorizo: ${valoriza}`);
-  const espera = rotulosEspera(r.espera);
-  if (espera.length) dados.push(`• O que me trouxe aqui: ${espera.join("; ")}`);
-  const detalhe = detalheEspera(r);
-  if (detalhe) dados.push(`• Nas minhas palavras: ${detalhe}`);
   const prazo = rotulo(PRAZOS, r.prazo);
   if (prazo) dados.push(`• Quando: ${prazo}`);
   const etapa = rotulo(ETAPAS, r.etapa);
