@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { normaliza, resumo, assunto, veredito, emailHtml, falaSimples, fmtNota, hojeEmManaus, dataLonga, dataValida } from "./ste-diario.ts";
+import { semJargao, normaliza, resumo, assunto, veredito, emailHtml, falaSimples, fmtNota, hojeEmManaus, dataLonga, dataValida } from "./ste-diario.ts";
 
 const fixture = JSON.parse(fs.readFileSync(new URL("../../scripts/fixtures/ste-diario/consult-sim-latest.json", import.meta.url), "utf8"));
 
@@ -80,4 +80,15 @@ test("datas de Manaus", () => {
   assert.ok(dataValida("2026-12-10"));
   assert.ok(!dataValida("2026-13-45"));
   assert.ok(!dataValida("10/12/2026"));
+});
+
+test("sem 'braço' nem 'juiz' no que o dono lê", () => {
+  const q = "Revenda: na hora ou depois do valor? A regra de 16/11 e 24/11 (a Ste de hoje, braço A, segue) manda o proprietário à Império. No braço B a revenda só vem depois do valor. O braço B segue a de 10/12.";
+  const s = semJargao(q);
+  assert.doesNotMatch(s, /braço/i);
+  assert.match(s, /\. Na consultiva a revenda/);
+  assert.match(s, /\. A consultiva segue/);
+  assert.match(semJargao("juiz fora do formato: xyz"), /avaliação automática/);
+  const rel = normaliza(fixture);
+  assert.doesNotMatch(JSON.stringify(rel.cenarios.map((c) => [c.atual?.porque, c.consultiva?.porque])), /juiz/);
 });

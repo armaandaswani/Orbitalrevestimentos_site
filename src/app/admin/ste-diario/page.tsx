@@ -164,7 +164,7 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
 
         {dia && r && (
           <section className="bg-white border border-[#e2e2e2] px-5 py-5">
-            <h2 className="text-lg text-[#0B1F45]" style={serif}>O que falhou hoje na Ste de hoje</h2>
+            <h2 className="text-lg text-[#0B1F45]" style={serif}>O que falhou na Ste de hoje</h2>
             {r.falhasAtual.length ? (
               <ul className="flex flex-col gap-3 mt-3">
                 {r.falhasAtual.slice(0, 5).map((f) => (

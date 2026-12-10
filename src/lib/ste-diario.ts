@@ -51,6 +51,23 @@ function nota(x: unknown): number | null {
   const n = typeof x === "number" ? x : typeof x === "string" && x.trim() ? Number(x.replace(",", ".")) : NaN;
   return Number.isFinite(n) ? Math.max(0, Math.min(10, n)) : null;
 }
+/** O teste fala em "braço A/B" e "juiz"; o dono lê "Ste de hoje", "consultiva" e "avaliação". */
+export function semJargao(t: string): string {
+  const troca = (re: RegExp, por: string) => (x: string) =>
+    x.replace(re, (m) => (m[0] === m[0].toUpperCase() ? por.charAt(0).toUpperCase() + por.slice(1) : por));
+  return [
+    (x: string) => x.replace(/\(\s*(?:a Ste de hoje, )?braço A[^)]*\)/gi, ""),
+    troca(/\bno braço A\b/gi, "na Ste de hoje"),
+    troca(/\bno braço B\b/gi, "na consultiva"),
+    troca(/\bo braço A\b/gi, "a Ste de hoje"),
+    troca(/\bo braço B\b/gi, "a consultiva"),
+    troca(/\bbraço A\b/gi, "Ste de hoje"),
+    troca(/\bbraço B\b/gi, "consultiva"),
+    (x: string) => x.replace(/^juiz fora do formato:.*$/i, "A avaliação automática desta conversa falhou; vale olhar a conversa."),
+    (x: string) => x.replace(/\s{2,}/g, " ").replace(/\s+([.,;:])/g, "$1").trim(),
+  ].reduce((acc, f) => f(acc), t);
+}
+
 const inteiro = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? Math.max(0, Math.round(x)) : 0);
 
 /** Dia de hoje em Manaus (UTC-4 o ano todo, sem horário de verão). */
@@ -99,7 +116,7 @@ function braco(x: unknown): Braco | null {
   });
   return {
     nota: nota(a.nota),
-    porque: str(a.porque),
+    porque: semJargao(str(a.porque)),
     falhas: [...new Set(strs(a.flags).map(falaSimples).filter(Boolean))],
     fim: str(a.end),
     mensagens: inteiro(a.messages),
@@ -125,10 +142,10 @@ export function normaliza(raw: unknown): Relatorio | null {
     const atual = braco(arms.A);
     const consultiva = braco(arms.B);
     if (!atual && !consultiva) return [];
-    return [{ chave, id, titulo: str(o.title) || id, esperado: str(o.expected), atual, consultiva }];
+    return [{ chave, id, titulo: str(o.title) || id, esperado: semJargao(str(o.expected)), atual, consultiva }];
   });
   if (!cenarios.length) return null;
-  return { completo: r.done === true, carimbo: str(r.stamp), cenarios, perguntas: strs(r.openQuestions) };
+  return { completo: r.done === true, carimbo: str(r.stamp), cenarios, perguntas: strs(r.openQuestions).map(semJargao) };
 }
 
 function safeParse(s: string): unknown {
