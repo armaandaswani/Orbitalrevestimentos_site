@@ -11,7 +11,7 @@ type Estado = { voto: Voto; comentario: string };
  * Sempre manda o estado mais novo (refs), um envio por vez: um toque no 👍 logo depois de digitar não é
  * desfeito pelo salvamento atrasado do comentário.
  */
-export default function Avaliacao({ data, cenario, voto: v0, comentario: c0 }: { data: string; cenario: string; voto: Voto; comentario: string }) {
+export default function Avaliacao({ data, t = "", cenario, voto: v0, comentario: c0 }: { data: string; t?: string; cenario: string; voto: Voto; comentario: string }) {
   const [voto, setVoto] = useState<Voto>(v0);
   const [comentario, setComentario] = useState(c0);
   const [estado, setEstado] = useState<"" | "salvando" | "salvo" | "erro">("");
@@ -30,7 +30,7 @@ export default function Avaliacao({ data, cenario, voto: v0, comentario: c0 }: {
     const r = await fetch("/api/admin/ste-diario/feedback", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data, cenario, ...novo }),
+      body: JSON.stringify({ data, t: t || undefined, cenario, ...novo }),
     }).catch(() => null);
     enviando.current = false;
     if (!r?.ok) return setEstado("erro");

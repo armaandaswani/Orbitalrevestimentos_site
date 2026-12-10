@@ -234,11 +234,11 @@ export function veredito(status: Status, r: Resumo | null, motivo = ""): LinhaVe
 export const escapa = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-/** Link do botão: a página do dia (pede o login do admin, com Face ID se ativado). */
-export const linkDoDia = (data: string): string => `${SITE}/admin/ste-diario?d=${data}`;
+/** Link do botão: a página do dia. Com o token assinado do dia (admin-auth › steDiarioToken) abre sem login. */
+export const linkDoDia = (data: string, token = ""): string => `${SITE}/admin/ste-diario?d=${data}${token ? `&t=${encodeURIComponent(token)}` : ""}`;
 
 /** E-mail das 7h: o veredito em 3 linhas e um botão. Todo texto vindo do teste é escapado. */
-export function emailHtml(data: string, status: Status, r: Resumo | null, motivo = ""): string {
+export function emailHtml(data: string, status: Status, r: Resumo | null, motivo = "", token = ""): string {
   const rodou = status !== "falhou" && !!r;
   const linhas = veredito(status, r, motivo)
     .map(
@@ -268,7 +268,7 @@ export function emailHtml(data: string, status: Status, r: Resumo | null, motivo
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:6px">${linhas}</table>
       </div>
       <div style="padding:16px 24px 30px">
-        <a href="${linkDoDia(data)}" style="display:inline-block;background:#0B1F45;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 26px">${rodou ? "Ver as conversas e avaliar" : "Ver os dias anteriores"}</a>
+        <a href="${linkDoDia(data, token)}" style="display:inline-block;background:#0B1F45;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 26px">${rodou ? "Ver as conversas e avaliar" : "Ver os dias anteriores"}</a>
         ${rodou ? `<p style="margin:12px 0 0;font-size:13px;line-height:19px;color:#74777f">Um 👍 ou 👎 por cliente já ajuda: a gente lê no dia seguinte e ajusta a Ste.</p>` : ""}
       </div>
       <div style="padding:16px 24px;border-top:1px solid #e6e8ec;font-size:12px;line-height:18px;color:#74777f">

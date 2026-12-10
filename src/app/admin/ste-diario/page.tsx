@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { ADMIN_COOKIE, verifySessionToken } from "@/lib/admin-auth";
+import { ADMIN_COOKIE, verifySessionToken, verifySteDiarioToken } from "@/lib/admin-auth";
 import { dataLonga, dataValida, fmtNota, hojeEmManaus, normaliza, resumo, veredito, type Braco, type Cenario, type Status } from "@/lib/ste-diario.ts";
 import { banco, lerDia, lerVotos, listarDias } from "@/lib/ste-diario-servidor";
 import Entrar from "./Entrar";
@@ -67,7 +67,7 @@ function Falhas({ lista }: { lista: string[] }) {
   );
 }
 
-function CartaoCenario({ c, data, voto }: { c: Cenario; data: string; voto?: { voto: "bom" | "ruim" | null; comentario: string } }) {
+function CartaoCenario({ c, data, t, voto }: { c: Cenario; data: string; t: string; voto?: { voto: "bom" | "ruim" | null; comentario: string } }) {
   return (
     <article className="bg-white border border-[#e2e2e2] px-4 py-4 sm:px-5">
       <h3 className="text-lg text-[#0B1F45] leading-snug" style={serif}>{c.titulo}</h3>
@@ -98,20 +98,22 @@ function CartaoCenario({ c, data, voto }: { c: Cenario; data: string; voto?: { v
           <Conversa titulo="Ste de hoje" b={c.atual} />
         </div>
       </details>
-      <Avaliacao data={data} cenario={c.chave} voto={voto?.voto ?? null} comentario={voto?.comentario ?? ""} />
+      <Avaliacao data={data} t={t} cenario={c.chave} voto={voto?.voto ?? null} comentario={voto?.comentario ?? ""} />
     </article>
   );
 }
 
 export default async function SteDiarioPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sessao = (await cookies()).get(ADMIN_COOKIE)?.value;
-  if (!verifySessionToken(sessao)) return <Entrar />;
-
   const sp = await searchParams;
   const pedido = typeof sp.d === "string" ? sp.d : "";
   const data = dataValida(pedido) ? pedido : hojeEmManaus();
+  // Link do e-mail: abre só este dia, sem login. Quem tem a sessão do painel vê todos os dias.
+  const admin = verifySessionToken(sessao);
+  const t = !admin && typeof sp.t === "string" && verifySteDiarioToken(data, sp.t) ? sp.t : "";
+  if (!admin && !t) return <Entrar />;
   const db = banco();
-  const [{ dia, exemplo }, dias] = await Promise.all([lerDia(db, data), listarDias(db)]);
+  const [{ dia, exemplo }, dias] = await Promise.all([lerDia(db, data), admin ? listarDias(db) : Promise.resolve([])]);
   const votos = new Map((await lerVotos(db, data, exemplo)).map((v) => [v.cenario, v]));
 
   const rel = dia && dia.status !== "falhou" ? normaliza(dia.json) : null;
@@ -132,6 +134,7 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
           <p className="text-sm text-[#43474e] mt-1">
             A Ste de hoje e a versão consultiva atendem os mesmos clientes simulados toda noite. Nenhum dado de cliente real.
           </p>
+          {admin ? (
           <nav className="flex gap-2 mt-3 overflow-x-auto pb-1" aria-label="Outros dias">
             {dias.map((x) => (
               <Link
@@ -147,6 +150,9 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
               <button className="px-3 py-1.5 text-xs bg-white border border-[#d5d7dc] text-[#43474e]">Ir</button>
             </form>
           </nav>
+          ) : (
+            <Link href="/admin/ste-diario" className="inline-block text-xs text-[#2347A0] mt-3">Ver outros dias (pede o login do painel)</Link>
+          )}
         </header>
 
         {exemplo && (
@@ -213,7 +219,7 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
             </div>
             <p className="text-sm text-[#43474e] -mt-2">Do pior da Ste de hoje para o melhor. Um 👍 ou 👎 já ajuda.</p>
             {cenarios.map((c) => (
-              <CartaoCenario key={c.chave} c={c} data={data} voto={votos.get(c.chave)} />
+              <CartaoCenario key={c.chave} c={c} data={data} t={t} voto={votos.get(c.chave)} />
             ))}
           </section>
         )}
@@ -231,7 +237,7 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
 
         {rel && (
           <a
-            href={`/api/admin/ste-diario/completo?d=${data}`}
+            href={`/api/admin/ste-diario/completo?d=${data}${t ? `&t=${encodeURIComponent(t)}` : ""}`}
             className="text-sm text-[#2347A0] font-bold py-2"
           >
             📄 Abrir o relatório completo da noite

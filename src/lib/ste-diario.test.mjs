@@ -92,3 +92,9 @@ test("sem 'braço' nem 'juiz' no que o dono lê", () => {
   const rel = normaliza(fixture);
   assert.doesNotMatch(JSON.stringify(rel.cenarios.map((c) => [c.atual?.porque, c.consultiva?.porque])), /juiz/);
 });
+
+test("botão do e-mail leva o link assinado do dia", () => {
+  const rel = normaliza(fixture);
+  const html = emailHtml("2026-12-10", "ok", resumo(rel), "", "abc_-123");
+  assert.match(html, /admin\/ste-diario\?d=2026-12-10&t=abc_-123/);
+});

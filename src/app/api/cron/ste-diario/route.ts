@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { EMAIL_EMPRESA } from "@/lib/email-destinos";
+import { steDiarioToken } from "@/lib/admin-auth";
 import { assunto, emailHtml, hojeEmManaus, normaliza, resumo, type Status } from "@/lib/ste-diario.ts";
 
 /**
@@ -58,7 +59,8 @@ export async function GET(req: NextRequest) {
       from: "Orbital Revestimentos <noreply@orbitalrevestimentos.com.br>",
       to: EMAIL_EMPRESA,
       subject: assunto(st, r),
-      html: emailHtml(data, st, r, motivo),
+      // O botão abre o dia sem login (um toque): o link assinado vale só para este dia.
+      html: emailHtml(data, st, r, motivo, st === "falhou" ? "" : steDiarioToken(data)),
     });
     if (e) throw new Error(e.message);
   } catch (err) {

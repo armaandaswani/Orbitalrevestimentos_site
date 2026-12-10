@@ -105,6 +105,32 @@ export function verifyCatalogoMetaToken(token: string | undefined | null): boole
   return safeEqual(Buffer.from(token), Buffer.from(expected));
 }
 
+// ---------------------------------------------------------------------------
+// Link do e-mail do teste da Ste (dono, 10/12/2026: "um toque"): abre o
+// relatório de UM dia sem login e grava o 👍/👎 desse dia, nada mais. O dia
+// entra na assinatura; vale 30 dias. Trocar "v1" invalida todos os links.
+// ---------------------------------------------------------------------------
+
+const STE_DIARIO_SCOPE = "ste-diario:v1";
+const STE_DIARIO_DIAS = 30;
+
+export function steDiarioToken(data: string): string {
+  return sign(`${STE_DIARIO_SCOPE}:${data}`);
+}
+
+export function verifySteDiarioToken(data: string, token: string | undefined | null, agora: Date = new Date()): boolean {
+  if (!token || !/^\d{4}-\d{2}-\d{2}$/.test(data)) return false;
+  const idade = (agora.getTime() - Date.parse(`${data}T04:00:00Z`)) / 86_400_000;
+  if (!Number.isFinite(idade) || idade < -1 || idade > STE_DIARIO_DIAS) return false;
+  let expected: string;
+  try {
+    expected = steDiarioToken(data);
+  } catch {
+    return false;
+  }
+  return safeEqual(Buffer.from(token), Buffer.from(expected));
+}
+
 /** True when the request carries a valid admin session cookie. */
 export function isAdminRequest(req: NextRequest): boolean {
   return verifySessionToken(req.cookies.get(ADMIN_COOKIE)?.value);
