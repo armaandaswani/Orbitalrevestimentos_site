@@ -269,7 +269,7 @@ export function emailHtml(data: string, status: Status, r: Resumo | null, motivo
       </div>
       <div style="padding:16px 24px 30px">
         <a href="${linkDoDia(data, token)}" style="display:inline-block;background:#0B1F45;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 26px">${rodou ? "Ver as conversas e avaliar" : "Ver os dias anteriores"}</a>
-        ${rodou ? `<p style="margin:12px 0 0;font-size:13px;line-height:19px;color:#74777f">Um 👍 ou 👎 por cliente já ajuda: a gente lê no dia seguinte e ajusta a Ste.</p>` : ""}
+        ${rodou ? `<p style="margin:12px 0 0;font-size:13px;line-height:19px;color:#74777f">✍️ Dá para comentar o dia todo ou cada cliente, e marcar 👍 ou 👎: a gente lê no dia seguinte e ajusta a Ste.</p>` : ""}
       </div>
       <div style="padding:16px 24px;border-top:1px solid #e6e8ec;font-size:12px;line-height:18px;color:#74777f">
         Clientes simulados, nenhum dado de cliente real. Orbital Revestimentos, envio automático diário às 7h.

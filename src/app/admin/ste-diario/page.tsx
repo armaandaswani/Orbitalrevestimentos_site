@@ -6,6 +6,7 @@ import { dataLonga, dataValida, fmtNota, hojeEmManaus, normaliza, resumo, veredi
 import { banco, lerDia, lerVotos, listarDias } from "@/lib/ste-diario-servidor";
 import Entrar from "./Entrar";
 import Avaliacao from "./Avaliacao";
+import ComentarioGeral from "./ComentarioGeral";
 
 /**
  * Relatório diário da Ste (dono, 10/12/2026), aberto pelo botão do e-mail das 7h.
@@ -160,6 +161,8 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
             Exemplo fictício para teste local (a tabela do relatório ainda não existe neste ambiente). Os votos ficam só na memória.
           </p>
         )}
+
+        <ComentarioGeral key={data} data={data} t={t} inicial={votos.get("geral")?.comentario ?? ""} />
 
         {!dia && (
           <section className="bg-white border border-[#e2e2e2] px-5 py-6">
