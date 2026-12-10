@@ -81,6 +81,7 @@ export const VISITA_DIAS = [
   { value: "qua", label: "Qua", nome: "quarta" },
   { value: "qui", label: "Qui", nome: "quinta" },
   { value: "sex", label: "Sex", nome: "sexta" },
+  { value: "sab", label: "Sáb", nome: "sábado" },
 ] as const;
 export const VISITA_PERIODO = [
   { value: "manha", label: "Manhã", texto: "de manhã" },

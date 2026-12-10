@@ -856,7 +856,7 @@ export default function ContatoSheet() {
                         enterKeyHint="next"
                         autoComplete="off"
                         placeholder="Ex.: na obra, no Adrianópolis…"
-                        className={`${campoCls} h-14`}
+                        className={`${campoCls} h-14 placeholder:text-[#b4b9c1]!`}
                       />
                     </label>
                   )}
@@ -864,7 +864,7 @@ export default function ContatoSheet() {
                   <p className="pc-item mt-7 mb-3 text-[15px] font-medium text-[#0B1F45]" style={cascata(2)}>
                     Melhores dias <span className="font-normal text-[#43474e]">(pode marcar mais de um)</span>
                   </p>
-                  <div role="group" aria-label="Melhores dias" className="pc-item grid grid-cols-5 gap-2" style={cascata(3)}>
+                  <div role="group" aria-label="Melhores dias" className="pc-item grid grid-cols-6 gap-1.5" style={cascata(3)}>
                     {VISITA_DIAS.map((d) => {
                       const ativo = !!r.visitaDias?.includes(d.value);
                       return (
@@ -971,7 +971,7 @@ export default function ContatoSheet() {
                         enterKeyHint="next"
                         autoComplete="address-level2"
                         placeholder="Ex.: Itacoatiara…"
-                        className={`${campoCls} h-14`}
+                        className={`${campoCls} h-14 placeholder:text-[#b4b9c1]!`}
                       />
                     </label>
                   )}
@@ -1013,7 +1013,7 @@ export default function ContatoSheet() {
                         autoComplete="organization"
                         enterKeyHint="done"
                         placeholder="Nome do escritório…"
-                        className={`${campoCls} h-14`}
+                        className={`${campoCls} h-14 placeholder:text-[#b4b9c1]!`}
                       />
                     </label>
                   )}

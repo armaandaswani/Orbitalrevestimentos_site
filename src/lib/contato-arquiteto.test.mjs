@@ -48,7 +48,7 @@ test("arquiteto do site: sem o que valoriza e sem quando, com projeto e escritó
 // Visita (dono, 09/12/2026): uma tela com onde, dias e período, tudo opcional.
 test("visita: opções de local, dias úteis e período", () => {
   assert.deepEqual(VISITA_LOCAL.map((o) => o.label), ["No meu escritório", "Em outro local"]);
-  assert.deepEqual(VISITA_DIAS.map((o) => o.label), ["Seg", "Ter", "Qua", "Qui", "Sex"]);
+  assert.deepEqual(VISITA_DIAS.map((o) => o.label), ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]);
   assert.deepEqual(VISITA_PERIODO.map((o) => o.label), ["Manhã", "Tarde"]);
 });
 
@@ -107,4 +107,8 @@ test("e-mail: o botão do pré-contato leva a assinatura de quem recebeu", () =>
   assert.ok(confere(segredo, u.searchParams.get("k"), "amostras", email));
   // Prévia sem pessoa: o link continua igual.
   assert.equal(personaliza(html, "Ana", { sair: "#", utilSim: "#", utilNao: "#" }), html);
+});
+
+test("visita: sábado entra no fim da lista", () => {
+  assert.equal(visitaTexto({ visitaDias: ["sab", "sex"] }).dias, "sexta ou sábado");
 });
