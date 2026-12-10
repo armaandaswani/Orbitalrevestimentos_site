@@ -33,6 +33,10 @@
       "schedule": "0 11 * * *"
     },
     {
+      "path": "/api/cron/ste-diario",
+      "schedule": "0 11 * * *"
+    },
+    {
       "path": "/api/cron/rep-weekly-digest",
       "schedule": "0 12 * * 1"
     },

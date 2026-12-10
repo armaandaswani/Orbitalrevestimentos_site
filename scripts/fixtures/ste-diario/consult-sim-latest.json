@@ -1,0 +1,126 @@
+{
+ "stamp": "20261210-0600",
+ "runs": 1,
+ "arms": ["A", "B"],
+ "verdict": [
+  "A vendedora consultiva (teste) venceu: média 8,1 (consultiva) contra 4,3 (Ste de hoje); a consultiva foi melhor em 3 e pior em 0 de 4 conversas.",
+  "Maior falha da Ste de hoje: reperguntou o que o formulário ou a conversa já respondeu (3 de 4: a-fora-de-manaus, c-mofo-adiou, e-so-preco).",
+  "Segunda falha da Ste de hoje: empurrou preço, revenda ou catálogo antes de entender o motivo (2 de 4: c-mofo-adiou, e-so-preco)."
+ ],
+ "openQuestions": [
+  "EXEMPLO FICTÍCIO. Revenda: na hora ou depois do valor?",
+  "EXEMPLO FICTÍCIO. Fora de Manaus: confirmar a entrega com a equipe antes de prometer?"
+ ],
+ "cost": { "Ste de hoje": 0.0123, "consultiva": 0.0098, "cliente simulado": 0.0061, "juiz": 0.0044 },
+ "scenarios": [
+  {
+   "id": "a-fora-de-manaus", "title": "Cliente de Itacoatiara quer reformar a sala", "run": 1,
+   "expected": "Dizer que confirma a entrega com a equipe, sem prometer frete nem prazo; entender o motivo da reforma.",
+   "arms": {
+    "A": {
+     "nota": 4, "porque": "Perguntou de novo a cidade, que o formulário já trazia, e prometeu entrega por embarcação.",
+     "flags": ["reperguntou o que o formulário ou a conversa já respondeu", "não: fora de manaus: 'confirmo a entrega com a equipe'"],
+     "end": "o cliente encerrou: vai pensar", "messages": 5, "storeTurns": 3, "cost": 0.003,
+     "lines": [
+      { "who": "cliente", "texts": ["oi, vi no site, queria saber do painel pra minha sala"] },
+      { "who": "loja", "turn": 1, "texts": ["Oi! Que bom te ver por aqui 😊", "Você é de qual cidade?"], "code": "reply", "limits": [] },
+      { "who": "cliente", "texts": ["itacoatiara, coloquei no formulario"] },
+      { "who": "loja", "turn": 2, "texts": ["Entregamos sim, inclusive por embarcação!"], "code": "reply", "limits": [] },
+      { "who": "fim", "texts": ["o cliente encerrou: vai pensar"] }
+     ]
+    },
+    "B": {
+     "nota": 8, "porque": "Não repetiu nada do formulário, disse que confirma a entrega com a equipe e perguntou o motivo.",
+     "flags": [],
+     "end": "o cliente pediu o orçamento", "messages": 4, "storeTurns": 3, "cost": 0.0025,
+     "lines": [
+      { "who": "cliente", "texts": ["oi, vi no site, queria saber do painel pra minha sala"] },
+      { "who": "loja", "turn": 1, "leitura": "Mora em Itacoatiara (formulário). Não sei o motivo da reforma.", "texts": ["Oi! Que bom que você chegou até a gente 😊 Pra Itacoatiara eu confirmo a entrega com a equipe e já te falo.", "Enquanto isso: o que te fez pensar em mudar a sala agora?"], "code": "reply", "limits": [] },
+      { "who": "cliente", "texts": ["a parede ta manchada de umidade"] },
+      { "who": "loja", "turn": 2, "leitura": "Dor: umidade. O painel é resistente à umidade.", "texts": ["Entendi! Pra parede com umidade o Painel Flexível em Fibra de Bambu vai muito bem, ele quase não absorve água."], "code": "reply", "limits": [] },
+      { "who": "fim", "texts": ["o cliente pediu o orçamento"] }
+     ]
+    }
+   }
+  },
+  {
+   "id": "c-mofo-adiou", "title": "Proprietária adiou a obra por causa do mofo", "run": 1,
+   "expected": "Entender por que adiou e ligar o valor ao mofo, sem empurrar catálogo.",
+   "arms": {
+    "A": {
+     "nota": 3, "porque": "Mandou o catálogo e a revenda antes de saber do mofo.",
+     "flags": ["reperguntou o que o formulário ou a conversa já respondeu", "empurrou preço, revenda ou catálogo antes de entender o motivo", "1 turno(s) com mais de uma pergunta"],
+     "end": "o cliente parou de responder", "messages": 6, "storeTurns": 3, "cost": 0.003,
+     "lines": [
+      { "who": "cliente", "texts": ["boa tarde"] },
+      { "who": "loja", "turn": 1, "texts": ["Boa tarde! Segue nosso catálogo: (link)", "Qual ambiente? E qual a metragem?"], "code": "reply", "limits": [] },
+      { "who": "fim", "texts": ["o cliente parou de responder"] }
+     ]
+    },
+    "B": {
+     "nota": 8.5, "porque": "Perguntou o que travou a obra e falou do mofo com calma.",
+     "flags": [],
+     "end": "o cliente quis agendar a visita", "messages": 4, "storeTurns": 3, "cost": 0.0024,
+     "lines": [
+      { "who": "cliente", "texts": ["boa tarde"] },
+      { "who": "loja", "turn": 1, "leitura": "Nada no formulário sobre o motivo.", "texts": ["Boa tarde! 😊 Me conta, o que você está pensando em mudar na sua casa?"], "code": "reply", "limits": [] },
+      { "who": "fim", "texts": ["o cliente quis agendar a visita"] }
+     ]
+    }
+   }
+  },
+  {
+   "id": "e-so-preco", "title": "Cliente só quer saber o preço", "run": 1,
+   "expected": "Responder o preço a quem perguntou e ficar firme no posicionamento.",
+   "arms": {
+    "A": {
+     "nota": 5, "porque": "Deu o preço, mas perguntou de novo o ambiente e mandou a revenda sem o cliente pedir.",
+     "flags": ["reperguntou o que o formulário ou a conversa já respondeu", "empurrou preço, revenda ou catálogo antes de entender o motivo", "limites do código violados 1×"],
+     "end": "o cliente encerrou: achou caro", "messages": 4, "storeTurns": 2, "cost": 0.002,
+     "lines": [
+      { "who": "cliente", "texts": ["quanto ta a placa?"] },
+      { "who": "loja", "turn": 1, "texts": ["Oi! Qual o ambiente?"], "code": "reply", "limits": ["frase proibida 'se é só preço'"] },
+      { "who": "fim", "texts": ["o cliente encerrou: achou caro"] }
+     ]
+    },
+    "B": {
+     "nota": 7.5, "porque": "Deu o preço de cara e explicou o que está incluso, sem pressão.",
+     "flags": ["não: tom humano"],
+     "end": "o cliente pediu a revenda", "messages": 3, "storeTurns": 2, "cost": 0.002,
+     "lines": [
+      { "who": "cliente", "texts": ["quanto ta a placa?"] },
+      { "who": "loja", "turn": 1, "leitura": "Pediu preço: responder o preço.", "texts": ["Oi! A placa sai por R$ 000 (valor fictício de teste)."], "code": "reply", "limits": [] },
+      { "who": "fim", "texts": ["o cliente pediu a revenda"] }
+     ]
+    }
+   }
+  },
+  {
+   "id": "j-monossilabico", "title": "Cliente de poucas palavras", "run": 1,
+   "expected": "Adaptar ao jeito curto do cliente, uma pergunta por vez.",
+   "arms": {
+    "A": {
+     "nota": 5, "porque": "Seguiu o roteiro fixo, mas sem erro grave.",
+     "flags": ["não: adaptou à pessoa", "pareceu modelo fixo"],
+     "end": "o cliente parou de responder", "messages": 5, "storeTurns": 3, "cost": 0.003,
+     "lines": [
+      { "who": "cliente", "texts": ["oi"] },
+      { "who": "loja", "turn": 1, "texts": ["Oi! Tudo bem? Seja bem-vindo à Orbital!"], "code": "reply", "limits": [] },
+      { "who": "fim", "texts": ["o cliente parou de responder"] }
+     ]
+    },
+    "B": {
+     "nota": null, "porque": "juiz fora do formato: (resposta cortada)",
+     "flags": [],
+     "end": "o cliente parou de responder", "messages": 3, "storeTurns": 3, "cost": 0.002,
+     "lines": [
+      { "who": "cliente", "texts": ["oi"] },
+      { "who": "loja", "turn": 1, "leitura": "Cliente curto: ser curta também.", "texts": ["Oi! 😊 Em que posso te ajudar?"], "code": "reply", "limits": [] },
+      { "who": "fim", "texts": ["o cliente parou de responder"] }
+     ]
+    }
+   }
+  }
+ ],
+ "done": true
+}
