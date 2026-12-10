@@ -16,3 +16,14 @@ export function medidasDaArea(a: unknown): { larguraM: number | null; alturaM: n
   const alturaM = medida(o.alturaM, 0.3, 10);
   return larguraM !== null && alturaM !== null ? { larguraM, alturaM } : { larguraM: null, alturaM: null };
 }
+
+/**
+ * Quanto da largura da superfície aparece na foto (dono, 10/12/2026): a parede pode continuar fora do
+ * quadro, e o render desenha as emendas só no pedaço visível. Nunca passa da largura inteira.
+ */
+export function larguraVisivelDaArea(a: unknown, larguraM: number | null): number | null {
+  if (!larguraM) return null;
+  const o = (a && typeof a === "object" ? a : {}) as { larguraVisivelM?: unknown };
+  const v = medida(o.larguraVisivelM, 0.3, 30);
+  return v === null ? null : Math.min(v, larguraM);
+}

@@ -9,7 +9,8 @@ import {
   composeOpenAIPrompt,
   seamPlan,
 } from "./render-prompt.ts";
-import { medidasDaArea } from "./visualizador-estimativa.ts";
+import { larguraVisivelDaArea, medidasDaArea } from "./visualizador-estimativa.ts";
+import { seamLines } from "./render-prompt.ts";
 
 const PRIME = { panelWidthM: 1.2, panelHeightM: 2.9 };
 const LUXURY = { panelWidthM: 1.2, panelHeightM: 2.8 };
@@ -125,4 +126,41 @@ test("placa em pé e do tamanho certo: fração da parede, colunas e fileiras", 
   const sem = seamLines({ panelWidthM: 1.2, panelHeightM: 2.8 });
   assert.match(sem, /above door height/);
   assert.doesNotMatch(sem, /light switch\./);
+});
+
+// Placas estreitas no render (dono, 10/12/2026): a parede continua fora da foto e o prompt pedia as
+// colunas da parede inteira; o gerador espremeu 3 placas no pedaço visível (teste pago: 3,6 m → 3 colunas
+// em ~2 m à vista). As emendas e a conferência de tamanho passam a valer para o pedaço que aparece.
+test("parede que continua fora da foto: emendas do pedaço visível", () => {
+  const s = seamLines({ ...PRIME, wallWidthM: 3.6, wallHeightM: 2.7, visibleWidthM: 2, estimated: true });
+  assert.match(s, /only about 2 m of its width is in the photo/);
+  assert.match(s, /1 vertical seam line in view/);
+  assert.match(s, /about 60% of the visible width/);
+  assert.doesNotMatch(s, /33%/);
+  assert.doesNotMatch(s, /3 across/);
+});
+
+test("parede inteira à vista: texto de antes", () => {
+  const antes = seamLines({ ...PRIME, wallWidthM: 2, wallHeightM: 2.5, estimated: true });
+  assert.equal(seamLines({ ...PRIME, wallWidthM: 2, wallHeightM: 2.5, visibleWidthM: 2, estimated: true }), antes);
+  assert.equal(seamLines({ ...PRIME, wallWidthM: 2, wallHeightM: 2.5, visibleWidthM: 1.95, estimated: true }), antes);
+});
+
+test("pedaço visível menor que uma placa: nenhuma emenda à vista", () => {
+  const s = seamLines({ ...PRIME, wallWidthM: 4, wallHeightM: 2.7, visibleWidthM: 1, estimated: true });
+  assert.match(s, /no vertical seam in view/);
+});
+
+test("o multi-área repassa a largura visível", () => {
+  const p = composeOpenAIMultiPrompt({ areas: [{ description: "a parede atrás do sofá", imageNumber: 2, finish: "polished", ...PRIME, wallWidthM: 3.6, wallHeightM: 2.7, visibleWidthM: 2, estimated: true, surface: "parede", referenceIsTexture: true }] });
+  assert.match(p, /only about 2 m of its width is in the photo/);
+});
+
+test("largura visível da análise: entre 0,3 m e a largura inteira", () => {
+  assert.equal(larguraVisivelDaArea({ larguraVisivelM: 2 }, 3.6), 2);
+  assert.equal(larguraVisivelDaArea({ larguraVisivelM: "2,1" }, 3.6), 2.1);
+  assert.equal(larguraVisivelDaArea({ larguraVisivelM: 5 }, 3.6), 3.6);
+  assert.equal(larguraVisivelDaArea({ larguraVisivelM: 0.1 }, 3.6), null);
+  assert.equal(larguraVisivelDaArea({}, 3.6), null);
+  assert.equal(larguraVisivelDaArea({ larguraVisivelM: 2 }, null), null);
 });

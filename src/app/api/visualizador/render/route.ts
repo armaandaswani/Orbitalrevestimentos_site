@@ -421,7 +421,7 @@ export async function POST(req: NextRequest) {
 }
 
 // ── Fluxo guiado por IA: todas as áreas numa só chamada, sem máscara ─────────
-type AreaIn = { productId?: string; description?: string; wallWidthM?: number | string; wallHeightM?: number | string; referenceUrl?: string; estimated?: unknown; surface?: unknown };
+type AreaIn = { productId?: string; description?: string; wallWidthM?: number | string; wallHeightM?: number | string; visibleWidthM?: number | string; referenceUrl?: string; estimated?: unknown; surface?: unknown };
 
 // Referência enviada pelo cliente (só se o produto não carregar do banco):
 // apenas imagens do próprio site ou do storage do Supabase.
@@ -481,6 +481,9 @@ async function renderAreas(
       const l = loaded.get(a.productId)!;
       const w = toPositiveNumber(a.wallWidthM ?? null, 0), h = toPositiveNumber(a.wallHeightM ?? null, 0);
       const dims = w > 0 && w <= 50 && h > 0 && h <= 20;
+      const vis = toPositiveNumber(a.visibleWidthM ?? null, 0);
+      // Uma linha por área para o próximo relato de placa errada ser diagnosticável (dono, 10/12/2026).
+      console.info("[render/areas] medidas", JSON.stringify({ w, h, vis, estimated: a.estimated === true, surface: a.surface }));
       const perModel = !!l.product?.render_finish_description?.trim();
       return {
         description: a.description,
@@ -492,6 +495,7 @@ async function renderAreas(
         panelHeightM: toPositiveNumber(l.product?.render_panel_height_m, DEFAULT_PANEL_HEIGHT_M),
         wallWidthM: dims ? w : null,
         wallHeightM: dims ? h : null,
+        visibleWidthM: dims && vis > 0 && vis < w ? vis : null,
         estimated: dims && a.estimated === true,
         surface: a.surface === "teto" ? "teto" : "parede",
         referenceIsTexture: l.isTexture,

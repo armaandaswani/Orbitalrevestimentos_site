@@ -119,6 +119,8 @@ export function seamLines(o: {
   panelHeightM: number;
   wallWidthM?: number | null;
   wallHeightM?: number | null;
+  /** Largura da superfície que aparece na foto, quando ela continua fora do quadro. */
+  visibleWidthM?: number | null;
   estimated?: boolean;
   surface?: string | null;
 }): string {
@@ -136,6 +138,17 @@ export function seamLines(o: {
     const hor = hs.length
       ? `, and ${hs.length} horizontal seam line${hs.length !== 1 ? "s" : ""} across the full width at ${hs.map(fmtM).join(" m and ")} m from the floor`
       : "; each sheet runs from the floor (baseboard) to the ceiling in one piece, so there is NO horizontal seam";
+    // A parede continua fora da foto (dono, 10/12/2026): emendas e tamanho valem para o pedaço visível,
+    // senão o gerador espreme as colunas da parede inteira no que aparece e as placas saem estreitas.
+    const vis = o.visibleWidthM ?? 0;
+    if (vis > 0 && vis < w - 0.1) {
+      const n = Math.max(0, Math.ceil((vis - 0.02) / o.panelWidthM) - 1);
+      const emVista = n === 0
+        ? `no vertical seam in view (one ${pw} m sheet covers it)`
+        : `${n} vertical seam line${n !== 1 ? "s" : ""} in view, one every ${pw} m`;
+      const pctV = Math.min(100, Math.round((o.panelWidthM / vis) * 100)), pctA = Math.min(100, Math.round((o.panelHeightM / h) * 100));
+      return `SEAMS — draw them, they are part of the real installation: the surface measures about ${fmtM(w)} m × ${fmtM(h)} m in total, but only about ${fmtM(vis)} m of its width is in the photo (the rest continues beyond the frame). Draw the seams for the part in view only: ${emVista}${hor}. ${formaDaPlaca(o.panelWidthM, o.panelHeightM)} Size check: each full sheet spans about ${pctV}% of the visible width and ${pctA}% of the height; if your sheets come out narrower or more numerous than that, they are wrong. ${look}`;
+    }
     return `SEAMS — draw them, they are part of the real installation: the surface (about ${fmtM(w)} m × ${fmtM(h)} m) takes about ${p.sheets} sheet${p.sheets !== 1 ? "s" : ""}, ${p.cols} across: ${v}${hor}. ${tamanhoDaPlaca(o.panelWidthM, o.panelHeightM, w, h, p.cols, p.rows)} ${look}`;
   }
   const limite = fmtM(o.panelHeightM + FOLGA_ALTURA_ESTIMADA_M);
@@ -545,6 +558,7 @@ export function composeOpenAIMultiPrompt(opts: {
     panelHeightM: number;
     wallWidthM?: number | null;
     wallHeightM?: number | null;
+    visibleWidthM?: number | null;
     estimated?: boolean;
     surface?: string | null;
     referenceIsTexture: boolean;
@@ -578,7 +592,7 @@ export function composeOpenAIMultiPrompt(opts: {
     lines.push(
       `FORMAT AND SCALE: large-format sheets, ${pw} m × ${ph} m, laid side by side (vertical on walls) with fine butt joints (see SEAMS) — no grout, no frames, no trim strips, no wainscot. One sheet is ${pw} m wide (doors ≈ 2.1 m tall and outlets are size references).`,
     );
-    lines.push(seamLines({ panelWidthM: a.panelWidthM, panelHeightM: a.panelHeightM, wallWidthM: a.wallWidthM, wallHeightM: a.wallHeightM, estimated: a.estimated, surface: a.surface }));
+    lines.push(seamLines({ panelWidthM: a.panelWidthM, panelHeightM: a.panelHeightM, wallWidthM: a.wallWidthM, wallHeightM: a.wallHeightM, visibleWidthM: a.visibleWidthM, estimated: a.estimated, surface: a.surface }));
     lines.push("");
   });
   const keep = opts.keep?.trim();

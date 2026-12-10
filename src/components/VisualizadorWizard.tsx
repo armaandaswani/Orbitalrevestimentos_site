@@ -156,6 +156,8 @@ export interface Zone {
   // contar placas e emendas. Nunca viram width/height, que vão ao consultor como metragem medida.
   aiW?: number | null;
   aiH?: number | null;
+  // Quanto da largura aparece na foto (dono, 10/12/2026): a parede pode continuar fora do quadro.
+  aiVisW?: number | null;
   aiSuperficie?: string | null;
 }
 
@@ -193,11 +195,14 @@ export function parseDim(v: string): number | null {
  * Medidas da área para o render contar placas e emendas: as do cliente quando ele digitou as duas;
  * senão as que a IA de análise estimou na foto (marcadas como estimadas: o servidor dá folga na altura).
  */
-function medidasParaRender(z: Zone): { wallWidthM?: number; wallHeightM?: number; estimated?: boolean; surface: string } {
+function medidasParaRender(z: Zone): { wallWidthM?: number; wallHeightM?: number; visibleWidthM?: number; estimated?: boolean; surface: string } {
   const surface = z.surface === "teto" || z.aiSuperficie === "teto" ? "teto" : "parede";
   const w = parseDim(z.width), h = parseDim(z.height);
-  if (w && h) return { wallWidthM: w, wallHeightM: h, surface };
-  if (z.aiW && z.aiH) return { wallWidthM: z.aiW, wallHeightM: z.aiH, estimated: true, surface };
+  // Parte da largura que está na foto: a da IA; com medida digitada, a mesma proporção sobre ela.
+  const fracao = z.aiW && z.aiVisW ? Math.min(1, z.aiVisW / z.aiW) : 1;
+  const visivel = (larg: number) => (fracao < 1 ? { visibleWidthM: Math.round(larg * fracao * 100) / 100 } : {});
+  if (w && h) return { wallWidthM: w, wallHeightM: h, ...visivel(w), surface };
+  if (z.aiW && z.aiH) return { wallWidthM: z.aiW, wallHeightM: z.aiH, ...visivel(z.aiW), estimated: true, surface };
   return { wallWidthM: w ?? undefined, wallHeightM: h ?? undefined, surface };
 }
 
@@ -1543,7 +1548,7 @@ export default function VisualizadorWizard() {
           })),
         }),
       });
-      const j = (await res.json().catch(() => null)) as { areas?: { id: string; descricao: string; superficie?: string; larguraM?: number | null; alturaM?: number | null }[]; manter?: string; error?: string } | null;
+      const j = (await res.json().catch(() => null)) as { areas?: { id: string; descricao: string; superficie?: string; larguraM?: number | null; alturaM?: number | null; larguraVisivelM?: number | null }[]; manter?: string; error?: string } | null;
       if (!res.ok || !j?.areas) {
         setAnalysis({ status: "error", sig, error: j?.error || "Não consegui analisar a foto agora. Descreva a área no campo de texto." });
         return;
@@ -1552,7 +1557,7 @@ export default function VisualizadorWizard() {
       setZones((prev) => prev.map((z) => {
         const a = byId.get(z.id);
         if (!a) return z;
-        const est = { aiW: a.larguraM ?? null, aiH: a.alturaM ?? null, aiSuperficie: a.superficie ?? null };
+        const est = { aiW: a.larguraM ?? null, aiH: a.alturaM ?? null, aiVisW: a.larguraVisivelM ?? null, aiSuperficie: a.superficie ?? null };
         const d = a.descricao;
         if (!d) return { ...z, ...est };
         const editedByClient = !!z.instruction.trim() && z.instruction !== z.aiText;

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import sharp from "sharp";
-import { medidasDaArea } from "@/lib/visualizador-estimativa";
+import { larguraVisivelDaArea, medidasDaArea } from "@/lib/visualizador-estimativa";
 
 /**
  * POST /api/visualizador/analisar — a IA olha a foto + a marcação aproximada do
@@ -26,10 +26,11 @@ const SYSTEM = `Você ajuda clientes da Orbital Revestimentos a visualizar o Pai
 O cliente marcou na foto, de forma APROXIMADA, onde quer aplicar o painel: cada área aparece como um contorno colorido numerado (ou um alvo numerado, quando ele só tocou num ponto).
 A marcação é só uma indicação: descubra a SUPERFÍCIE REAL que ele quer revestir — normalmente a parede, o teto ou o móvel inteiro onde está a marcação, mesmo que o contorno pegue só parte dela ou passe por cima de quadros e objetos.
 
-Responda SOMENTE em JSON: {"areas":[{"id":"...","descricao":"...","superficie":"parede","larguraM":3.6,"alturaM":2.7}],"manter":"..."}
+Responda SOMENTE em JSON: {"areas":[{"id":"...","descricao":"...","superficie":"parede","larguraM":<número>,"alturaM":<número>,"larguraVisivelM":<número>}],"manter":"..."}
 - descricao: uma frase curta em português do Brasil que identifique a superfície sem ambiguidade para quem olha a foto: qual parede/teto/móvel, a cor ou material atual, a posição (esquerda, fundo, atrás do sofá…) e os limites (do rodapé até o teto, até a coluna preta…). Não cite produto, cor nova nem acabamento. Ex.: "toda a parede branca da esquerda, atrás da mesa de sinuca, do rodapé até o teto".
 - superficie: "parede", "teto" ou "outra" (móvel, porta, bancada).
 - larguraM e alturaM: sua estimativa, em metros, da largura e da altura da SUPERFÍCIE inteira a revestir (número com ponto). Na parede, a altura vai do rodapé até o teto ou até o rebaixo de gesso; no teto, largura e profundidade. Calcule pelas referências da foto: porta ≈ 2,10 m de altura, tomada ≈ 0,30 m e interruptor ≈ 1,10 m do chão, bancada ≈ 0,90 m, degrau ≈ 0,18 m. Não arredonde para cima nem invente: é a base para contar as placas e as emendas.
+- larguraVisivelM: quanto dessa largura APARECE na foto, em metros. Se a superfície continua para fora da borda da foto, é só o pedaço que está no quadro (pela mesma escala: porta, sofá, pia); se ela aparece inteira, é igual a larguraM.
 - manter: lista curta, em português, do que precisa continuar igual — principalmente o que está pendurado ou na frente das superfícies (quadros, TV, prateleiras, luminárias, móveis). Ex.: "os três quadros pendurados, a mesa de sinuca, o pendente e a estante iluminada".
 Se uma área já vier com texto do cliente, use-o como a intenção dele e só deixe a descrição mais precisa.`;
 
@@ -113,7 +114,7 @@ export async function POST(req: NextRequest) {
         break;
       }
       const content = JSON.parse(text)?.choices?.[0]?.message?.content ?? "";
-      const parsed = JSON.parse(content) as { areas?: Array<{ id?: unknown; descricao?: unknown; superficie?: unknown; larguraM?: unknown; alturaM?: unknown }>; manter?: unknown };
+      const parsed = JSON.parse(content) as { areas?: Array<{ id?: unknown; descricao?: unknown; superficie?: unknown; larguraM?: unknown; alturaM?: unknown; larguraVisivelM?: unknown }>; manter?: unknown };
       const lista = parsed.areas ?? [];
       const byId = new Map(lista.map((a) => [str(a.id, 40), a]));
       return NextResponse.json({
@@ -125,6 +126,7 @@ export async function POST(req: NextRequest) {
             descricao: str(a?.descricao, 300),
             superficie: sup === "teto" || sup === "outra" ? sup : "parede",
             ...medidasDaArea(a),
+            larguraVisivelM: larguraVisivelDaArea(a, medidasDaArea(a).larguraM),
           };
         }),
         manter: str(parsed.manter, 300),
