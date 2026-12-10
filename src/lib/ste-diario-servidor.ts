@@ -16,7 +16,9 @@ export type Voto = { cenario: string; voto: "bom" | "ruim" | null; comentario: s
 
 const PRODUCAO = process.env.NODE_ENV === "production";
 const PASTA_EXEMPLO = path.join(process.cwd(), "scripts/fixtures/ste-diario");
-const votosDeTeste = new Map<string, Voto>();
+// No globalThis: em dev cada rota tem o seu pacote, e a página precisa ver o voto que a rota gravou.
+const g = globalThis as typeof globalThis & { __steDiarioVotos?: Map<string, Voto> };
+const votosDeTeste = (g.__steDiarioVotos ??= new Map<string, Voto>());
 
 /** O cliente do service role, ou null quando o ambiente não tem as chaves (máquina de teste). */
 export function banco(): SupabaseClient | null {

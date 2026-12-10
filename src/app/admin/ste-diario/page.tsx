@@ -232,8 +232,6 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
         {rel && (
           <a
             href={`/api/admin/ste-diario/completo?d=${data}`}
-            target="_blank"
-            rel="noopener"
             className="text-sm text-[#2347A0] font-bold py-2"
           >
             📄 Abrir o relatório completo da noite

@@ -197,7 +197,7 @@ export function veredito(status: Status, r: Resumo | null, motivo = ""): LinhaVe
     icone: "🏁",
     texto:
       r.mediaAtual != null && r.mediaConsultiva != null
-        ? `Consultiva ${fmtNota(r.mediaConsultiva)} × Ste de hoje ${fmtNota(r.mediaAtual)}: a consultiva foi melhor em ${r.melhor} e pior em ${r.pior} de ${r.total} ${r.total === 1 ? "conversa" : "conversas"}${comparadas < r.total ? " (as outras empataram ou ficaram sem nota)" : ""}.`
+        ? `A consultiva foi melhor em ${r.melhor} e pior em ${r.pior} de ${r.total} ${r.total === 1 ? "conversa" : "conversas"}${comparadas < r.total ? " (as outras empataram ou ficaram sem nota)" : ""}.`
         : `Consultiva ${fmtNota(r.mediaConsultiva)} × Ste de hoje ${fmtNota(r.mediaAtual)}, em ${r.total} ${r.total === 1 ? "conversa" : "conversas"}.`,
   });
   const [f1, f2] = r.falhasAtual;
@@ -222,6 +222,7 @@ export const linkDoDia = (data: string): string => `${SITE}/admin/ste-diario?d=$
 
 /** E-mail das 7h: o veredito em 3 linhas e um botão. Todo texto vindo do teste é escapado. */
 export function emailHtml(data: string, status: Status, r: Resumo | null, motivo = ""): string {
+  const rodou = status !== "falhou" && !!r;
   const linhas = veredito(status, r, motivo)
     .map(
       (l) => `<tr>
@@ -245,13 +246,13 @@ export function emailHtml(data: string, status: Status, r: Resumo | null, motivo
       <div style="background:#0B1F45;padding:20px 24px">${emailLogo(140)}</div>
       <div style="padding:28px 24px 8px">
         <p style="margin:0;font-family:Georgia,serif;font-size:24px;line-height:30px;color:#0B1F45">Teste da Ste, ${dataLonga(data)}</p>
-        <p style="margin:6px 0 0;font-size:14px;line-height:20px;color:#43474e">A Ste de hoje e a versão consultiva atenderam os mesmos clientes simulados esta noite.</p>
+        ${rodou ? `<p style="margin:6px 0 0;font-size:14px;line-height:20px;color:#43474e">A Ste de hoje e a versão consultiva atenderam os mesmos clientes simulados esta noite.</p>` : ""}
         ${placar}
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:6px">${linhas}</table>
       </div>
       <div style="padding:16px 24px 30px">
-        <a href="${linkDoDia(data)}" style="display:inline-block;background:#0B1F45;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 26px">Ver as conversas e avaliar</a>
-        <p style="margin:12px 0 0;font-size:13px;line-height:19px;color:#74777f">Um 👍 ou 👎 por cliente já ajuda: a gente lê no dia seguinte e ajusta a Ste.</p>
+        <a href="${linkDoDia(data)}" style="display:inline-block;background:#0B1F45;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 26px">${rodou ? "Ver as conversas e avaliar" : "Ver os dias anteriores"}</a>
+        ${rodou ? `<p style="margin:12px 0 0;font-size:13px;line-height:19px;color:#74777f">Um 👍 ou 👎 por cliente já ajuda: a gente lê no dia seguinte e ajusta a Ste.</p>` : ""}
       </div>
       <div style="padding:16px 24px;border-top:1px solid #e6e8ec;font-size:12px;line-height:18px;color:#74777f">
         Clientes simulados, nenhum dado de cliente real. Orbital Revestimentos, envio automático diário às 7h.
