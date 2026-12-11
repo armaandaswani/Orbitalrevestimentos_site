@@ -113,6 +113,13 @@ const nextConfig: NextConfig = {
     "/api/admin/pedidos/**": ["./node_modules/pdfkit/js/data/**/*"],
     // Formal quote PDF (public funnel) generates PDFs the same way.
     "/api/orcamento/**": ["./node_modules/pdfkit/js/data/**/*"],
+    // "Baixar textura" (dono, 11/12/2026): a rota lê do disco a assinatura da
+    // Orbital e as texturas do TechStone e do PFB Luxury.
+    "/api/textura": [
+      "./public/images/brand/orbital-assinatura.svg",
+      "./public/images/techstone/download/**/*",
+      "./public/images/pfb-carbon/download/**/*",
+    ],
   },
 };
 

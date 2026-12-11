@@ -9,6 +9,20 @@
  * Sem imports com "@/" para rodar no node --test.
  */
 
+/**
+ * Versão do selo da marca na cópia baixada. Trocar o desenho do selo (lib/textura-protegida)
+ * pede um número novo: a CDN guarda cada endereço por um ano.
+ */
+export const VERSAO_TEXTURA = "1";
+
+/**
+ * Dono, 11/12/2026: o botão nunca entrega o original. Toda textura passa pela
+ * rota /api/textura, que devolve uma cópia de até 1080 px com a marca da Orbital.
+ */
+export function rotaDaTextura(original: string): string {
+  return `/api/textura?src=${encodeURIComponent(original)}&v=${VERSAO_TEXTURA}`;
+}
+
 /** Nome do arquivo sem acento nem espaço, sempre .jpg. */
 export function nomeDaTextura(nome: string): string {
   const base = nome

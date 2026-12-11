@@ -2,16 +2,20 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import Folha from "@/components/visualizador/Folha";
-import { baixarArquivo, mandarParaGaleria, prepararTextura, temGaleria } from "./salvarTextura";
+import { baixarArquivo, mandarParaGaleria, prepararTextura, rotaDaTextura, temGaleria } from "./salvarTextura";
 
 /**
  * "Baixar textura" dos catálogos (TechStone, PFB, PFB Luxury). No celular abre
  * uma folha com duas saídas: "Salvar na galeria" e "Baixar JPG". No computador
  * baixa o JPG direto. O arquivo começa a ser buscado quando a folha abre, para
  * a galeria abrir dentro do toque (salvarTextura).
+ *
+ * Dono, 11/12/2026: o arquivo é a cópia da rota /api/textura (até 1080 px, com a
+ * assinatura da Orbital no canto), nunca o original. A textura do render do
+ * Visualizador continua inteira.
  */
 export default function BaixarTextura({
-  url,
+  url: original,
   nome,
   className,
   camada,
@@ -25,6 +29,8 @@ export default function BaixarTextura({
   camada?: string;
   children: ReactNode;
 }) {
+  // Só a cópia protegida (1080 px, com a marca) chega ao navegador por aqui.
+  const url = rotaDaTextura(original);
   const [aberta, setAberta] = useState(false);
   const [pronto, setPronto] = useState<{ url: string; arquivo: File | null } | null>(null);
   const pedido = useRef<{ url: string; promessa: Promise<File | null> } | null>(null);
@@ -88,7 +94,7 @@ export default function BaixarTextura({
             </svg>
             <span>
               <span className="block font-semibold">Baixar JPG</span>
-              <span className="block text-legenda text-[#43474e]">Arquivo em alta, para usar no seu projeto</span>
+              <span className="block text-legenda text-[#43474e]">Arquivo JPG, para usar na maquete do seu projeto</span>
             </span>
           </button>
         </div>
