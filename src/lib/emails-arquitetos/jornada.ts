@@ -265,22 +265,22 @@ export const JORNADA: EmailArquiteto[] = [
     ordem: 7,
     estilo: "carta",
     pilar: "Qualidade",
-    // Dono, 11/12/2026: a Orbital é a fabricante, com produção própria; nada de "parceria com
-    // fábricas". Composição ajustada ao clima, teste em laboratório lá e aqui, e logística,
-    // distribuição e venda nossas.
+    // Dono, 11/12/2026: manchete dele. Sem "nossa fábrica", "produção própria", "certificada" nem
+    // "legislação"; a palavra é "controle de fabricação". Composição ajustada ao clima, teste em
+    // laboratório lá e aqui, e logística, distribuição e venda nossas.
     manchete: ["Somos fornecedores", "e fabricantes."],
-    preview: "Somos a fabricante: produção própria, material ajustado ao clima daqui e testado lá e aqui.",
+    preview: "Controle de fabricação, material ajustado ao clima daqui e testado lá e aqui.",
     foto: { src: `${IMG}/pfb-leque-carta.jpg`, alt: "Placas do Painel em mármores e madeiras, abertas em leque" },
-    abertura: `A Orbital é a fabricante do nosso ${PFB}. A produção é própria, e seguimos mexendo na composição do material para ele se adaptar cada vez melhor ao clima de Manaus.`,
+    abertura: `Temos o controle da fabricação do nosso ${PFB}, e seguimos ajustando a composição do material para ele se adaptar cada vez melhor ao clima de Manaus.`,
     blocos: [
-      { icone: "fabrica", titulo: "Produção própria", texto: "Nossa fábrica é certificada e cumpre a legislação, do material à placa pronta." },
+      { icone: "fabrica", titulo: "Controle de fabricação", texto: "Acompanhamos cada etapa, do material à placa pronta." },
       { icone: "agua", titulo: "Feito para o clima", texto: "Ajustamos a composição do Painel ao calor e à umidade daqui." },
-      { icone: "validado", titulo: "Testado lá e aqui", texto: "Ensaios em laboratório na fábrica e testes de novo aqui em Manaus." },
+      { icone: "validado", titulo: "Testado lá e aqui", texto: "Ensaios em laboratório na origem e testes de novo aqui em Manaus." },
       { icone: "logistica", titulo: "Tudo com a gente", texto: "Logística, distribuição e venda são nossas, até a porta do cliente." },
     ],
     convite: {
-      titulo: "Quer ver a nossa produção?",
-      texto: "Responda este e-mail que eu lhe mando os vídeos da fábrica. E, para sentir o material, a gente leva as amostras.",
+      titulo: "Quer ver como o Painel é feito?",
+      texto: "Responda este e-mail que eu lhe mando os vídeos da fabricação. E, para sentir o material, a gente leva as amostras.",
       botao: "Receber as amostras",
       caminho: VISITA,
     },
