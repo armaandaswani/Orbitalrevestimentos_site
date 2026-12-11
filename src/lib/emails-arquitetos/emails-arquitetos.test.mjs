@@ -584,3 +584,16 @@ test("o comunicado pronto só ganha o convite do Instagram; o resto fica igual a
   assert.equal(html.slice(0, inicio) + html.slice(fim), comunicadoMetropolitanoHtml());
   assert.ok(renderTexto(e).startsWith(COMUNICADO_METROPOLITANO_TEXTO));
 });
+
+test("grade de fotos: se um bloco do e-mail tem foto, todos têm (dono, 11/12/2026: 'Banheiro e box' saiu sem foto)", () => {
+  for (const e of JORNADA) {
+    const itens = e.galeria ?? [];
+    const comFoto = itens.filter((g) => g.foto?.src).length;
+    assert.ok(comFoto === 0 || comFoto === itens.length, `${e.slug}: galeria com foto em ${comFoto} de ${itens.length} blocos`);
+    // E o HTML confirma: numa grade com fotos, nenhum bloco cai no cartão sem imagem.
+    if (comFoto) {
+      const html = renderEmail(e);
+      for (const g of itens) assert.ok(html.includes(`src="${g.foto.src}"`), `${e.slug}: "${g.titulo}" sem foto no HTML`);
+    }
+  }
+});

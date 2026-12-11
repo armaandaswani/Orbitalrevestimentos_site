@@ -8,7 +8,8 @@
  *  - historia: manchete no branco, foto inteira e a obra contada como agenda;
  *  - galeria: fotos em pares com legenda; quem não tem foto vira cartão;
  *  - passos: números grandes 01, 02, 03… para um passo a passo, sem foto;
- *  - carta: só texto, como uma carta do fundador, com link em vez de botão.
+ *  - carta: carta do fundador com o rosto dele, foto e os tópicos em cartões 2×2 com ícone;
+ *  - visualizador: a simulação do Visualizador em destaque e "Como funciona" com o print da tela.
  *
  * Mesmas regras do visual do dono: texto alinhado à esquerda, pouco texto,
  * assinatura "Orbital Revestimentos | Novas possibilidades…", "foi útil?" e
@@ -220,25 +221,104 @@ function passos(p: Pecas, e: EmailArquiteto): string {
   ${convite(p, e)}`;
 }
 
-/** 7: carta do fundador, só texto, com link no lugar do botão. */
+/**
+ * 7: carta do fundador com rosto, foto e os tópicos em cartões 2×2 com ícone
+ * (dono, 11/12/2026: a carta só de texto ficou "horrível, sem elemento nenhum,
+ * sem curiosidade visual"). No celular os cartões empilham.
+ */
 function carta(p: Pecas, e: EmailArquiteto): string {
-  const paragrafos = (e.blocos ?? [])
-    .map((b) => `<p style="margin:0 0 18px;font-family:${GEORGIA};font-size:17px;line-height:1.7;color:${TEXTO};"><strong style="color:${AZUL};">${p.escapa(b.titulo)}.</strong> ${b.texto}</p>`)
-    .join("");
-  return `<tr><td class="px" style="padding:40px 40px 0;">${logoEscuro(p, "0 0 44px")}
-    <p style="margin:0 0 6px;font-family:${ARIAL};font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:${APOIO};">Uma carta de ${p.escapa("Armaan Daswani")}</p>
-    <h1 class="h1" style="margin:0 0 36px;padding-bottom:28px;border-bottom:1px solid ${LINHA};font-family:${GEORGIA};font-size:30px;line-height:1.3;font-weight:normal;font-style:italic;color:${AZUL};">${p.escapa(e.manchete[0])}<br>${p.escapa(e.manchete[1])}</h1>
-    <p style="margin:0 0 22px;font-family:${GEORGIA};font-size:18px;line-height:1.7;color:${TEXTO};">{{SAUDACAO}} ${e.abertura}</p>
-    ${paragrafos}
-    <p style="margin:8px 0 0;font-family:${GEORGIA};font-size:17px;line-height:1.7;color:${TEXTO};">${p.escapa(e.convite.titulo)} ${e.convite.texto}</p>
-    <p style="margin:18px 0 44px;font-family:${ARIAL};font-size:15px;"><a href="${p.link(e.convite.caminho)}" style="color:${AZUL_VIVO};text-decoration:underline;font-weight:700;">${p.escapa(e.convite.botao)}</a></p>
+  const blocos = e.blocos ?? [];
+  // A borda vai na própria célula: as duas da linha ficam sempre da mesma altura. O vão do meio também é .col (no celular vira o respiro entre os cartões).
+  // O respiro interno fica num div: no celular a .col zera o padding lateral da célula.
+  const cartao = (b: (typeof blocos)[number]) => `<td class="col cartao" width="254" valign="top" style="padding:0;border:1px solid ${LINHA};border-radius:6px;"><div style="padding:22px 20px 24px;">
+        ${b.icone ? `<img src="${p.SITE}/images/email/pfb-icone-${b.icone}-email.png" width="44" height="44" alt="" style="display:block;border:0;width:44px;height:44px;border-radius:8px;margin:0 0 16px;">` : ""}
+        <p style="margin:0 0 6px;font-family:${GEORGIA};font-size:18px;line-height:1.3;color:${AZUL};">${p.escapa(b.titulo)}</p>
+        <p style="margin:0;font-family:${ARIAL};font-size:14px;line-height:1.55;color:${APOIO};">${b.texto}</p>
+    </div></td>`;
+  const vao = `<td class="col" width="12" style="padding:0 0 12px;font-size:0;line-height:0;">&nbsp;</td>`;
+  const linhas: string[] = [];
+  for (let i = 0; i < blocos.length; i += 2) {
+    if (i) linhas.push(`<tr><td colspan="3" style="padding:0 0 12px;font-size:0;line-height:0;">&nbsp;</td></tr>`);
+    linhas.push(`<tr>${cartao(blocos[i])}${vao}${blocos[i + 1] ? cartao(blocos[i + 1]) : `<td class="col" width="50%">&nbsp;</td>`}</tr>`);
+  }
+  return `<tr><td class="px" style="padding:36px 40px 0;">${logoEscuro(p, "0 0 36px")}
+    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px;"><tr>
+      <td width="68" valign="middle" style="padding:0;"><img src="${p.SITE}/images/email/armaan-retrato-email.jpg" width="56" height="56" alt="Armaan Daswani" style="display:block;border:0;width:56px;height:56px;border-radius:28px;"></td>
+      <td valign="middle" style="padding:0;">
+        <p style="margin:0 0 2px;font-family:${ARIAL};font-size:11px;letter-spacing:0.2em;text-transform:uppercase;font-weight:700;color:${AZUL_VIVO};">Uma carta de</p>
+        <p style="margin:0;font-family:${GEORGIA};font-size:17px;line-height:1.3;color:${AZUL};">Armaan Daswani</p>
+      </td>
+    </tr></table>
+    <h1 class="h1" style="margin:0;font-family:${GEORGIA};font-size:32px;line-height:1.25;font-weight:normal;font-style:italic;color:${AZUL};">${p.escapa(e.manchete[0])}<br>${p.escapa(e.manchete[1])}</h1>
+  </td></tr>
+  ${fotoInteira(e.foto, p, 28)}
+  <tr><td class="px" style="padding:28px 40px 0;">
+    <p style="margin:0;font-family:${GEORGIA};font-size:18px;line-height:1.7;color:${TEXTO};">{{SAUDACAO}} ${e.abertura}</p>
+  </td></tr>
+  <tr><td class="px" style="padding:32px 40px 0;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${linhas.join("")}</table>
+  </td></tr>
+  <tr><td class="px" style="padding:28px 40px 48px;">
+    <p class="h2" style="margin:0 0 8px;font-family:${GEORGIA};font-size:24px;line-height:1.3;color:${AZUL};">${p.escapa(e.convite.titulo)}</p>
+    <p style="margin:0 0 24px;max-width:420px;font-family:${ARIAL};font-size:15px;line-height:1.55;color:${APOIO};">${e.convite.texto}</p>
+    ${botao(p, e)}
+    ${outro(p, e)}
   </td></tr>`;
 }
 
-export const ESTILOS = { dado, historia, galeria, passos, carta } as const;
+/** Foto inteira, de ponta a ponta (600 px; no celular, a largura da tela). */
+function fotoInteira(f: { src: string; alt: string } | undefined, p: Pecas, topo = 0): string {
+  return f ? `<tr><td style="padding:${topo}px 0 0;"><img src="${f.src}" width="600" alt="${p.escapa(f.alt)}" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>` : "";
+}
+
+/**
+ * 6: o Visualizador mostrado, não descrito (dono, 11/12/2026: o "passos" ficou
+ * "muito text heavy"). Manchete, a simulação do dono (a mesma parede em três
+ * acabamentos, com a plaquinha de cada modelo), a abertura curta e "Como
+ * funciona": o print da tela ao lado de quatro passos de uma linha, cada um
+ * com o número num círculo (PNG: o Outlook ignora border-radius).
+ */
+function visualizador(p: Pecas, e: EmailArquiteto): string {
+  const s = e.simulacao;
+  const passosLista = (e.blocos ?? [])
+    .map(
+      (b, i) => `<tr>
+        <td width="44" valign="top" style="padding:${i ? 18 : 0}px 0 0;"><img src="${p.SITE}/images/email/pfb-numero-${i + 1}-email.png" width="30" height="30" alt="${i + 1}" style="display:block;border:0;width:30px;height:30px;"></td>
+        <td valign="top" style="padding:${i ? 18 : 0}px 0 0;">
+          <p style="margin:0 0 2px;font-family:${GEORGIA};font-size:18px;line-height:1.25;color:${AZUL};">${p.escapa(b.titulo)}</p>
+          <p style="margin:0;font-family:${ARIAL};font-size:14px;line-height:1.5;color:${APOIO};">${b.texto}</p>
+        </td>
+      </tr>`,
+    )
+    .join("");
+  const passosTabela = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${passosLista}</table>`;
+  const comoFunciona = s?.tela
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+        <td class="col" width="252" valign="top" style="padding:0 28px 0 0;"><img src="${s.tela.src}" width="252" alt="${p.escapa(s.tela.alt)}" style="display:block;width:100%;max-width:252px;height:auto;border:0;"></td>
+        <td class="col col2" valign="top" style="padding:0;">${passosTabela}</td>
+      </tr></table>`
+    : passosTabela;
+  return `<tr><td class="px" style="padding:36px 40px 32px;">${logoEscuro(p, "0 0 36px")}
+    ${rotulo(p.escapa(e.pilar), VERDE)}
+    <h1 class="h1" style="margin:0;font-family:${GEORGIA};font-size:32px;line-height:1.25;font-weight:normal;color:${AZUL};">${p.escapa(e.manchete[0])}<br>${p.escapa(e.manchete[1])}</h1>
+  </td></tr>
+  ${fotoInteira(s?.imagem, p)}
+  ${s ? `<tr><td class="px" style="padding:12px 40px 0;"><p style="margin:0;font-family:${ARIAL};font-size:13px;line-height:1.5;color:${APOIO};">${p.escapa(s.legenda)}</p></td></tr>` : ""}
+  ${abertura(e, 32)}
+  <tr><td style="padding:40px 0 0;font-size:0;line-height:0;">&nbsp;</td></tr>
+  <tr><td class="px" bgcolor="${FUNDO}" style="background:${FUNDO};padding:36px 40px 40px;">
+    ${rotulo("Como funciona")}
+    ${comoFunciona}
+  </td></tr>
+  ${convite(p, e)}`;
+}
+
+export const ESTILOS = { dado, historia, galeria, passos, carta, visualizador } as const;
 export type Estilo = keyof typeof ESTILOS;
 
 export const CSS_ESTILOS = `
     .hero { font-size: 48px !important; }
     .col { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; border-left: 0 !important; }
-    .col img { max-width: 100% !important; }`;
+    .col img { max-width: 100% !important; }
+    .col2 { padding-top: 24px !important; }
+    .col.cartao { border-left: 1px solid ${LINHA} !important; }`;

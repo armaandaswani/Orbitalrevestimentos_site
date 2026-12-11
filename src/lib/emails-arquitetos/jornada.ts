@@ -25,7 +25,7 @@
  * versão que o dono aprovou (a fila congela assunto e HTML).
  */
 
-export type Icone = "agua" | "chamas" | "eco" | "flex" | "pragas" | "pu";
+export type Icone = "agua" | "chamas" | "eco" | "flex" | "pragas" | "pu" | "curadoria" | "fabrica" | "validado" | "logistica";
 
 export interface Bloco {
   /** Ícone à esquerda; num e-mail, ou todos os blocos têm ícone ou nenhum. */
@@ -64,9 +64,14 @@ export interface EmailArquiteto {
    */
   pronto?: { html: () => string; texto: string };
   /** Layout do e-mail (ver ./estilos.ts). Sem estilo = modelo padrão. Dois seguidos nunca repetem. */
-  estilo?: "dado" | "historia" | "galeria" | "passos" | "carta";
-  /** Fotos com legenda do estilo "galeria"; item sem foto vira cartão de texto. */
+  estilo?: "dado" | "historia" | "galeria" | "passos" | "carta" | "visualizador";
+  /** Fotos com legenda do estilo "galeria"; se um item tem foto, todos têm (teste). */
   galeria?: { titulo: string; texto: string; foto?: { src: string; alt: string } }[];
+  /**
+   * Estilo "visualizador": a simulação feita no Visualizador (uma imagem com os
+   * acabamentos e a plaquinha de cada modelo), a legenda e o print da tela.
+   */
+  simulacao?: { imagem: { src: string; alt: string }; legenda: string; tela?: { src: string; alt: string } };
 }
 
 const IMG = "https://orbitalrevestimentos.com.br/images/email";
@@ -230,16 +235,22 @@ export const JORNADA: EmailArquiteto[] = [
   {
     slug: "visualizador",
     ordem: 6,
-    estilo: "passos",
+    // Dono, 11/12/2026: o "passos" ficou "muito text heavy". Agora a imagem conta: a mesma parede em três acabamentos, feita por ele no Visualizador.
+    estilo: "visualizador",
     pilar: "Tecnologia",
     manchete: ["Veja o Painel no", "ambiente antes da obra."],
     preview: "Uma foto do ambiente basta para ver o acabamento aplicado, antes de decidir.",
-    abertura: `Usamos tecnologia para deixar cada etapa mais simples, do primeiro contato ao depois da obra. A primeira delas é o Visualizador, para ver o nosso ${PFB} no seu ambiente.`,
+    simulacao: {
+      imagem: { src: `${IMG}/visualizador-tres-acabamentos.jpg`, alt: "A mesma parede de academia simulada no Visualizador em três acabamentos do Painel, um mármore e duas madeiras" },
+      legenda: "Simulação feita no Visualizador: a mesma parede, três acabamentos.",
+      tela: { src: `${IMG}/visualizador-tela.jpg`, alt: "Tela do Visualizador no site da Orbital, com as etapas Foto, Marcar, Acabamento e Resultado" },
+    },
+    abertura: `Basta uma foto do ambiente para ver o nosso ${PFB} aplicado, antes da obra.`,
     blocos: [
-      { titulo: "Envie uma foto", texto: "Uma foto do ambiente, de frente e bem iluminada." },
-      { titulo: "Marque as superfícies", texto: "Toque na parede, no teto ou no móvel, e a IA marca a área." },
-      { titulo: "Veja aplicado", texto: "Escolha o acabamento de cada área, e a IA aplica o modelo na foto." },
-      { titulo: "E depois", texto: "Orçamento, pedido, nota e termo chegam por um link curto no celular." },
+      { titulo: "Foto", texto: "Do ambiente, de frente e bem iluminada." },
+      { titulo: "Marcar", texto: "Toque na parede, no teto ou no móvel." },
+      { titulo: "Acabamento", texto: "Escolha o modelo de cada área." },
+      { titulo: "Resultado", texto: "A IA aplica o Painel na foto." },
     ],
     convite: {
       titulo: "Experimente com o seu projeto.",
@@ -256,13 +267,13 @@ export const JORNADA: EmailArquiteto[] = [
     pilar: "Qualidade",
     manchete: ["Temos orgulho de onde", "o Painel é feito."],
     preview: "Curadoria das fábricas, matéria-prima certificada e validação aqui em Manaus.",
-    foto: { src: `${IMG}/pfb-leque-email.jpg`, alt: "Placas do Painel em mármores e madeiras, abertas em leque" },
+    foto: { src: `${IMG}/pfb-leque-carta.jpg`, alt: "Placas do Painel em mármores e madeiras, abertas em leque" },
     abertura: `O nosso ${PFB} é fabricado na China, e eu tenho orgulho disso. Lá se produz do básico ao altíssimo padrão, e nós escolhemos o altíssimo padrão.`,
     blocos: [
-      { titulo: "Curadoria", texto: "Cada fábrica e cada material passa por nós antes de levar a marca Orbital." },
-      { titulo: "Fábricas certificadas", texto: "Parceiras premiadas pela qualidade, com matéria-prima certificada do começo ao fim." },
-      { titulo: "Validado aqui", texto: "Estudos em laboratório e ART para parede e forro de teto, com a Werk Engenharia." },
-      { titulo: "Logística nossa", texto: "Somos nós que importamos e levamos até a porta do cliente." },
+      { icone: "curadoria", titulo: "Curadoria", texto: "Cada fábrica e cada material passa por nós antes de levar a marca Orbital." },
+      { icone: "fabrica", titulo: "Fábricas certificadas", texto: "Parceiras premiadas pela qualidade, com matéria-prima certificada do começo ao fim." },
+      { icone: "validado", titulo: "Validado aqui", texto: "Estudos em laboratório e ART para parede e forro de teto, com a Werk Engenharia." },
+      { icone: "logistica", titulo: "Logística nossa", texto: "Somos nós que importamos e levamos até a porta do cliente." },
     ],
     convite: {
       titulo: "Quer ver como o Painel é feito?",
@@ -284,7 +295,7 @@ export const JORNADA: EmailArquiteto[] = [
       { titulo: "Lavabos", texto: "Nas paredes e no forro, como este em mármore.", foto: { src: `${IMG}/projeto-lavabo.jpg`, alt: "Lavabo com as paredes revestidas com o Painel em mármore" } },
       { titulo: "Cozinhas", texto: "Na parede, no roda-banca e no roda-pia, como esta em Calacatta Michelangelo.", foto: { src: `${IMG}/projeto-cozinha.jpg`, alt: "Cozinha revestida com o Painel em Calacatta Michelangelo" } },
       { titulo: "Escadarias e halls", texto: "A madeira acompanha a subida, como nesta escadaria.", foto: { src: `${IMG}/ambiente-escada.jpg`, alt: "Escadaria com as paredes revestidas com o Painel em madeira" } },
-      { titulo: "Banheiro e box", texto: "Com a base impermeabilizada e a vedação contínua nas juntas, o Painel pode receber água direto." },
+      { titulo: "Banheiro e box", texto: "Com a base impermeabilizada e a vedação contínua nas juntas, o Painel pode receber água direto.", foto: { src: `${IMG}/projeto-banheiro-box.jpg`, alt: "Banheiro com box do Instituto Kleicy Abreu, paredes no Painel em Bianco Oro Supremo e forro em Louro Freijó" } },
     ],
     destaque: {
       titulo: "Em ensaio",
