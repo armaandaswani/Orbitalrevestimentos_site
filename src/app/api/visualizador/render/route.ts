@@ -8,8 +8,10 @@ import {
   finishDescription,
   DEFAULT_PANEL_WIDTH_M,
   DEFAULT_PANEL_HEIGHT_M,
+  texturaEhPlacaInteira,
   type FinishKind,
 } from "@/lib/render-prompt";
+import sharp from "sharp";
 import { OpenAIImageError, openaiConfigured, openaiEditImage } from "@/lib/openai-image";
 import { acabamentoExtra } from "@/lib/acabamentos-simulador";
 
@@ -455,14 +457,23 @@ async function renderAreas(
 
   // Uma textura por modelo (duas áreas com o mesmo modelo usam a mesma imagem).
   const productIds = [...new Set(areas.map((a) => a.productId))];
-  const loaded = new Map<string, { product: RenderProduct | null; texture: { data: string; mime: string }; isTexture: boolean; imageNumber: number }>();
+  const loaded = new Map<string, { product: RenderProduct | null; texture: { data: string; mime: string }; isTexture: boolean; wholeSheet: boolean; imageNumber: number }>();
   try {
     await Promise.all(
       productIds.map(async (id, i) => {
         const product = await loadRenderProduct(id);
         const ref = product?.render_texture_path?.trim() || product?.image_path || safeReference(areas.find((a) => a.productId === id)?.referenceUrl);
         if (!ref) throw new Error("Acabamento de referência não encontrado.");
-        loaded.set(id, { product, texture: await fetchAsBase64(toAbsolute(ref)), isTexture: !!product?.render_texture_path?.trim(), imageNumber: i + 2 });
+        const texture = await fetchAsBase64(toAbsolute(ref));
+        const isTexture = !!product?.render_texture_path?.trim();
+        // Textura com a proporção da placa = a placa inteira (dono, 11/12/2026: placas estreitas).
+        let wholeSheet = false;
+        if (isTexture) {
+          const m = await sharp(Buffer.from(texture.data, "base64")).metadata().catch(() => null);
+          wholeSheet = texturaEhPlacaInteira(m?.width ?? 0, m?.height ?? 0,
+            toPositiveNumber(product?.render_panel_width_m, DEFAULT_PANEL_WIDTH_M), toPositiveNumber(product?.render_panel_height_m, DEFAULT_PANEL_HEIGHT_M));
+        }
+        loaded.set(id, { product, texture, isTexture, wholeSheet, imageNumber: i + 2 });
       })
     );
   } catch (e) {
@@ -483,7 +494,7 @@ async function renderAreas(
       const dims = w > 0 && w <= 50 && h > 0 && h <= 20;
       const vis = toPositiveNumber(a.visibleWidthM ?? null, 0);
       // Uma linha por área para o próximo relato de placa errada ser diagnosticável (dono, 10/12/2026).
-      console.info("[render/areas] medidas", JSON.stringify({ w, h, vis, estimated: a.estimated === true, surface: a.surface }));
+      console.info("[render/areas] medidas", JSON.stringify({ w, h, vis, estimated: a.estimated === true, surface: a.surface, wholeSheet: l.wholeSheet }));
       const perModel = !!l.product?.render_finish_description?.trim();
       return {
         description: a.description,
@@ -499,6 +510,7 @@ async function renderAreas(
         estimated: dims && a.estimated === true,
         surface: a.surface === "teto" ? "teto" : "parede",
         referenceIsTexture: l.isTexture,
+        textureIsWholeSheet: l.wholeSheet,
       };
     }),
     keep: cleanText(rawKeep, 400) || null,

@@ -164,3 +164,34 @@ test("largura visível da análise: entre 0,3 m e a largura inteira", () => {
   assert.equal(larguraVisivelDaArea({}, 3.6), null);
   assert.equal(larguraVisivelDaArea({ larguraVisivelM: 2 }, null), null);
 });
+
+// Placas estreitas de novo (dono, 11/12/2026): o gerador ignora metro; a largura vai pela altura vista na foto
+// e a textura que é a placa inteira vira "uma cópia da imagem por placa".
+test("larguraPelaAltura: placa de 1,2 m numa parede de 2,6 m ≈ 46% da altura", async () => {
+  const { larguraPelaAltura } = await import("./render-prompt.ts");
+  const t = larguraPelaAltura({ panelWidthM: 1.2, panelHeightM: 2.9, wallHeightM: 2.6, surface: "parede" });
+  assert.match(t, /46%/);
+  assert.match(t, /too narrow/);
+  assert.equal(larguraPelaAltura({ panelWidthM: 1.2, panelHeightM: 2.9, wallHeightM: 2.6, surface: "teto" }), null);
+  // sem altura medida, conta pela altura da própria placa
+  assert.match(larguraPelaAltura({ panelWidthM: 1.2, panelHeightM: 2.9, surface: "parede" }), /41%/);
+});
+
+test("texturaEhPlacaInteira: proporção da imagem igual à da placa (±12%)", async () => {
+  const { texturaEhPlacaInteira } = await import("./render-prompt.ts");
+  assert.equal(texturaEhPlacaInteira(807, 1949, 1.2, 2.9), true);
+  assert.equal(texturaEhPlacaInteira(1024, 1024, 1.2, 2.9), false);
+  assert.equal(texturaEhPlacaInteira(0, 0, 1.2, 2.9), false);
+});
+
+test("composeOpenAIMultiPrompt: textura placa inteira → uma cópia por placa + largura pela altura", async () => {
+  const { composeOpenAIMultiPrompt } = await import("./render-prompt.ts");
+  const base = { description: "a parede da cama", imageNumber: 2, finish: "polished", panelWidthM: 1.2, panelHeightM: 2.9, wallWidthM: 4.2, wallHeightM: 2.6, estimated: true, surface: "parede", referenceIsTexture: true };
+  const p = composeOpenAIMultiPrompt({ areas: [{ ...base, textureIsWholeSheet: true }] });
+  assert.match(p, /ONE WHOLE SHEET/);
+  assert.match(p, /never squeeze it or slice it/);
+  assert.match(p, /46%/);
+  const q = composeOpenAIMultiPrompt({ areas: [base] });
+  assert.doesNotMatch(q, /ONE WHOLE SHEET/);
+  assert.match(q, /46%/);
+});

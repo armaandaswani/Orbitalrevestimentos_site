@@ -113,6 +113,27 @@ function tamanhoDaPlaca(pwM: number, phM: number, w: number, h: number, cols: nu
   return `${formaDaPlaca(pwM, phM)} Size check: each full sheet spans about ${pctL}% of the surface's width and ${pctA}% of its height, so there are only ${cols} column${cols !== 1 ? "s" : ""} and ${rows} row${rows !== 1 ? "s" : ""}; if your sheets come out smaller or more numerous than that, they are wrong.`;
 }
 
+/** A imagem da textura é a placa inteira quando tem a mesma proporção dela (±12%). */
+export function texturaEhPlacaInteira(texW: number, texH: number, panelWidthM: number, panelHeightM: number): boolean {
+  if (!(texW > 0 && texH > 0 && panelWidthM > 0 && panelHeightM > 0)) return false;
+  const r = texW / texH / (panelWidthM / panelHeightM);
+  return r > 0.88 && r < 1.12;
+}
+
+/**
+ * Largura da placa medida pela altura da parede NA FOTO (dono, 11/12/2026: placas estreitas de novo
+ * numa parede de 4,2 m pedida com 3 emendas). O gerador não enxerga metro; a altura da parede ele vê.
+ */
+export function larguraPelaAltura(o: { panelWidthM: number; panelHeightM: number; wallHeightM?: number | null; surface?: string | null }): string | null {
+  if (o.surface === "teto") return null;
+  const wh = o.wallHeightM && o.wallHeightM > 0 ? o.wallHeightM : 0;
+  const empilha = wh > o.panelHeightM + FOLGA_ALTURA_ESTIMADA_M;
+  const ref = wh > 0 && !empilha ? Math.min(wh, o.panelHeightM) : o.panelHeightM;
+  const pct = Math.round((o.panelWidthM / ref) * 100);
+  const contra = empilha ? "one sheet's height" : "the wall's floor-to-ceiling height";
+  return `SHEET WIDTH, MEASURED IN THE PHOTO (not in metres): anywhere along the wall, one sheet is about ${pct}% as wide as ${contra} at that same spot, in the photo's own perspective. If a sheet comes out less than about ${Math.round(pct * 0.8)}% of that height, it is too narrow: make the sheets wider and fewer, never thin strips.`;
+}
+
 /** O parágrafo SEAMS do prompt: as emendas existem, mas quase somem, como nas obras do PFB (dono, 07/12/2026). */
 export function seamLines(o: {
   panelWidthM: number;
@@ -562,6 +583,8 @@ export function composeOpenAIMultiPrompt(opts: {
     estimated?: boolean;
     surface?: string | null;
     referenceIsTexture: boolean;
+    /** A textura é a placa inteira (mesma proporção): cada placa na parede é uma cópia dela. */
+    textureIsWholeSheet?: boolean;
   }>;
   keep?: string | null;
   /** Máscara do SAM2 enviada junto: a área transparente é exatamente onde revestir. */
@@ -582,7 +605,9 @@ export function composeOpenAIMultiPrompt(opts: {
     const pw = fmt(a.panelWidthM), ph = fmt(a.panelHeightM);
     lines.push(
       `${many ? `AREA ${i + 1}` : "WHERE"}: clad ${a.description.trim()}. Cover that whole surface edge to edge, following its real perspective, corners and edges, and stop cleanly at its real borders (where it meets the ceiling, the floor or baseboard, or another surface).`,
-      a.referenceIsTexture
+      a.referenceIsTexture && a.textureIsWholeSheet && a.surface !== "teto"
+        ? `MATERIAL${many ? ` (area ${i + 1})` : ""}: the ${ordinal(a.imageNumber)} image is ONE WHOLE SHEET of the exact panel, photographed flat from edge to edge: its outline is the real sheet, ${pw} m wide × ${ph} m tall. Reproduce THAT pattern and colour faithfully — same tones, same grain or veining, same contrast. Each sheet on the wall is one copy of that whole image standing upright at the same proportions (trimmed at the ceiling where the wall is lower than the sheet), placed side by side; never squeeze it or slice it into narrower strips.`
+        : a.referenceIsTexture
         ? `MATERIAL${many ? ` (area ${i + 1})` : ""}: the ${ordinal(a.imageNumber)} image is a flat, straight-on texture swatch of the exact panel. Reproduce THAT pattern and colour faithfully — same tones, same grain or veining, same contrast. Do not invent a different material.`
         : `MATERIAL${many ? ` (area ${i + 1})` : ""}: the ${ordinal(a.imageNumber)} image shows the exact panel product. Reproduce its pattern and colour faithfully. Ignore its background and lighting.`,
       `FINISH: ${FINISH_RULES[a.finish].rule}`,
@@ -593,6 +618,8 @@ export function composeOpenAIMultiPrompt(opts: {
       `FORMAT AND SCALE: large-format sheets, ${pw} m × ${ph} m, laid side by side (vertical on walls) with fine butt joints (see SEAMS) — no grout, no frames, no trim strips, no wainscot. One sheet is ${pw} m wide (doors ≈ 2.1 m tall and outlets are size references).`,
     );
     lines.push(seamLines({ panelWidthM: a.panelWidthM, panelHeightM: a.panelHeightM, wallWidthM: a.wallWidthM, wallHeightM: a.wallHeightM, visibleWidthM: a.visibleWidthM, estimated: a.estimated, surface: a.surface }));
+    const largura = larguraPelaAltura({ panelWidthM: a.panelWidthM, panelHeightM: a.panelHeightM, wallHeightM: a.wallHeightM, surface: a.surface });
+    if (largura) lines.push(largura);
     lines.push("");
   });
   const keep = opts.keep?.trim();
