@@ -265,18 +265,18 @@ export const JORNADA: EmailArquiteto[] = [
     ordem: 7,
     estilo: "carta",
     pilar: "Qualidade",
-    // Dono, 11/12/2026: manchete dele. Sem "nossa fábrica", "produção própria", "certificada" nem
-    // "legislação"; a palavra é "controle de fabricação". Composição ajustada ao clima, teste em
-    // laboratório lá e aqui, e logística, distribuição e venda nossas.
+    // Dono, 11/12/2026: orgulho de ser fabricante, mexemos na composição, foco no controle de
+    // qualidade e no altíssimo padrão. NÃO inventar: nada de certificada, legislação, nossa
+    // fábrica, produção própria, "tudo nosso". Bloco "Testado duplamente" com as palavras dele.
     manchete: ["Somos fornecedores", "e fabricantes."],
-    preview: "Controle de fabricação, material ajustado ao clima daqui e testado lá e aqui.",
+    preview: "Mexemos na composição do Painel, com controle de qualidade e testes duplos.",
     foto: { src: `${IMG}/pfb-leque-carta.jpg`, alt: "Placas do Painel em mármores e madeiras, abertas em leque" },
-    abertura: `Temos o controle da fabricação do nosso ${PFB}, e seguimos ajustando a composição do material para ele se adaptar cada vez melhor ao clima de Manaus.`,
+    abertura: `Temos orgulho de ser fabricantes do nosso ${PFB}. Mexemos na composição do material e focamos no altíssimo padrão, com controle de qualidade.`,
     blocos: [
-      { icone: "fabrica", titulo: "Controle de fabricação", texto: "Acompanhamos cada etapa, do material à placa pronta." },
-      { icone: "agua", titulo: "Feito para o clima", texto: "Ajustamos a composição do Painel ao calor e à umidade daqui." },
-      { icone: "validado", titulo: "Testado lá e aqui", texto: "Ensaios em laboratório na origem e testes de novo aqui em Manaus." },
-      { icone: "logistica", titulo: "Tudo com a gente", texto: "Logística, distribuição e venda são nossas, até a porta do cliente." },
+      { icone: "fabrica", titulo: "Composição ajustada", texto: "Mexemos na fórmula do Painel para o calor e a umidade de Manaus." },
+      { icone: "curadoria", titulo: "Controle de qualidade", texto: "Nosso material é controlado na qualidade, no altíssimo padrão." },
+      { icone: "validado", titulo: "Testado duplamente", texto: "Em laboratório na fábrica e novamente em Manaus, com geração de ART, especialmente visando o ciclo térmico." },
+      { icone: "logistica", titulo: "Até a sua obra", texto: "Cuidamos da logística, da distribuição e da venda." },
     ],
     convite: {
       titulo: "Quer ver como o Painel é feito?",
