@@ -179,7 +179,7 @@ export const JORNADA: EmailArquiteto[] = [
     galeria: [
       { titulo: "Dinâmica Design", texto: "Na Chapada. Paredão em Terracota, com a emenda e a quina à vista.", foto: { src: `${IMG}/projeto-dinamica.jpg`, alt: "Showroom da Dinâmica Design com o paredão revestido com o Painel em Terracota" } },
       { titulo: "Foston Home", texto: "No Vieiralves. Calacatta Michelangelo na parede e no teto.", foto: { src: `${IMG}/projeto-foston.jpg`, alt: "Showroom da Foston Home com o Painel em Calacatta Michelangelo" } },
-      { titulo: "Ornare", texto: "Em Adrianópolis. Bege Travertino e Bronze Armani, com hora marcada.", foto: { src: `${IMG}/projeto-ornare.jpg`, alt: "Lavabo da Ornare revestido com o Painel em Bronze Armani" } },
+      { titulo: "Ornare", texto: "Em Adrianópolis. Bege Travertino e Bronze Armani, com hora marcada.", foto: { src: `${IMG}/projeto-ornare.jpg`, alt: "Coluna da Ornare revestida com o Painel em Bege Travertino" } },
       { titulo: "Sierra Móveis", texto: "Em Nossa Senhora das Graças. Imbuia, da linha Elegance, em madeira texturizada.", foto: { src: `${IMG}/projeto-sierra.jpg`, alt: "Parede da Sierra Móveis revestida com o Painel em Imbuia" } },
     ],
     // Dono, 11/12/2026: as 4 lojas com foto e o "mais de 50 projetos em Manaus, muitos no site".
