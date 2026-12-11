@@ -5,6 +5,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { smclickConfigured, normalizePhone, sendImage, sendText } from "@/lib/smclick";
 import { visualizadorRenderMessage, visualizadorCaption, renderShortLink, type VisualizadorItem } from "@/lib/smclick-messages";
 import { SITE_URL } from "@/lib/product-link";
+import { isMissingColumn } from "@/lib/db-compat";
+import { perfilLead } from "@/lib/visualizador-lead";
 
 // POST /api/visualizador/save-render — public, best-effort.
 //
@@ -100,6 +102,8 @@ export async function POST(req: NextRequest) {
     productCode?: string;
     name?: string;
     phone?: string;
+    // Arquiteto ou proprietário, escolhido junto do nome e do WhatsApp (dono, 11/12/2026; migração 096).
+    perfil?: string;
     // All zones the client visualized, for the WhatsApp caption (multi-zone).
     items?: VisualizadorItem[];
     // Save the render without sending the Visualizador WhatsApp message. Still
@@ -116,19 +120,26 @@ export async function POST(req: NextRequest) {
   const db = supabaseAdmin();
   const nameVal = body.name?.trim() || null;
   const phoneVal = body.phone?.trim() || null;
+  const perfilVal = perfilLead(body.perfil);
   const suppressWhatsapp = body.suppressWhatsapp === true;
 
   // ── Contact-only update (no image) ─────────────────────────────────────────
   if (!body.image) {
     const id = body.id?.trim();
     if (!id) return NextResponse.json({ error: "id obrigatório." }, { status: 400 });
-    if (!nameVal && !phoneVal) return NextResponse.json({ error: "Nenhum dado." }, { status: 400 });
+    if (!nameVal && !phoneVal && !perfilVal) return NextResponse.json({ error: "Nenhum dado." }, { status: 400 });
 
     const patch: Record<string, string | null> = {};
     if (nameVal) patch.name = nameVal;
     if (phoneVal) patch.phone = phoneVal;
+    if (perfilVal) patch.perfil = perfilVal;
 
-    const { error } = await db.from("visualizador_renders").update(patch).eq("id", id);
+    let { error } = await db.from("visualizador_renders").update(patch).eq("id", id);
+    if (error && perfilVal && isMissingColumn(error)) {
+      // Migração 096 ainda não rodou: grava o resto e o perfil se perde (só nesse intervalo).
+      delete patch.perfil;
+      ({ error } = Object.keys(patch).length ? await db.from("visualizador_renders").update(patch).eq("id", id) : { error: null });
+    }
     if (error) console.error("[save-render] contact update failed", error.message);
     // Phone just arrived (standalone lead capture) — deliver the render now.
     if (phoneVal && !suppressWhatsapp) await maybeSendRenderWhatsapp(db, id, phoneVal);
@@ -172,14 +183,20 @@ export async function POST(req: NextRequest) {
   const upsertPayload: Record<string, unknown> = { id, images };
   if (nameVal) upsertPayload.name = nameVal;
   if (phoneVal) upsertPayload.phone = phoneVal;
+  if (perfilVal) upsertPayload.perfil = perfilVal;
   // Store the caption describing what was visualized, so it's available when
   // the phone arrives later (standalone flow captures the lead after the save).
   const items = Array.isArray(body.items) ? body.items : [];
   if (items.length > 0) upsertPayload.summary = visualizadorRenderMessage(items);
 
-  const { error: writeErr } = await db
+  let { error: writeErr } = await db
     .from("visualizador_renders")
     .upsert(upsertPayload, { onConflict: "id" });
+  if (writeErr && perfilVal && isMissingColumn(writeErr)) {
+    // Migração 096 ainda não rodou: salva o render sem o perfil.
+    delete upsertPayload.perfil;
+    ({ error: writeErr } = await db.from("visualizador_renders").upsert(upsertPayload, { onConflict: "id" }));
+  }
 
   if (writeErr) {
     console.error("[save-render] upsert failed", writeErr.message);

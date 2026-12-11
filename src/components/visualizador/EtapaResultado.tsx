@@ -19,6 +19,7 @@ import { rolarParaTopo } from "./VizShell";
 import { useProporcao } from "./EditorMarcacao";
 import { tituloRevelacao, type SinaisGeracao } from "./espera";
 import { catalogoPath } from "@/lib/product-link";
+import { PERFIS_LEAD, type PerfilLead } from "@/lib/visualizador-lead";
 
 const ROTULO = "block text-[11px] font-bold uppercase tracking-[0.14em] text-[#5b5f66]";
 const CAMPO =
@@ -44,7 +45,7 @@ function prefereMenosMovimento(): boolean {
 
 export default function EtapaResultado({
   photoData, resultado, previa, gerando, sinais, modelos, erro,
-  leadEnviado, leadNome, leadTelefone, onNome, onTelefone, onEnviarLead,
+  leadEnviado, leadNome, leadTelefone, leadPerfil, onNome, onTelefone, onPerfil, onEnviarLead,
   onConsultor, onBaixar, paraGaleria = false, onOutroAcabamento, onOutroAmbiente, onTentarDeNovo, orcamento,
 }: {
   photoData: string;
@@ -59,8 +60,11 @@ export default function EtapaResultado({
   leadEnviado: boolean;
   leadNome: string;
   leadTelefone: string;
+  /** Arquiteto ou proprietário (obrigatório, dono 11/12/2026). */
+  leadPerfil: PerfilLead | null;
   onNome: (v: string) => void;
   onTelefone: (v: string) => void;
+  onPerfil: (v: PerfilLead) => void;
   onEnviarLead: () => void;
   /** Sem ele (orçamento instantâneo visível), não há "Quero este acabamento". */
   onConsultor?: () => void;
@@ -91,7 +95,7 @@ export default function EtapaResultado({
   const falhou = !gerando && !resultado && !!erro;
   const pedeContato = !leadEnviado && (emEspera || aguardandoContato);
   const telefone = telefoneValido(leadTelefone);
-  const contatoPronto = leadNome.trim().length > 0 && telefone.valido;
+  const contatoPronto = leadNome.trim().length > 0 && telefone.valido && leadPerfil !== null;
 
   const nomes = modelos.map((m) => m.nome).filter(Boolean);
   const umModelo = modelos.length === 1 ? modelos[0] : null;
@@ -283,6 +287,25 @@ export default function EtapaResultado({
           {telefone.digitos > 0 && !telefone.valido && (
             <p className="-mt-1 text-[13px] text-[#9a5b0b]">Informe um WhatsApp válido com DDD.</p>
           )}
+          <div role="radiogroup" aria-label="Você é" data-viz-perfil className="grid grid-cols-2 gap-2">
+            {PERFIS_LEAD.map((p) => {
+              const ativo = leadPerfil === p.value;
+              return (
+                <button
+                  key={p.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={ativo}
+                  onClick={() => onPerfil(p.value)}
+                  className={`min-h-12 border text-[15px] font-medium transition-[border-color,background-color,color,transform] duration-150 motion-safe:active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2347A0] ${
+                    ativo ? "border-[#0B1F45] bg-[#0B1F45] text-white" : "border-[#dfe2e6] bg-white text-[#0B1F45] hover:border-[#0B1F45]"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
           <button type="submit" disabled={!contatoPronto} className={`${PRIMARIO} mt-1`}>
             {emEspera ? "Salvar e aguardar" : "Ver resultado"}
           </button>

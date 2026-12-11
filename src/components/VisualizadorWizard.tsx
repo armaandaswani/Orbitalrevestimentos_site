@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo, useSyncExternalStore } from "react";
 import { applicationAreaFor, DEFAULT_PANEL_WIDTH_M, DEFAULT_PANEL_HEIGHT_M } from "@/lib/render-prompt";
 import { ORCAMENTO_INSTANTANEO_VISIVEL, abrirContato } from "@/lib/contato";
+import type { PerfilLead } from "@/lib/visualizador-lead";
 import {
   type Quad,
   panelLayout,
@@ -1044,8 +1045,9 @@ export default function VisualizadorWizard() {
   // Lead captured here (contact sheet before the result is revealed).
   const [leadName, setLeadName] = useState("");
   const [leadPhone, setLeadPhone] = useState("");
+  const [leadPerfil, setLeadPerfil] = useState<PerfilLead | null>(null);
   const [leadSubmitted, setLeadSubmitted] = useState(false);
-  const pendingLeadRef = useRef({ name: "", phone: "" });
+  const pendingLeadRef = useRef<{ name: string; phone: string; perfil: PerfilLead | null }>({ name: "", phone: "", perfil: null });
   const vizRenderIdRef = useRef<string>("");
 
   // ── Prefills ──────────────────────────────────────────────────────────────
@@ -1899,6 +1901,7 @@ export default function VisualizadorWizard() {
             productCode: firstProd?.code || null,
             name: pendingLeadRef.current.name || undefined,
             phone: pendingLeadRef.current.phone || undefined,
+            perfil: pendingLeadRef.current.perfil || undefined,
             items,
           }),
         });
@@ -1919,18 +1922,18 @@ export default function VisualizadorWizard() {
 
   // ── Lead submit ───────────────────────────────────────────────────────────
   const handleLeadSubmit = useCallback(() => {
-    if (!leadName.trim() || !leadPhone.trim()) return;
-    pendingLeadRef.current = { name: leadName.trim(), phone: leadPhone.trim() };
+    if (!leadName.trim() || !leadPhone.trim() || !leadPerfil) return;
+    pendingLeadRef.current = { name: leadName.trim(), phone: leadPhone.trim(), perfil: leadPerfil };
     setLeadSubmitted(true);
     const id = vizRenderIdRef.current;
     if (id) {
       void fetch("/api/visualizador/save-render", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, name: leadName.trim(), phone: leadPhone.trim() }),
+        body: JSON.stringify({ id, name: leadName.trim(), phone: leadPhone.trim(), perfil: leadPerfil }),
       }).catch(() => {});
     }
-  }, [leadName, leadPhone]);
+  }, [leadName, leadPhone, leadPerfil]);
 
   // ── Salvar ────────────────────────────────────────────────────────────────
   // O arquivo fica pronto assim que a imagem chega (o Safari só abre a folha
@@ -2014,7 +2017,7 @@ export default function VisualizadorWizard() {
         await fetch("/api/visualizador/save-render", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: existingId, name: leadName.trim() || undefined, phone: leadPhone.trim() || undefined }),
+          body: JSON.stringify({ id: existingId, name: leadName.trim() || undefined, phone: leadPhone.trim() || undefined, perfil: leadPerfil || undefined }),
         });
       } catch {}
       url += `${url.includes("?") ? "&" : "?"}viz_render=${encodeURIComponent(existingId)}`;
@@ -2033,7 +2036,7 @@ export default function VisualizadorWizard() {
             body: JSON.stringify({
               id: renderId, image: a.thumb, local: a.local,
               productName: a.productName, productCode: a.productCode,
-              name: leadName.trim() || undefined, phone: leadPhone.trim() || undefined,
+              name: leadName.trim() || undefined, phone: leadPhone.trim() || undefined, perfil: leadPerfil || undefined,
             }),
           });
           if (res.ok) { const data = (await res.json()) as { id?: string }; if (data.id) renderId = data.id; }
@@ -2042,7 +2045,7 @@ export default function VisualizadorWizard() {
       if (renderId) url += `${url.includes("?") ? "&" : "?"}viz_render=${encodeURIComponent(renderId)}`;
     }
     window.location.assign(url);
-  }, [proceeding, simuladorHref, allAmbientes, leadName, leadPhone]);
+  }, [proceeding, simuladorHref, allAmbientes, leadName, leadPhone, leadPerfil]);
 
   // ── Shell wiring ──────────────────────────────────────────────────────────
   // "Voltar" walks one screen back; hidden on Foto and while a render runs.
@@ -2212,8 +2215,10 @@ export default function VisualizadorWizard() {
             leadEnviado={leadSubmitted}
             leadNome={leadName}
             leadTelefone={leadPhone}
+            leadPerfil={leadPerfil}
             onNome={setLeadName}
             onTelefone={setLeadPhone}
+            onPerfil={setLeadPerfil}
             onEnviarLead={handleLeadSubmit}
             onConsultor={consultorVisivel ? falarComConsultor : undefined}
             onBaixar={download}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { SITE_ASSET_MANIFEST } from "@/lib/assets";
 import { nullableProductNumber, productPricePerM2, changeProductLine } from "@/lib/product-admin-pricing";
 import { productQrUrl, productUrl } from "@/lib/product-link";
+import { rotuloPerfilLead } from "@/lib/visualizador-lead";
 import { compressImage, isUnsupportedForWeb, type CompressOptions } from "@/lib/image-compress";
 import FotosExtras, { type FotoPendente } from "./projetos/FotosExtras";
 import RadarTab from "./RadarTab";
@@ -498,6 +499,7 @@ export default function AdminPage() {
     id: string;
     name: string | null;
     phone: string | null;
+    perfil?: string | null;
     images: Array<{ url: string; local: string | null; productName: string | null; productCode: string | null }>;
     created_at: string;
   }
@@ -5448,6 +5450,9 @@ export default function AdminPage() {
                             </p>
                             {(r.name || r.phone) && (
                               <span className="text-[9px] tracking-[0.15em] uppercase font-bold bg-[#e8f5e4] text-[#1F7A44] px-2 py-0.5 rounded-full">Lead</span>
+                            )}
+                            {r.perfil && (
+                              <span className="text-[9px] tracking-[0.15em] uppercase font-bold bg-[#eef1f7] text-[#0B1F45] px-2 py-0.5 rounded-full">{rotuloPerfilLead(r.perfil)}</span>
                             )}
                           </div>
                           {r.phone ? (
