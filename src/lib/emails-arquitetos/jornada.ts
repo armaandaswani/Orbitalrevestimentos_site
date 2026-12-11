@@ -268,14 +268,14 @@ export const JORNADA: EmailArquiteto[] = [
     // Dono, 11/12/2026: a Orbital é a fabricante, com produção própria; nada de "parceria com
     // fábricas". Composição ajustada ao clima, teste em laboratório lá e aqui, e logística,
     // distribuição e venda nossas.
-    manchete: ["Do material à sua obra,", "o Painel é nosso."],
+    manchete: ["Somos fornecedores", "e fabricantes."],
     preview: "Somos a fabricante: produção própria, material ajustado ao clima daqui e testado lá e aqui.",
     foto: { src: `${IMG}/pfb-leque-carta.jpg`, alt: "Placas do Painel em mármores e madeiras, abertas em leque" },
     abertura: `A Orbital é a fabricante do nosso ${PFB}. A produção é própria, e seguimos mexendo na composição do material para ele se adaptar cada vez melhor ao clima de Manaus.`,
     blocos: [
       { icone: "fabrica", titulo: "Produção própria", texto: "Nossa fábrica é certificada e cumpre a legislação, do material à placa pronta." },
       { icone: "agua", titulo: "Feito para o clima", texto: "Ajustamos a composição do Painel ao calor e à umidade daqui." },
-      { icone: "validado", titulo: "Testado lá e aqui", texto: "Ensaios em laboratório na fábrica e testes de novo em Manaus, com a Werk Engenharia." },
+      { icone: "validado", titulo: "Testado lá e aqui", texto: "Ensaios em laboratório na fábrica e testes de novo aqui em Manaus." },
       { icone: "logistica", titulo: "Tudo com a gente", texto: "Logística, distribuição e venda são nossas, até a porta do cliente." },
     ],
     convite: {
