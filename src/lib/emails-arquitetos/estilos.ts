@@ -229,12 +229,12 @@ function passos(p: Pecas, e: EmailArquiteto): string {
 function carta(p: Pecas, e: EmailArquiteto): string {
   const blocos = e.blocos ?? [];
   // A borda vai na própria célula: as duas da linha ficam sempre da mesma altura. O vão do meio também é .col (no celular vira o respiro entre os cartões).
-  // O respiro interno fica num div: no celular a .col zera o padding lateral da célula.
-  const cartao = (b: (typeof blocos)[number]) => `<td class="col cartao" width="254" valign="top" style="padding:0;border:1px solid ${LINHA};border-radius:6px;"><div style="padding:22px 20px 24px;">
+  // A .col zera o padding lateral e a borda esquerda no celular; .col.cartao (CSS_ESTILOS) devolve os dois.
+  const cartao = (b: (typeof blocos)[number]) => `<td class="col cartao" width="214" valign="top" style="padding:22px 20px 24px;border:1px solid ${LINHA};border-radius:6px;">
         ${b.icone ? `<img src="${p.SITE}/images/email/pfb-icone-${b.icone}-email.png" width="44" height="44" alt="" style="display:block;border:0;width:44px;height:44px;border-radius:8px;margin:0 0 16px;">` : ""}
         <p style="margin:0 0 6px;font-family:${GEORGIA};font-size:18px;line-height:1.3;color:${AZUL};">${p.escapa(b.titulo)}</p>
         <p style="margin:0;font-family:${ARIAL};font-size:14px;line-height:1.55;color:${APOIO};">${b.texto}</p>
-    </div></td>`;
+    </td>`;
   const vao = `<td class="col" width="12" style="padding:0 0 12px;font-size:0;line-height:0;">&nbsp;</td>`;
   const linhas: string[] = [];
   for (let i = 0; i < blocos.length; i += 2) {
@@ -321,4 +321,4 @@ export const CSS_ESTILOS = `
     .col { display: block !important; width: 100% !important; padding-left: 0 !important; padding-right: 0 !important; border-left: 0 !important; }
     .col img { max-width: 100% !important; }
     .col2 { padding-top: 24px !important; }
-    .col.cartao { border-left: 1px solid ${LINHA} !important; }`;
+    .col.cartao { border-left: 1px solid ${LINHA} !important; padding: 22px 20px 24px !important; box-sizing: border-box !important; }`;

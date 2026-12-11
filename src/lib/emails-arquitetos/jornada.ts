@@ -242,7 +242,7 @@ export const JORNADA: EmailArquiteto[] = [
     preview: "Uma foto do ambiente basta para ver o acabamento aplicado, antes de decidir.",
     simulacao: {
       imagem: { src: `${IMG}/visualizador-tres-acabamentos.jpg`, alt: "A mesma parede de academia simulada no Visualizador em três acabamentos do Painel, um mármore e duas madeiras" },
-      legenda: "Simulação feita no Visualizador: a mesma parede, três acabamentos.",
+      legenda: "Simulação feita no Visualizador, na mesma parede: PFB Prime Bianco Statuario Venato, à esquerda; PFB Luxury Louro Freijó e PFB Luxury Jatobá, à direita.",
       tela: { src: `${IMG}/visualizador-tela.jpg`, alt: "Tela do Visualizador no site da Orbital, com as etapas Foto, Marcar, Acabamento e Resultado" },
     },
     abertura: `Basta uma foto do ambiente para ver o nosso ${PFB} aplicado, antes da obra.`,
