@@ -135,9 +135,44 @@ export default function ProdutosPage() {
     return () => clearTimeout(t);
   }, []);
 
+  /**
+   * Dono, 11/12/2026: no celular, rolou "Todos" até o fim, tocou em Classic e a
+   * página ficou parada na faixa de especificações. Ao trocar de linha, a página
+   * volta ao começo da grade, com as duas barras (produtos e linhas) à vista.
+   * Só quando a grade já passou para cima da barra: quem ainda está no título
+   * não é puxado para baixo. Com "reduzir movimento", pula sem animar.
+   *
+   * O cálculo usa a barra presa no estado com o cabeçalho à vista (5rem, ou
+   * 8,5rem com a barra do catálogo; ver .ds-sob-cabecalho no globals.css): a
+   * rolagem para cima traz o cabeçalho de volta. Roda depois da troca (efeito
+   * abaixo), com a grade nova já montada; a chegada por ?linha=, o link de um
+   * modelo e o voltar do navegador não pedem rolagem.
+   */
+  const gradeRef = useRef<HTMLElement>(null);
+  const abasRef = useRef<HTMLDivElement>(null);
+  const [pedidoRolagem, setPedidoRolagem] = useState(0);
+  useEffect(() => {
+    if (pedidoRolagem === 0) return;
+    // Um quadro depois: quando a grade nova cresce, o Safari primeiro segura o
+    // fim da página no lugar e, se a rolagem já tivesse começado, a cancelava.
+    const quadro = requestAnimationFrame(() => {
+      const grade = gradeRef.current;
+      const abas = abasRef.current;
+      if (!grade || !abas) return;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const topoPreso = (document.querySelector("[data-barra-catalogo]") ? 8.5 : 5) * rem;
+      const alvo = Math.max(0, Math.round(grade.getBoundingClientRect().top + window.scrollY - topoPreso - abas.offsetHeight));
+      if (window.scrollY <= alvo + 1) return;
+      const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: alvo, behavior: reduzir ? "instant" : "smooth" });
+    });
+    return () => cancelAnimationFrame(quadro);
+  }, [pedidoRolagem]);
+
   /** Trocar a linha reflete na URL sem criar entrada no histórico. */
   const trocarLinha = (linha: Linha) => {
     setActiveLinha(linha);
+    setPedidoRolagem((n) => n + 1);
     // Antes da lista chegar, `selected` é nulo: o modelo da URL fica, senão a aba apagaria o ?modelo= e a chegada nunca o abriria.
     const modelo = selected?.code ?? (deepLinked.current ? undefined : new URLSearchParams(window.location.search).get("modelo"));
     const url = catalogoPath({ linha, modelo });
@@ -276,7 +311,7 @@ export default function ProdutosPage() {
       </section>
 
       {/* Linhas: presas logo abaixo do cabeçalho; quando ele se recolhe, sobem junto (ds-sob-cabecalho). */}
-      <div className="ds-sob-cabecalho sticky z-40 bg-[#F6F5F2] border-b border-[#e2e2e2]">
+      <div ref={abasRef} className="ds-sob-cabecalho sticky z-40 bg-[#F6F5F2] border-b border-[#e2e2e2]">
         <div className="ds-wrap">
           <div data-teste="abas-linha" className="grid grid-cols-2 sm:grid-cols-4 -mx-3 sm:-mx-5">
             {linhas.map(({ key, label, desc }) => (
@@ -303,7 +338,7 @@ export default function ProdutosPage() {
       </div>
 
       {/* Product Grid */}
-      <section className="pt-8 pb-12 lg:pt-12 lg:pb-20 bg-[#F6F5F2]">
+      <section ref={gradeRef} data-teste="grade-modelos" className="pt-8 pb-12 lg:pt-12 lg:pb-20 bg-[#F6F5F2]">
         <div className="max-w-[1280px] mx-auto px-4 lg:px-16">
           {erroProdutos && !loadingProducts ? (
             <AvisoProdutos key="aviso" onTentarDeNovo={tentarDeNovo} />
