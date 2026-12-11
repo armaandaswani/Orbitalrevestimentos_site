@@ -3,7 +3,7 @@
 // "Tem um projeto agora?"; o arquiteto do site pula o que é de cliente final.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ORIGEM_EMAIL, PROJETO_ARQ, VISITA_DIAS, VISITA_LOCAL, VISITA_PERIODO, mensagemContato, pendenciasContato, visitaLinha, visitaTexto } from "./contato.ts";
+import { ORIGEM_EMAIL, PROJETO_ARQ, VISITA_DIAS, VISITA_DIA_TANTO, VISITA_LOCAL, VISITA_PERIODO, mensagemContato, pendenciasContato, visitaLinha, visitaRespondida, visitaTexto } from "./contato.ts";
 import { personaliza } from "./emails-arquitetos/render.ts";
 import { paramsAmostras, confere, deB64url } from "./emails-arquitetos/links.ts";
 
@@ -49,10 +49,11 @@ test("arquiteto do site: sem o que valoriza e sem quando, com projeto e escritó
 test("visita: opções de local, dias úteis e período", () => {
   assert.deepEqual(VISITA_LOCAL.map((o) => o.label), ["No meu escritório", "Em outro local"]);
   assert.deepEqual(VISITA_DIAS.map((o) => o.label), ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]);
-  assert.deepEqual(VISITA_PERIODO.map((o) => o.label), ["Manhã", "Tarde"]);
+  assert.deepEqual(VISITA_PERIODO.map((o) => o.label), ["Manhã", "Tarde", "Tanto faz"]);
 });
 
-test("visita: nada é obrigatório", () => {
+// O servidor segue aceitando sem a visita (página antiga em cache); a tela é que exige (dono, 11/12/2026).
+test("visita: o servidor não recusa envio sem a visita", () => {
   assert.deepEqual(pendenciasContato({ ...doEmail, projeto: "proximos", nome: "Ana" }), []);
 });
 
@@ -111,4 +112,19 @@ test("e-mail: o botão do pré-contato leva a assinatura de quem recebeu", () =>
 
 test("visita: sábado entra no fim da lista", () => {
   assert.equal(visitaTexto({ visitaDias: ["sab", "sex"] }).dias, "sexta ou sábado");
+});
+
+test("visita: dia e período obrigatórios na tela, Tanto faz vale", () => {
+  assert.equal(visitaRespondida({ visitaLocal: "escritorio" }), false);
+  assert.equal(visitaRespondida({ visitaDias: ["ter"] }), false);
+  assert.equal(visitaRespondida({ visitaPeriodo: "manha" }), false);
+  assert.equal(visitaRespondida({ visitaDias: [VISITA_DIA_TANTO], visitaPeriodo: "tanto" }), true);
+  assert.equal(visitaRespondida({ visitaDias: ["ter", "qui"], visitaPeriodo: "tarde" }), true);
+});
+
+test("visita: Tanto faz na mensagem e no banco", () => {
+  const r = { ...doEmail, nome: "Ana", projeto: "proximos", visitaLocal: "escritorio", visitaDias: [VISITA_DIA_TANTO], visitaPeriodo: "tanto" };
+  const m = mensagemContato([], r);
+  assert.match(m, /\*Para a visita\*\n• Melhor dia: tanto faz\n• Melhor período: tanto faz/);
+  assert.equal(visitaLinha(r), "Visita: no escritório; qualquer dia; qualquer período");
 });

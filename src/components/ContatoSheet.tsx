@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ACOMPANHA, CIDADES, CONHECE, ESCRITORIO_MAX, EVENTO_CONTATO, ORIGEM_EMAIL, PERFIS, PRAZOS, PROJETO_ARQ, VALORIZA,
-  VISITA_DIAS, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO,
+  VISITA_DIAS, VISITA_DIA_TANTO, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO, visitaRespondida,
   areaTexto, linkWhatsappContato, pendenciasContato, visitaTexto,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
@@ -119,6 +119,8 @@ function ehObrigatorioOk(p: Passo, r: RespostasContato, produtos: ProdutoContato
     case "valoriza": return !!r.valoriza;
     case "prazo": return !!r.prazo;
     case "cidade": return !!r.cidade && (r.cidade !== "outra" || !!r.cidadeOutra?.trim());
+    // Dia e período obrigatórios (dono, 11/12/2026); "Tanto faz" conta como resposta.
+    case "visita": return visitaRespondida(r);
     default: return true;
   }
 }
@@ -542,12 +544,14 @@ export default function ContatoSheet() {
   const visita = visitaTexto(r);
   const visitaResumo = [
     visita.outro ? `Em outro local: ${visita.local}` : rotulo(VISITA_LOCAL, r.visitaLocal),
-    maiuscula(visita.dias),
-    maiuscula(visita.periodo),
+    visita.dias === "tanto faz" ? "Qualquer dia" : maiuscula(visita.dias),
+    visita.periodo === "tanto faz" ? "Qualquer período" : maiuscula(visita.periodo),
   ].filter(Boolean).join("\n") || "Sem preferência";
   function alternarDia(d: string) {
     setR((x) => {
-      const dias = x.visitaDias ?? [];
+      // "Tanto faz" sai sozinho: marcar um dia tira o "Tanto faz", e vice-versa.
+      if (d === VISITA_DIA_TANTO) return { ...x, visitaDias: x.visitaDias?.includes(d) ? [] : [d] };
+      const dias = (x.visitaDias ?? []).filter((v) => v !== VISITA_DIA_TANTO);
       return { ...x, visitaDias: dias.includes(d) ? dias.filter((v) => v !== d) : [...dias, d] };
     });
   }
@@ -883,10 +887,27 @@ export default function ContatoSheet() {
                         </button>
                       );
                     })}
+                    {(() => {
+                      const ativo = !!r.visitaDias?.includes(VISITA_DIA_TANTO);
+                      return (
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={ativo}
+                          aria-label="tanto faz"
+                          onClick={() => alternarDia(VISITA_DIA_TANTO)}
+                          className={`col-span-6 mt-1 min-h-[52px] border text-[16px] font-medium transition-[border-color,background-color,color,transform] duration-150 motion-safe:active:scale-[0.97] ${foco} ${
+                            ativo ? "border-[#0B1F45] bg-[#0B1F45] text-white" : "border-[#d9dce1] bg-white text-[#0B1F45] hover:border-[#0B1F45]"
+                          }`}
+                        >
+                          Tanto faz
+                        </button>
+                      );
+                    })()}
                   </div>
 
                   <p className="pc-item mt-7 mb-3 text-[15px] font-medium text-[#0B1F45]" style={cascata(4)}>Período</p>
-                  <div role="radiogroup" aria-label="Período" className="pc-item grid grid-cols-2 gap-2" style={cascata(5)}>
+                  <div role="radiogroup" aria-label="Período" className="pc-item grid grid-cols-3 gap-2" style={cascata(5)}>
                     {VISITA_PERIODO.map((p) => {
                       const ativo = r.visitaPeriodo === p.value;
                       return (

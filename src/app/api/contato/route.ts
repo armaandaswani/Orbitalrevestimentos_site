@@ -4,7 +4,7 @@ import { isMissingTable } from "@/lib/db-compat";
 import { isMissingColumn } from "@/lib/db-compat";
 import {
   ACOMPANHA, CAMPOS_NOVOS, CIDADES, ESCRITORIO_MAX, ORIGEM_EMAIL, PROJETO_ARQ, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
-  VISITA_DIAS, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO,
+  VISITA_DIAS, VISITA_DIA_TANTO, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO,
   areaTexto, detalheEspera, nomeProduto, numero, pendenciasContato, rotuloValoriza, rotulosEspera, visitaLinha,
   type ProdutoContato, type RespostasContato,
 } from "@/lib/contato";
@@ -72,7 +72,11 @@ export async function POST(req: NextRequest) {
     // Visita das amostras: só preferência; valor desconhecido é descartado, não recusa o envio.
     visitaLocal: VISITA_LOCAL.find((o) => o.value === limpo(raw.visitaLocal, 20))?.value,
     visitaLocalDetalhe: limpo(raw.visitaLocalDetalhe, VISITA_LOCAL_MAX),
-    visitaDias: Array.isArray(raw.visitaDias) ? VISITA_DIAS.map((d) => d.value).filter((d) => (raw.visitaDias as unknown[]).includes(d)) : [],
+    visitaDias: Array.isArray(raw.visitaDias)
+      ? (raw.visitaDias as unknown[]).includes(VISITA_DIA_TANTO)
+        ? [VISITA_DIA_TANTO]
+        : VISITA_DIAS.map((d) => d.value).filter((d) => (raw.visitaDias as unknown[]).includes(d))
+      : [],
     visitaPeriodo: VISITA_PERIODO.find((o) => o.value === limpo(raw.visitaPeriodo, 10))?.value,
   };
   const cupom = normalizarCupom(raw.cupom);

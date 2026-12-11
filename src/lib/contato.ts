@@ -67,7 +67,7 @@ export const ESCRITORIO_MAX = 80;
 
 /**
  * Visita das amostras (dono, 09/12/2026): uma tela antes do resumo com onde,
- * dias e período. Tudo opcional e só preferência: o consultor confirma o dia
+ * dias e período (obrigatórios desde 11/12/2026, com "Tanto faz"). Só preferência: o consultor confirma o dia
  * (a Ste nunca confirma agenda). Começa em "No meu escritório", que é o que o
  * botão do e-mail promete.
  */
@@ -86,7 +86,15 @@ export const VISITA_DIAS = [
 export const VISITA_PERIODO = [
   { value: "manha", label: "Manhã", texto: "de manhã" },
   { value: "tarde", label: "Tarde", texto: "à tarde" },
+  { value: "tanto", label: "Tanto faz", texto: "tanto faz" },
 ] as const;
+/** "Tanto faz" nos dias: sai sozinho, sem os dias marcados (dono, 11/12/2026). */
+export const VISITA_DIA_TANTO = "tanto";
+
+/** Dia e período são obrigatórios desde 11/12/2026 (dono): "Tanto faz" vale como resposta. */
+export function visitaRespondida(r: RespostasContato): boolean {
+  return (r.visitaDias?.length ?? 0) > 0 && !!r.visitaPeriodo;
+}
 export const VISITA_LOCAL_MAX = 80;
 
 /** "a, b ou c" */
@@ -99,7 +107,9 @@ export function visitaTexto(r: RespostasContato): { outro: boolean; local: strin
   const outro = r.visitaLocal === "outro";
   const detalhe = String(r.visitaLocalDetalhe ?? "").replace(/\s+/g, " ").trim().slice(0, VISITA_LOCAL_MAX);
   const local = outro ? detalhe || "fora do escritório, a combinar" : r.visitaLocal === "escritorio" ? "no escritório" : "";
-  const dias = listaOu(VISITA_DIAS.filter((d) => r.visitaDias?.includes(d.value)).map((d) => d.nome));
+  const dias = r.visitaDias?.includes(VISITA_DIA_TANTO)
+    ? "tanto faz"
+    : listaOu(VISITA_DIAS.filter((d) => r.visitaDias?.includes(d.value)).map((d) => d.nome));
   const periodo = VISITA_PERIODO.find((p) => p.value === r.visitaPeriodo)?.texto ?? "";
   return { outro, local, dias, periodo };
 }
@@ -107,7 +117,7 @@ export function visitaTexto(r: RespostasContato): { outro: boolean; local: strin
 /** Uma linha para o banco ("Visita: no escritório; terça; à tarde"); vazia sem escolha. */
 export function visitaLinha(r: RespostasContato): string {
   const v = visitaTexto(r);
-  const partes = [v.local, v.dias, v.periodo].filter(Boolean);
+  const partes = [v.local, v.dias === "tanto faz" ? "qualquer dia" : v.dias, v.periodo === "tanto faz" ? "qualquer período" : v.periodo].filter(Boolean);
   return partes.length ? `Visita: ${partes.join("; ")}` : "";
 }
 
