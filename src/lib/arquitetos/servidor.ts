@@ -44,6 +44,13 @@ async function opcional<T>(r: Promise<{ data: T[]; error: Erro }>, nome: string)
   throw new Error(`${nome}: ${error.message}`);
 }
 
+/** Fonte que sustenta as fichas: se falhar, a rodada para (lida vazia, desativaria todo mundo). */
+async function obrigatoria<T>(r: Promise<{ data: T[]; error: Erro }>, nome: string): Promise<T[]> {
+  const { data, error } = await r;
+  if (error) throw new Error(`${nome}: ${error.message}`);
+  return data;
+}
+
 const COLUNAS_PARCEIRO = "id, name, email, phone, profession, instagram, coupon_code, birthday, status, created_at";
 const COLUNAS_PARCEIRO_ANTIGO = "id, name, email, phone, profession, coupon_code, status, created_at";
 const COLUNAS_EVENTO = "arquiteto_id, origem, tipo, canal, ocorrido_em, resumo, link, autor, fonte, conta_contato, interesse";
@@ -60,21 +67,21 @@ export async function lerFontes(db: SupabaseClient) {
   if (parceiros.error && isMissingColumn(parceiros.error)) parceiros = await lerTudo<ParceiroRow>(db, "partners", COLUNAS_PARCEIRO_ANTIGO, ["id"]);
 
   const [aniversarios, crm, contatosEmail, notas, reunioes, envios, filas, cupons, reps] = await Promise.all([
-    opcional(lerTudo<AniRow>(db, "aniversarios", "id, ref, nome, profissao, escritorio, instagram, whatsapp, email, dia, mes, ano, ativo", ["id"]), "aniversarios"),
+    obrigatoria(lerTudo<AniRow>(db, "aniversarios", "id, ref, nome, profissao, escritorio, instagram, whatsapp, email, dia, mes, ano, ativo", ["id"]), "aniversarios"),
     // "*": as colunas do CRM vieram em várias migrações (019, 021, 022, 083).
-    opcional(lerTudo<CrmRow>(db, "rep_partner_crm", "*", ["id"]), "rep_partner_crm"),
+    obrigatoria(lerTudo<CrmRow>(db, "rep_partner_crm", "*", ["id"]), "rep_partner_crm"),
     opcional(lerTudo<ContatoEmailRow>(db, "arq_email_contatos", "email, nome, ref, instagram", ["email"]), "arq_email_contatos"),
-    opcional(lerTudo<NotaRow>(db, "rep_partner_notes", "id, crm_id, kind, body, author, created_at", ["id"]), "rep_partner_notes"),
-    opcional(lerTudo<ReuniaoRow>(db, "rep_meetings", "id, crm_id, partner_id, title, scheduled_at, status, location", ["id"]), "rep_meetings"),
+    obrigatoria(lerTudo<NotaRow>(db, "rep_partner_notes", "id, crm_id, kind, body, author, created_at", ["id"]), "rep_partner_notes"),
+    obrigatoria(lerTudo<ReuniaoRow>(db, "rep_meetings", "id, crm_id, partner_id, title, scheduled_at, status, location", ["id"]), "rep_meetings"),
     opcional(lerTudo<EnvioRow>(db, "arq_email_envios", "fila_id, email, aberto_em, clicou_em", ["fila_id", "email"],
       (q) => q.or("aberto_em.not.is.null,clicou_em.not.is.null")), "arq_email_envios"),
     opcional(lerTudo<{ id: string; assunto: string }>(db, "arq_email_fila", "id, assunto", ["id"]), "arq_email_fila"),
     opcional(lerTudo<CupomRow>(db, "coupon_uses", "id, coupon_code, space, product_name, sale_status, created_at", ["id"],
       (q) => q.not("coupon_code", "is", null)), "coupon_uses"),
-    opcional(lerTudo<{ id: string; status: string | null }>(db, "sales_reps", "id, status", ["id"]), "sales_reps"),
+    obrigatoria(lerTudo<{ id: string; status: string | null }>(db, "sales_reps", "id, status", ["id"]), "sales_reps"),
   ]);
   return {
-    pessoas: { aniversarios, parceiros: await opcional(Promise.resolve(parceiros), "partners"), crm, contatosEmail },
+    pessoas: { aniversarios, parceiros: await obrigatoria(Promise.resolve(parceiros), "partners"), crm, contatosEmail },
     eventos: { notas, reunioes, envios, cupons, assuntos: Object.fromEntries(filas.map((f) => [f.id, f.assunto])) },
     existentes: existentes.data,
     eventosExistentes: eventosExistentes.data,
@@ -116,6 +123,12 @@ export async function consolidar(db: SupabaseClient, origem: string, agora = new
   const inicio = Date.now();
   const f = await lerFontes(db);
   const plano = planejar({ ...f, agora, novoId: () => crypto.randomUUID() });
+  // Trava: se mais da metade das fichas ativas fosse sair de uma vez, alguma fonte veio
+  // errada (lida vazia, filtro novo). Não grava nada e avisa no log.
+  const ativas = f.existentes.filter((x) => x.ativo !== false).length;
+  if (ativas >= 20 && plano.contagem.desativadas > ativas / 2) {
+    throw new Error(`Consolidação parada: sairiam ${plano.contagem.desativadas} de ${ativas} fichas ativas. Confira as fontes.`);
+  }
   await aplicarPlano(db, plano);
   const resumo = { ...plano.contagem, ms: Date.now() - inicio };
   await db.from("arquitetos_consolidacoes").insert({ origem, resumo });

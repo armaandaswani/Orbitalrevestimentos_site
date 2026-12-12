@@ -74,16 +74,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!a) return NextResponse.json({ error: "Ficha não encontrada." }, { status: 404 });
 
   const reps = await repsAtivos(db);
+  // Representante: assumir/soltar (o id vem do cookie). Admin: escolhe qualquer um pelo corpo.
   let novo: string | null;
-  if (quem.admin) {
-    if (!("sales_rep_id" in body)) return NextResponse.json({ error: "Escolha um representante." }, { status: 400 });
-    novo = body.sales_rep_id ? String(body.sales_rep_id) : null;
-    if (novo && !reps.some((r) => r.id === novo)) return NextResponse.json({ error: "Representante não encontrado." }, { status: 400 });
-  } else if (body.acao === "assumir") {
+  let peloAdmin = false;
+  if (quem.repId && body.acao === "assumir") {
     novo = quem.repId;
-  } else if (body.acao === "soltar") {
+  } else if (quem.repId && body.acao === "soltar") {
     if (a.sales_rep_id !== quem.repId) return NextResponse.json({ error: "Só quem cuida pode soltar." }, { status: 403 });
     novo = null;
+  } else if (quem.admin && "sales_rep_id" in body) {
+    novo = body.sales_rep_id ? String(body.sales_rep_id) : null;
+    if (novo && !reps.some((r) => r.id === novo)) return NextResponse.json({ error: "Representante não encontrado." }, { status: 400 });
+    peloAdmin = true;
   } else {
     return NextResponse.json({ error: "Ação inválida." }, { status: 400 });
   }
@@ -96,8 +98,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   const nome = (rid: string | null) => (rid ? reps.find((r) => r.id === rid)?.name ?? "Representante" : null);
   const resumo = novo
-    ? (quem.admin ? `${nome(novo)} ficou responsável (pelo admin)` : `${quem.nome} assumiu`)
-    : (quem.admin ? "Ficou sem responsável (pelo admin)" : `${quem.nome} soltou`);
+    ? (peloAdmin ? `${nome(novo)} ficou responsável (pelo admin)` : `${quem.nome} assumiu`)
+    : (peloAdmin ? "Ficou sem responsável (pelo admin)" : `${quem.nome} soltou`);
   await db.from("arquiteto_eventos").insert({
     arquiteto_id: id, origem: `portal:${crypto.randomUUID()}`, fonte: "portal", tipo: "responsavel", canal: null,
     ocorrido_em: agora, resumo, autor: quem.nome, conta_contato: false, interesse: false,

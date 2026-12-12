@@ -138,6 +138,31 @@ test("data do CRM perto da nota da Ste não duplica; follow-up distante entra", 
   assert.equal(resumoDosEventos(ev, AGORA).ultimo_contato_tipo, "followup");
 });
 
+test("follow-up automático e falta na reunião não zeram o contador (nem pelo last_followup_at)", () => {
+  const ev = eventosDerivados([pessoaX], fontesEv({
+    notas: [
+      { id: "n1", crm_id: "c1", kind: "call", author: null, body: "Liguei", created_at: diasAtras(50) },
+      { id: "n2", crm_id: "c1", kind: "message", author: "Sistema", body: "Follow-up automatico enviado via SM Click: Oi!", created_at: diasAtras(5) },
+      { id: "n3", crm_id: "c1", kind: "meeting", author: null, body: "Cliente não compareceu à reunião de 01/12, 10:00.", created_at: diasAtras(9) },
+    ],
+    // O cron grava auto_followup_sent_at e last_followup_at no mesmo instante; a falta grava last_followup_at junto da nota.
+    crm: [crm("c1", { auto_followup_sent_at: diasAtras(5), last_followup_at: diasAtras(5) })],
+  }), AGORA);
+  assert.equal(ev.find((e) => e.origem === "crm:c1:last_followup_at"), undefined);
+  assert.equal(ev.find((e) => e.origem === "nota:n3").tipo, "reuniao_falhou");
+  const r = resumoDosEventos(ev, AGORA);
+  assert.equal(r.ultimo_contato_tipo, "ligacao");
+  assert.equal(r.ultimo_contato_em, new Date(diasAtras(50)).toISOString());
+  // Só a falta (sem cron): last_followup_at do mesmo minuto também não conta.
+  const ev2 = eventosDerivados([pessoaX], fontesEv({
+    notas: [{ id: "n3", crm_id: "c1", kind: "meeting", author: null, body: "Cliente não compareceu à reunião de 01/12.", created_at: diasAtras(9) }],
+    crm: [crm("c1", { last_followup_at: new Date(Date.parse(diasAtras(9)) - 2000).toISOString() })],
+  }), AGORA);
+  assert.equal(resumoDosEventos(ev2, AGORA).ultimo_contato_em, null);
+  assert.equal(classificarNota({ kind: "meeting", author: null, body: "Reunião realizada (01/12, 10:00). Gostou do Luxury" }).conta_contato, true);
+  assert.equal(classificarNota({ kind: "meeting", author: null, body: "Reunião de 01/12, 10:00 não aconteceu." }).conta_contato, false);
+});
+
 test("e-mail aberto ou clicado é sinal de interesse e não zera o contador", () => {
   const ev = eventosDerivados([pessoaX, { id: "arq-2", partnerIds: [], crmIds: [], emails: ["dupla@x.com"], cupom: null }, { id: "arq-3", partnerIds: [], crmIds: [], emails: ["dupla@x.com"], cupom: null }], fontesEv({
     notas: [{ id: "n1", crm_id: "c1", kind: "note", author: null, body: "Mandei mensagem", created_at: diasAtras(40) }],

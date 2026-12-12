@@ -50,6 +50,7 @@ export interface CrmRow {
   stage?: string | null;
   first_contact_at?: string | null;
   last_followup_at?: string | null;
+  auto_followup_sent_at?: string | null;
   last_reply_at?: string | null;
   meeting_happened_at?: string | null;
   mostruario_sent_at?: string | null;

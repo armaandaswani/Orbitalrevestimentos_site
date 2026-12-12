@@ -94,6 +94,9 @@ export function classificarNota(n: Pick<NotaRow, "kind" | "author" | "body">): C
       if (autor === "Portal do parceiro") return { ...base, tipo: "projeto_enviado", canal: "portal", conta_contato: true };
       return { ...base, tipo: "sistema", canal: "crm", conta_contato: false };
     case "meeting":
+      // Notas do "como foi a reunião?" do portal: falta não é conversa; reunião feita é.
+      if (/n[aã]o compareceu|^Reuni[aã]o de .* n[aã]o aconteceu/i.test(texto)) return { ...base, tipo: "reuniao_falhou", canal: "crm", conta_contato: false };
+      if (/^(Reuni[aã]o realizada|Resultado da reuni[aã]o)/i.test(texto)) return { ...base, tipo: "reuniao", canal: "reuniao", conta_contato: true };
       return { ...base, tipo: "reuniao_agendada", canal: autor === "Ste (IA)" ? "whatsapp" : "crm", conta_contato: true };
     case "message":
       if (autor === "Sistema") return { ...base, tipo: "mensagem_automatica", canal: "whatsapp", conta_contato: false };
@@ -169,7 +172,19 @@ export function eventosDerivados(pessoas: PessoaComId[], f: FontesEventos, agora
   // 3. Datas do CRM. As de contato só entram se não houver outro contato a menos de 12 h
   //    (a nota da Ste e o first_contact_at da mesma conversa viram um evento só).
   const contatos = new Map<string, number[]>();
-  for (const e of saida.values()) if (e.conta_contato) contatos.set(e.arquiteto_id, [...(contatos.get(e.arquiteto_id) ?? []), Date.parse(e.ocorrido_em)]);
+  // Marcas que não são conversa: o follow-up automático e a falta na reunião também gravam
+  // last_followup_at no CRM, no mesmo minuto. Essa data não vira contato.
+  const naoConversa = new Map<string, number[]>();
+  for (const e of saida.values()) {
+    const t = Date.parse(e.ocorrido_em);
+    if (e.conta_contato) contatos.set(e.arquiteto_id, [...(contatos.get(e.arquiteto_id) ?? []), t]);
+    else if (e.tipo === "mensagem_automatica" || e.tipo === "reuniao_falhou") naoConversa.set(e.arquiteto_id, [...(naoConversa.get(e.arquiteto_id) ?? []), t]);
+  }
+  for (const r of f.crm) {
+    const arq = porCrm.get(r.id);
+    const t = quando(r.auto_followup_sent_at);
+    if (arq && t !== null) naoConversa.set(arq, [...(naoConversa.get(arq) ?? []), t]);
+  }
   const datas: { arq: string; crm: string; t: number; def: (typeof CAMPOS_CRM)[number] }[] = [];
   for (const r of f.crm) {
     const arq = porCrm.get(r.id);
@@ -182,6 +197,7 @@ export function eventosDerivados(pessoas: PessoaComId[], f: FontesEventos, agora
   datas.sort((a, b) => a.t - b.t || (a.crm < b.crm ? -1 : a.crm > b.crm ? 1 : 0) || CAMPOS_CRM.indexOf(a.def) - CAMPOS_CRM.indexOf(b.def));
   for (const d of datas) {
     if (d.def.contato) {
+      if (d.def.campo === "last_followup_at" && (naoConversa.get(d.arq) ?? []).some((x) => Math.abs(x - d.t) < 10 * 60_000)) continue;
       const ja = contatos.get(d.arq) ?? [];
       if (ja.some((x) => Math.abs(x - d.t) < 12 * HORA)) continue;
       contatos.set(d.arq, [...ja, d.t]);

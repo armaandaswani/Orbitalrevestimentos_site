@@ -125,3 +125,16 @@ test("contato registrado à mão refaz o resumo da ficha", async () => {
   assert.equal(r.atualizadas + r.apagados, 0);
   assert.ok(db.tabelas.arquiteto_eventos.some((e) => e.origem === "portal:1"));
 });
+
+test("fonte principal que falha ou volta vazia não apaga a lista", async () => {
+  const db = bancoFalso(seed());
+  await consolidar(db, "teste", AGORA);
+  const antes = JSON.stringify(db.tabelas.arquitetos);
+  // CRM sumiu do cache do esquema: a rodada para, nada muda.
+  const semCrm = bancoFalso({ ...db.tabelas }, { semTabelas: ["rep_partner_crm"] });
+  await assert.rejects(consolidar(semCrm, "teste", AGORA), /rep_partner_crm/);
+  // Planilha lida vazia: sairiam quase todas as fichas, a trava segura.
+  db.tabelas.aniversarios = [];
+  await assert.rejects(consolidar(db, "teste", AGORA), /Consolidação parada/);
+  assert.equal(JSON.stringify(db.tabelas.arquitetos), antes);
+});

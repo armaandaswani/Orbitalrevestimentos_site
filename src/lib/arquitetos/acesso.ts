@@ -23,14 +23,19 @@ export async function repsAtivos(db: SupabaseClient): Promise<RepResumo[]> {
   return ((data ?? []) as { id: string; name: string }[]).map((r) => ({ id: r.id, name: r.name }));
 }
 
+/** As duas identidades valem juntas: o dono é admin e também representante ativo,
+ *  e no portal ele age como representante (assumir, "Você", autor do contato). */
 export async function quemPede(req: NextRequest, db: SupabaseClient): Promise<Quem | null> {
-  if (isAdminRequest(req)) return { admin: true, repId: null, nome: "Admin" };
+  const admin = isAdminRequest(req);
+  let rep: { id: string; name: string } | null = null;
   const repId = repIdFromRequest(req);
-  if (!repId) return null;
-  const { data } = await db.from("sales_reps").select("id, name, status").eq("id", repId).maybeSingle();
-  const rep = data as { id: string; name: string; status: string } | null;
-  if (!rep || rep.status !== "active") return null;
-  return { admin: false, repId: rep.id, nome: rep.name };
+  if (repId) {
+    const { data } = await db.from("sales_reps").select("id, name, status").eq("id", repId).maybeSingle();
+    const r = data as { id: string; name: string; status: string } | null;
+    if (r && r.status === "active") rep = r;
+  }
+  if (!admin && !rep) return null;
+  return { admin, repId: rep?.id ?? null, nome: rep?.name ?? "Admin" };
 }
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
