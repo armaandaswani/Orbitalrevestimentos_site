@@ -1,0 +1,268 @@
+/**
+ * Linha do tempo de cada arquiteto, montada do que já está no Supabase (etapa 1
+ * da aba Arquitetos, dono 12/12/2026). Sem IA: cada linha de origem vira um
+ * evento com tipo, canal, data e um resumo curto copiado da própria origem.
+ *
+ * "Último contato" = conversa de verdade (conta_contato): WhatsApp (Ste ou
+ * rep), pré-contato pelo site, projeto enviado pelo portal, reunião realizada
+ * ou marcada na conversa, ligação/mensagem/anotação de um representante e,
+ * nas próximas etapas, Direct e resposta de e-mail. E-mail aberto ou clicado
+ * é sinal de interesse (interesse): aparece, mas não zera o contador.
+ * Mensagem automática do follow-up (autor "Sistema") e o que é só do sistema
+ * (reunião cancelada, cadastro, venda) também não zeram.
+ * Puro, para testar com node --test.
+ */
+import { chaveEmail } from "./identidade.ts";
+import type { CrmRow, ParceiroRow } from "./identidade.ts";
+
+export const FONTE_CONSOLIDACAO = "consolidacao";
+
+export interface Evento {
+  arquiteto_id: string;
+  origem: string;
+  tipo: string;
+  canal: string | null;
+  ocorrido_em: string;
+  resumo: string | null;
+  link: string | null;
+  autor: string | null;
+  fonte: string;
+  conta_contato: boolean;
+  interesse: boolean;
+}
+
+export interface NotaRow { id: string; crm_id: string; kind: string | null; body: string | null; author: string | null; created_at: string | null }
+export interface ReuniaoRow { id: string; crm_id: string | null; partner_id: string | null; title: string | null; scheduled_at: string | null; status: string | null; location: string | null }
+export interface EnvioRow { fila_id: string; email: string; aberto_em: string | null; clicou_em: string | null }
+export interface CupomRow { id: string; coupon_code: string | null; space: string | null; product_name: string | null; sale_status: string | null; created_at: string | null }
+
+export interface FontesEventos {
+  notas: NotaRow[];
+  reunioes: ReuniaoRow[];
+  envios: EnvioRow[];
+  /** arq_email_fila.id → assunto */
+  assuntos: Record<string, string>;
+  cupons: CupomRow[];
+  crm: CrmRow[];
+  parceiros: ParceiroRow[];
+}
+
+/** O que a consolidação precisa saber de cada pessoa já com o id da ficha. */
+export interface PessoaComId {
+  id: string;
+  partnerIds: string[];
+  crmIds: string[];
+  emails: string[];
+  cupom: string | null;
+}
+
+const HORA = 3_600_000;
+const quando = (s: unknown): number | null => {
+  if (!s) return null;
+  const t = Date.parse(String(s));
+  return Number.isFinite(t) ? t : null;
+};
+const iso = (t: number) => new Date(t).toISOString();
+const corta = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+type Classe = Pick<Evento, "tipo" | "canal" | "conta_contato" | "resumo" | "link" | "autor">;
+
+/** Texto da nota sem as linhas que só têm link; o primeiro link de conversa ou projeto vira o link do evento. */
+function limparCorpo(body: string): { texto: string; link: string | null } {
+  let link: string | null = null;
+  const linhas: string[] = [];
+  for (const l of body.split(/\r?\n/).map((x) => x.trim()).filter(Boolean)) {
+    const m = /^(Conversa|Ver o projeto|Link):\s*(https?:\/\/\S+)\s*$/i.exec(l);
+    if (m) { link ??= m[2]; continue; }
+    if (/^WhatsApp:\s*https?:\/\/wa\.me\/\S+$/i.test(l)) continue;
+    linhas.push(l);
+  }
+  return { texto: corta(linhas.join(" · "), 220), link };
+}
+
+/** Uma nota do CRM (rep_partner_notes) → tipo do evento e se é conversa de verdade. */
+export function classificarNota(n: Pick<NotaRow, "kind" | "author" | "body">): Classe {
+  const autor = n.author?.trim() || null;
+  const { texto, link } = limparCorpo(n.body ?? "");
+  const resumo = texto || null;
+  const base = { resumo, link, autor };
+  switch (n.kind) {
+    case "system":
+      if (/^Reuni[aã]o cancelada/i.test(texto)) return { ...base, tipo: "reuniao_cancelada", canal: autor === "Ste (IA)" ? "whatsapp" : "crm", conta_contato: autor === "Ste (IA)" };
+      if (autor === "Ste (IA)") return { ...base, tipo: "whatsapp", canal: "whatsapp", conta_contato: true };
+      if (autor === "Site") return { ...base, tipo: "pre_contato", canal: "site", conta_contato: true };
+      if (autor === "Portal do parceiro") return { ...base, tipo: "projeto_enviado", canal: "portal", conta_contato: true };
+      return { ...base, tipo: "sistema", canal: "crm", conta_contato: false };
+    case "meeting":
+      return { ...base, tipo: "reuniao_agendada", canal: autor === "Ste (IA)" ? "whatsapp" : "crm", conta_contato: true };
+    case "message":
+      if (autor === "Sistema") return { ...base, tipo: "mensagem_automatica", canal: "whatsapp", conta_contato: false };
+      return { ...base, tipo: "mensagem", canal: "whatsapp", conta_contato: true };
+    case "call":
+      return { ...base, tipo: "ligacao", canal: "telefone", conta_contato: true };
+    case "followup":
+      return { ...base, tipo: "followup", canal: "crm", conta_contato: true };
+    default:
+      // "note": o que o representante escreve no CRM hoje é o registro de um contato.
+      return { ...base, tipo: "anotacao", canal: "crm", conta_contato: true };
+  }
+}
+
+const CAMPOS_CRM: { campo: keyof CrmRow; tipo: string; canal: string; contato: boolean; resumo: string }[] = [
+  { campo: "first_contact_at", tipo: "primeiro_contato", canal: "crm", contato: true, resumo: "Primeiro contato registrado no CRM" },
+  { campo: "last_reply_at", tipo: "resposta", canal: "whatsapp", contato: true, resumo: "Respondeu a mensagem" },
+  { campo: "last_followup_at", tipo: "followup", canal: "crm", contato: true, resumo: "Follow-up registrado no CRM" },
+  { campo: "meeting_happened_at", tipo: "reuniao", canal: "crm", contato: true, resumo: "Reunião realizada" },
+  { campo: "mostruario_sent_at", tipo: "mostruario_enviado", canal: "crm", contato: false, resumo: "Mostruário enviado" },
+  { campo: "mostruario_received_at", tipo: "mostruario_recebido", canal: "crm", contato: false, resumo: "Recebeu o mostruário" },
+  { campo: "last_specified_at", tipo: "especificou", canal: "crm", contato: false, resumo: "Especificou a Orbital num projeto" },
+  { campo: "project_added_at", tipo: "projeto_adicionado", canal: "crm", contato: false, resumo: "Projeto adicionado no CRM" },
+];
+
+const STATUS_VENDA: Record<string, string> = { em_orcamento: "em orçamento", concluido: "concluído" };
+
+export function eventosDerivados(pessoas: PessoaComId[], f: FontesEventos, agora: Date): Evento[] {
+  const fim = agora.getTime();
+  const porCrm = new Map<string, string>();
+  const porParceiro = new Map<string, string>();
+  const porCupom = new Map<string, string>();
+  const contagemEmail = new Map<string, string[]>();
+  for (const p of pessoas) {
+    for (const c of p.crmIds) porCrm.set(c, p.id);
+    for (const x of p.partnerIds) porParceiro.set(x, p.id);
+    if (p.cupom) porCupom.set(p.cupom.toUpperCase(), p.id);
+    for (const e of p.emails) contagemEmail.set(e, [...(contagemEmail.get(e) ?? []), p.id]);
+  }
+  // E-mail que está em duas fichas não decide de quem foi a abertura.
+  const porEmail = new Map([...contagemEmail].filter(([, ids]) => ids.length === 1).map(([e, ids]) => [e, ids[0]]));
+
+  const saida = new Map<string, Evento>();
+  const por = (e: Evento) => {
+    const ja = saida.get(e.origem);
+    if (!ja || e.ocorrido_em > ja.ocorrido_em) saida.set(e.origem, e);
+  };
+  const ev = (arquiteto_id: string, origem: string, t: number, c: Classe, interesse = false): Evento => ({
+    arquiteto_id, origem, ocorrido_em: iso(t), fonte: FONTE_CONSOLIDACAO, interesse,
+    tipo: c.tipo, canal: c.canal, resumo: c.resumo, link: c.link, autor: c.autor, conta_contato: c.conta_contato,
+  });
+
+  // 1. Notas do CRM.
+  for (const n of f.notas) {
+    const arq = porCrm.get(n.crm_id);
+    const t = quando(n.created_at);
+    if (!arq || t === null || t > fim) continue;
+    por(ev(arq, `nota:${n.id}`, t, classificarNota(n)));
+  }
+
+  // 2. Reuniões da agenda dos representantes.
+  for (const r of f.reunioes) {
+    if (r.status === "cancelled") continue;
+    const arq = (r.crm_id && porCrm.get(r.crm_id)) || (r.partner_id && porParceiro.get(r.partner_id)) || null;
+    const t = quando(r.scheduled_at);
+    if (!arq || t === null) continue;
+    const resumo = corta([r.title?.trim(), r.location?.trim()].filter(Boolean).join(" · "), 220) || null;
+    const feita = r.status === "completed" && t <= fim;
+    const tipo = feita ? "reuniao" : t > fim ? "reuniao_marcada" : "reuniao_pendente";
+    por(ev(arq, `reuniao:${r.id}`, t, { tipo, canal: "reuniao", conta_contato: feita, resumo, link: null, autor: null }));
+  }
+
+  // 3. Datas do CRM. As de contato só entram se não houver outro contato a menos de 12 h
+  //    (a nota da Ste e o first_contact_at da mesma conversa viram um evento só).
+  const contatos = new Map<string, number[]>();
+  for (const e of saida.values()) if (e.conta_contato) contatos.set(e.arquiteto_id, [...(contatos.get(e.arquiteto_id) ?? []), Date.parse(e.ocorrido_em)]);
+  const datas: { arq: string; crm: string; t: number; def: (typeof CAMPOS_CRM)[number] }[] = [];
+  for (const r of f.crm) {
+    const arq = porCrm.get(r.id);
+    if (!arq) continue;
+    for (const def of CAMPOS_CRM) {
+      const t = quando(r[def.campo]);
+      if (t !== null && t <= fim) datas.push({ arq, crm: r.id, t, def });
+    }
+  }
+  datas.sort((a, b) => a.t - b.t || (a.crm < b.crm ? -1 : a.crm > b.crm ? 1 : 0) || CAMPOS_CRM.indexOf(a.def) - CAMPOS_CRM.indexOf(b.def));
+  for (const d of datas) {
+    if (d.def.contato) {
+      const ja = contatos.get(d.arq) ?? [];
+      if (ja.some((x) => Math.abs(x - d.t) < 12 * HORA)) continue;
+      contatos.set(d.arq, [...ja, d.t]);
+    }
+    por(ev(d.arq, `crm:${d.crm}:${String(d.def.campo)}`, d.t, { tipo: d.def.tipo, canal: d.def.canal, conta_contato: d.def.contato, resumo: d.def.resumo, link: null, autor: null }));
+  }
+
+  // 4. E-mails aos arquitetos: abriu ou clicou (sinal de interesse).
+  for (const e of f.envios) {
+    const k = chaveEmail(e.email);
+    const arq = k ? porEmail.get(k) : undefined;
+    const ab = quando(e.aberto_em), cl = quando(e.clicou_em);
+    if (!arq || !k || (ab === null && cl === null)) continue;
+    const t = Math.max(ab ?? 0, cl ?? 0);
+    if (t > fim) continue;
+    const assunto = f.assuntos[e.fila_id];
+    const oque = assunto ? ` “${corta(assunto, 90)}”` : "";
+    por(ev(arq, `email:${e.fila_id}:${k}`, t, {
+      tipo: cl !== null ? "email_clicado" : "email_aberto", canal: "email", conta_contato: false,
+      resumo: cl !== null ? `Clicou no e-mail${oque}` : `Abriu o e-mail${oque}`, link: null, autor: null,
+    }, true));
+  }
+
+  // 5. Projetos com o cupom do parceiro.
+  for (const c of f.cupons) {
+    if (c.sale_status === "cancelado") continue;
+    const arq = c.coupon_code ? porCupom.get(c.coupon_code.trim().toUpperCase()) : undefined;
+    const t = quando(c.created_at);
+    if (!arq || t === null || t > fim) continue;
+    const oque = [c.space?.trim(), c.product_name?.trim()].filter(Boolean).join(" · ");
+    const status = c.sale_status ? STATUS_VENDA[c.sale_status] : null;
+    por(ev(arq, `cupom:${c.id}`, t, {
+      tipo: "venda", canal: "cupom", conta_contato: false, link: null, autor: null,
+      resumo: corta(`Projeto com o cupom${oque ? `: ${oque}` : ""}${status ? ` (${status})` : ""}`, 220),
+    }));
+  }
+
+  // 6. Cadastro como parceiro.
+  for (const x of f.parceiros) {
+    const arq = porParceiro.get(x.id);
+    const t = quando(x.created_at);
+    if (!arq || t === null || t > fim) continue;
+    por(ev(arq, `parceiro:${x.id}`, t, { tipo: "virou_parceiro", canal: "portal", conta_contato: false, resumo: "Virou parceiro(a) da Orbital", link: null, autor: null }));
+  }
+
+  return [...saida.values()].sort((a, b) => (a.origem < b.origem ? -1 : a.origem > b.origem ? 1 : 0));
+}
+
+export interface Resumo {
+  ultimo_contato_em: string | null;
+  ultimo_contato_tipo: string | null;
+  ultimo_contato_resumo: string | null;
+  ultimo_sinal_em: string | null;
+  ultimo_sinal_resumo: string | null;
+  proxima_reuniao_em: string | null;
+}
+
+type EventoResumivel = Pick<Evento, "tipo" | "ocorrido_em" | "resumo" | "conta_contato" | "interesse" | "origem">;
+
+/** Último contato de verdade, último sinal de interesse e próxima reunião. Nada no futuro conta como contato. */
+export function resumoDosEventos(eventos: EventoResumivel[], agora: Date): Resumo {
+  const fim = agora.getTime();
+  let contato: { t: number; e: EventoResumivel } | null = null;
+  let sinal: { t: number; e: EventoResumivel } | null = null;
+  let reuniao: number | null = null;
+  const depois = (t: number, e: EventoResumivel, atual: { t: number; e: EventoResumivel } | null) =>
+    !atual || t > atual.t || (t === atual.t && e.origem > atual.e.origem);
+  for (const e of eventos) {
+    const t = quando(e.ocorrido_em);
+    if (t === null) continue;
+    if (t <= fim) {
+      if (e.conta_contato && depois(t, e, contato)) contato = { t, e };
+      if (e.interesse && depois(t, e, sinal)) sinal = { t, e };
+    } else if (e.tipo === "reuniao_marcada" && (reuniao === null || t < reuniao)) reuniao = t;
+  }
+  return {
+    ultimo_contato_em: contato ? iso(contato.t) : null,
+    ultimo_contato_tipo: contato?.e.tipo ?? null,
+    ultimo_contato_resumo: contato?.e.resumo ? corta(contato.e.resumo, 140) : null,
+    ultimo_sinal_em: sinal ? iso(sinal.t) : null,
+    ultimo_sinal_resumo: sinal?.e.resumo ? corta(sinal.e.resumo, 140) : null,
+    proxima_reuniao_em: reuniao !== null ? iso(reuniao) : null,
+  };
+}

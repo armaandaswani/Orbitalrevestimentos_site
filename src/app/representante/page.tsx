@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import RepAgendaTab from "./RepAgendaTab";
 import RepCrmTab from "./RepCrmTab";
+import ArquitetosTab from "./ArquitetosTab";
 import RepPriorities from "./RepPriorities";
 import RepMeetingPrompts from "./RepMeetingPrompts";
 import ConvidarParceiro from "./ConvidarParceiro";
@@ -230,7 +231,7 @@ export default function RepresentantePage() {
     .reduce((a, u) => a + (u.sales_rep_commission_owed || 0), 0);
 
   const [partnerRankSort, setPartnerRankSort] = useState<"total" | "count" | "median">("total");
-  const [repTab, setRepTab] = useState<"overview" | "commissions" | "partners" | "agenda" | "crm">("overview");
+  const [repTab, setRepTab] = useState<"overview" | "commissions" | "partners" | "agenda" | "crm" | "arquitetos">("overview");
   const [crmFocus, setCrmFocus] = useState<string | null>(null);
   const [linkedPartners, setLinkedPartners] = useState<LinkedPartner[]>([]);
   const [partnersLoading, setPartnersLoading] = useState(false);
@@ -441,6 +442,7 @@ export default function RepresentantePage() {
             { key: "partners", label: `Meus Parceiros${linkedPartners.length > 0 ? ` (${linkedPartners.length})` : ""}` },
             { key: "agenda", label: "Agenda" },
             { key: "crm", label: "Meu CRM" },
+            { key: "arquitetos", label: "Arquitetos" },
           ] as const).map((t) => (
             <button
               key={t.key}
@@ -459,8 +461,8 @@ export default function RepresentantePage() {
 
         {repTab === "overview" && <RepPriorities repId={salesRep.id} onOpen={id => { setCrmFocus(id); setRepTab("crm"); }} />}
 
-        {/* Referral link card */}
-        {(() => {
+        {/* Referral link card (fora da aba Arquitetos: no celular ela empurraria a lista para baixo) */}
+        {repTab !== "arquitetos" && (() => {
           const referralUrl = `https://orbitalrevestimentos.com.br/parcerias?rep=${salesRep.referral_code}`;
           return (
             <div className="bg-white border border-[#e2e2e2] px-6 py-4 mb-6 flex flex-col sm:flex-row sm:items-center gap-3">
@@ -1116,6 +1118,8 @@ export default function RepresentantePage() {
         {repTab === "crm" && (
           <RepCrmTab salesRepId={salesRep.id} linkedPartners={linkedPartners} focusId={crmFocus} />
         )}
+
+        {repTab === "arquitetos" && <ArquitetosTab modo="rep" />}
       </div>
     </div>
   );

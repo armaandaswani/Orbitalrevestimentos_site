@@ -106,6 +106,29 @@ export function verifyCatalogoMetaToken(token: string | undefined | null): boole
 }
 
 // ---------------------------------------------------------------------------
+// Link da planilha dos arquitetos (=IMPORTDATA na Google Sheet do dono, só
+// leitura, 12/12/2026). Mesmo esquema da agenda: token fixo do segredo de
+// sessão, sem variável nova; trocar "v1" invalida o link se um dia vazar.
+// ---------------------------------------------------------------------------
+
+const ARQUITETOS_PLANILHA_SCOPE = "arquitetos-planilha:v1";
+
+export function arquitetosPlanilhaToken(): string {
+  return sign(ARQUITETOS_PLANILHA_SCOPE);
+}
+
+export function verifyArquitetosPlanilhaToken(token: string | undefined | null): boolean {
+  if (!token) return false;
+  let expected: string;
+  try {
+    expected = arquitetosPlanilhaToken();
+  } catch {
+    return false;
+  }
+  return safeEqual(Buffer.from(token), Buffer.from(expected));
+}
+
+// ---------------------------------------------------------------------------
 // Link do e-mail do teste da Ste (dono, 10/12/2026: "um toque"): abre o
 // relatório de UM dia sem login e grava o 👍/👎 desse dia, nada mais. O dia
 // entra na assinatura; vale 30 dias. Trocar "v1" invalida todos os links.

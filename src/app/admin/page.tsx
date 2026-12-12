@@ -22,6 +22,7 @@ import AtendimentoTab from "./AtendimentoTab";
 import ContatosTab from "./ContatosTab";
 import ListaEsperaTab from "./ListaEsperaTab";
 import AniversariosTab from "./AniversariosTab";
+import ArquitetosTab from "../representante/ArquitetosTab";
 import OrganizacaoIATab from "./OrganizacaoIATab";
 import SquareCropper from "@/components/SquareCropper";
 import FinanceiroTab from "./FinanceiroTab";
@@ -5375,6 +5376,7 @@ export default function AdminPage() {
         {tab === "contatos" && authed && <ContatosTab />}
         {tab === "espera" && authed && <ListaEsperaTab />}
         {tab === "aniversarios" && authed && <AniversariosTab />}
+        {tab === "arquitetos" && authed && <ArquitetosTab modo="admin" />}
         {tab === "ia" && authed && <OrganizacaoIATab />}
 
         {/* New modules — placeholders until their redesign phases land, so the
