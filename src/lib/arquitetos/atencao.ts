@@ -22,6 +22,7 @@ export interface ArquitetoLista {
   profissao?: string | null;
   escritorio?: string | null;
   instagram?: string | null;
+  instagrams?: string[] | null;
   email?: string | null;
   emails?: string[] | null;
   aniversario_dia?: number | null;
@@ -172,7 +173,7 @@ export function passaFiltro(a: ArquitetoLista & { situacao: Situacao }, f: Filtr
   if (!["todos", "meus", "sem"].includes(f.responsavel) && a.sales_rep_id !== f.responsavel) return false;
   const q = semAcento(f.busca).replace(/^@+/, "");
   if (q) {
-    const alvo = [a.nome, a.escritorio, a.instagram, a.email, ...(a.emails ?? [])].map(semAcento).join(" ");
+    const alvo = [a.nome, a.escritorio, a.instagram, ...(a.instagrams ?? []), a.email, ...(a.emails ?? [])].map(semAcento).join(" ");
     if (!q.split(/\s+/).every((p) => alvo.includes(p))) return false;
   }
   return true;

@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingColumn, isMissingTable } from "../db-compat.ts";
 import { planejar, type FichaExistente, type Plano } from "./planejar.ts";
 import { resumoDosEventos, type Evento } from "./eventos.ts";
-import type { AniRow, ContatoEmailRow, CrmRow, ParceiroRow } from "./identidade.ts";
+import type { AniRow, ArrobaRow, ContatoEmailRow, CrmRow, ParceiroRow } from "./identidade.ts";
 import type { CupomRow, EnvioRow, NotaRow, ReuniaoRow } from "./eventos.ts";
 
 /** A migração 097 ainda não rodou neste banco. */
@@ -66,11 +66,14 @@ export async function lerFontes(db: SupabaseClient) {
   let parceiros = await lerTudo<ParceiroRow>(db, "partners", COLUNAS_PARCEIRO, ["id"]);
   if (parceiros.error && isMissingColumn(parceiros.error)) parceiros = await lerTudo<ParceiroRow>(db, "partners", COLUNAS_PARCEIRO_ANTIGO, ["id"]);
 
-  const [aniversarios, crm, contatosEmail, notas, reunioes, envios, filas, cupons, reps] = await Promise.all([
+  const [aniversarios, crm, contatosEmail, arrobas, notas, reunioes, envios, filas, cupons, reps] = await Promise.all([
     obrigatoria(lerTudo<AniRow>(db, "aniversarios", "id, ref, nome, profissao, escritorio, instagram, whatsapp, email, dia, mes, ano, ativo", ["id"]), "aniversarios"),
     // "*": as colunas do CRM vieram em várias migrações (019, 021, 022, 083).
     obrigatoria(lerTudo<CrmRow>(db, "rep_partner_crm", "*", ["id"]), "rep_partner_crm"),
     opcional(lerTudo<ContatoEmailRow>(db, "arq_email_contatos", "email, nome, ref, instagram", ["email"]), "arq_email_contatos"),
+    // Migração 098: @ que a planilha não guarda (pessoal de quem já tem ficha, ou quem só existe pelo @).
+    opcional(lerTudo<ArrobaRow>(db, "arquiteto_instagrams", "instagram, ref, membro, nome, profissao, escritorio", ["instagram"],
+      (q) => q.eq("ativo", true)), "arquiteto_instagrams"),
     obrigatoria(lerTudo<NotaRow>(db, "rep_partner_notes", "id, crm_id, kind, body, author, created_at", ["id"]), "rep_partner_notes"),
     obrigatoria(lerTudo<ReuniaoRow>(db, "rep_meetings", "id, crm_id, partner_id, title, scheduled_at, status, location", ["id"]), "rep_meetings"),
     opcional(lerTudo<EnvioRow>(db, "arq_email_envios", "fila_id, email, aberto_em, clicou_em", ["fila_id", "email"],
@@ -81,7 +84,7 @@ export async function lerFontes(db: SupabaseClient) {
     obrigatoria(lerTudo<{ id: string; status: string | null }>(db, "sales_reps", "id, status", ["id"]), "sales_reps"),
   ]);
   return {
-    pessoas: { aniversarios, parceiros: await obrigatoria(Promise.resolve(parceiros), "partners"), crm, contatosEmail },
+    pessoas: { aniversarios, parceiros: await obrigatoria(Promise.resolve(parceiros), "partners"), crm, contatosEmail, arrobas },
     eventos: { notas, reunioes, envios, cupons, assuntos: Object.fromEntries(filas.map((f) => [f.id, f.assunto])) },
     existentes: existentes.data,
     eventosExistentes: eventosExistentes.data,
@@ -148,7 +151,7 @@ export async function atualizarResumo(db: SupabaseClient, arquitetoId: string, a
   checa(await db.from("arquitetos").update({ ...r, updated_at: agora.toISOString() }).eq("id", arquitetoId), "resumo");
 }
 
-export const COLUNAS_LISTA = "id, nome, profissao, escritorio, instagram, whatsapp, email, emails, ref, aniversario_dia, aniversario_mes, cupom, sales_rep_id, ultimo_contato_em, ultimo_contato_tipo, ultimo_contato_resumo, ultimo_sinal_em, ultimo_sinal_resumo, proxima_reuniao_em, partner_ids, crm_ids";
+export const COLUNAS_LISTA = "id, nome, profissao, escritorio, instagram, instagrams, whatsapp, email, emails, ref, aniversario_dia, aniversario_mes, cupom, sales_rep_id, ultimo_contato_em, ultimo_contato_tipo, ultimo_contato_resumo, ultimo_sinal_em, ultimo_sinal_resumo, proxima_reuniao_em, partner_ids, crm_ids";
 
 /** Fichas ativas para a lista e a planilha. Lança MigracaoPendente sem a 097. */
 export async function lerFichasAtivas<T>(db: SupabaseClient): Promise<T[]> {

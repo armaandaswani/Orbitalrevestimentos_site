@@ -3,8 +3,8 @@ import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/db-compat";
 import { lerTudo, atualizarResumo } from "@/lib/arquitetos/servidor";
-import { chaveInstagram, chaveTelefone } from "@/lib/arquitetos/identidade";
-import { eventosDoLote, fichasPorInstagram, fichasPorTelefone } from "@/lib/arquitetos/conversas";
+import { chaveTelefone } from "@/lib/arquitetos/identidade";
+import { arrobasDaFicha, eventosDoLote, fichasPorInstagram, fichasPorTelefone } from "@/lib/arquitetos/conversas";
 import type { Evento } from "@/lib/arquitetos/eventos";
 
 /**
@@ -15,7 +15,7 @@ import type { Evento } from "@/lib/arquitetos/eventos";
  * nenhum texto sai da VM.
  *
  * Auth: Authorization: Bearer <ATENDENTE_API_TOKEN> (o mesmo de /api/atendente/lead).
- *   GET  → { telefones: ["91234567", …], instagrams: ["fulana.arq", …] }  das fichas ativas (a VM filtra por eles)
+ *   GET  → { telefones: ["91234567", …], instagrams: ["fulana.arq", …] }  das fichas ativas, todos os @ de cada uma (a VM filtra por eles)
  *   POST { dias: [{ canal?: "whatsapp" | "instagram", telefone | instagram, dia: "AAAA-MM-DD", ultima_em, cliente, ste, equipe, link? }],
  *          comentarios?: [{ instagram, id, em, tipo }] }
  *        → { recebidos, gravados, sem_ficha, invalidos, fichas }
@@ -33,11 +33,11 @@ function authorized(req: NextRequest): boolean {
   return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(given));
 }
 
-type Ficha = { id: string; whatsapp: string | null; telefones: string[] | null; instagram: string | null };
+type Ficha = { id: string; whatsapp: string | null; telefones: string[] | null; instagram: string | null; instagrams: string[] | null };
 
 async function fichas() {
   const db = supabaseAdmin();
-  const r = await lerTudo<Ficha>(db, "arquitetos", "id, whatsapp, telefones, instagram", ["id"], (q) => q.eq("ativo", true));
+  const r = await lerTudo<Ficha>(db, "arquitetos", "id, whatsapp, telefones, instagram, instagrams", ["id"], (q) => q.eq("ativo", true));
   if (r.error && isMissingTable(r.error)) return { db, erro: "Rode a migração 097 (arquitetos) no Supabase.", lista: [] as Ficha[] };
   if (r.error) return { db, erro: r.error.message, lista: [] as Ficha[] };
   return { db, erro: null, lista: r.data };
@@ -50,8 +50,7 @@ export async function GET(req: NextRequest) {
   const tel = new Set<string>(), ig = new Set<string>();
   for (const f of lista) {
     for (const t of [f.whatsapp, ...(f.telefones ?? [])]) { const k = chaveTelefone(t); if (k) tel.add(k); }
-    const h = chaveInstagram(f.instagram);
-    if (h) ig.add(h);
+    for (const h of arrobasDaFicha(f)) ig.add(h);
   }
   return NextResponse.json({ telefones: [...tel].sort(), instagrams: [...ig].sort() });
 }

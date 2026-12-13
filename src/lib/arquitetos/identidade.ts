@@ -67,18 +67,40 @@ export interface ContatoEmailRow {
   instagram: string | null;
 }
 
+/**
+ * Um @ do Instagram que a planilha não guarda (tabela arquiteto_instagrams,
+ * migração 098, dono 13/12/2026): o @ pessoal de quem já tem ficha (a Bianca
+ * escreve pelo @biancamachado.arq e a ficha tem o @iunaarquitetura) ou quem só
+ * existe pelo @ (a Ste marcou como arquiteto no Direct). Liga à ficha pela ref
+ * da planilha ou pela chave de um registro que já está nela ('par:<id>',
+ * 'mail:<e-mail>'…); sem ligação, o @ casa sozinho ou vira ficha nova.
+ * Nunca traz aniversário nem e-mail.
+ */
+export interface ArrobaRow {
+  instagram: string;
+  ref?: string | null;
+  membro?: string | null;
+  nome?: string | null;
+  profissao?: string | null;
+  escritorio?: string | null;
+}
+
 export interface FontesPessoas {
   aniversarios: AniRow[];
   parceiros: ParceiroRow[];
   crm: CrmRow[];
   contatosEmail: ContatoEmailRow[];
+  arrobas?: ArrobaRow[];
 }
 
 export interface DadosPessoa {
   nome: string;
   profissao: string | null;
   escritorio: string | null;
+  /** O @ principal: o da planilha quando há (é o que o Story de aniversário marca). */
   instagram: string | null;
+  /** Os outros @ da mesma pessoa (pessoal, do escritório), sem o principal, em ordem alfabética. */
+  instagrams: string[];
   whatsapp: string | null;
   email: string | null;
   emails: string[];
@@ -92,7 +114,7 @@ export interface DadosPessoa {
 
 export interface Pessoa {
   chave: string;
-  /** Chaves de todos os registros que formam a pessoa ('ani:…', 'par:…', 'crm:…', 'mail:…'), em ordem. */
+  /** Chaves de todos os registros que formam a pessoa ('ani:…', 'par:…', 'crm:…', 'mail:…', 'ig:…'), em ordem. */
   membros: string[];
   aniversarioId: string | null;
   partnerIds: string[];
@@ -143,7 +165,7 @@ interface Rascunho {
   aniversarioId: string | null;
   partnerIds: string[];
   crmIds: string[];
-  // Na ordem de prioridade: planilha > parceiro > CRM > contato de e-mail.
+  // Na ordem de prioridade: planilha > parceiro > CRM > contato de e-mail > @ avulso.
   nomes: (string | null)[];
   profissoes: (string | null)[];
   escritorios: (string | null)[];
@@ -277,11 +299,37 @@ export function agruparPessoas(f: FontesPessoas): Pessoa[] {
     indexar(i, chaves);
   }
 
+  // 5. @ que a planilha não guarda: pela ref, pelo registro indicado, pelo próprio @; senão, ficha nova.
+  const porMembro = new Map<string, number>();
+  pessoas.forEach((p, i) => { for (const m of p.membros) porMembro.set(m, i); });
+  const arrobas = [...(f.arrobas ?? [])]
+    .map((x) => ({ ...x, ig: chaveInstagram(x.instagram) }))
+    .sort((a, b) => ((a.ig ?? "") < (b.ig ?? "") ? -1 : (a.ig ?? "") > (b.ig ?? "") ? 1 : 0));
+  for (const x of arrobas) {
+    const ig = x.ig;
+    if (!ig || porMembro.has(`ig:${ig}`)) continue;
+    let i: number | null = x.ref?.trim() ? porRef.get(x.ref.trim().toUpperCase()) ?? null : null;
+    if (i === null && x.membro?.trim()) i = porMembro.get(x.membro.trim()) ?? null;
+    if (i === null) {
+      const ja = indice.get(`i:${ig}`);
+      if (ja && ja.size > 1) continue; // @ de duas fichas (sócias do mesmo escritório): não decide de quem é
+      i = ja ? [...ja][0] : nova(`ig:${ig}`);
+    }
+    const p = pessoas[i];
+    p.membros.push(`ig:${ig}`);
+    porMembro.set(`ig:${ig}`, i);
+    p.nomes.push(limpo(x.nome)); p.profissoes.push(limpo(x.profissao)); p.escritorios.push(limpo(x.escritorio));
+    p.instagrams.push(ig); p.telefonesBrutos.push(null); p.emailsBrutos.push(null);
+    if (!p.ref && limpo(x.ref)) { p.ref = String(x.ref).trim().toUpperCase(); porRef.set(p.ref, i); }
+    indexar(i, [`i:${ig}`]);
+  }
+
   return pessoas.map((p) => {
     const primeiro = (l: (string | null)[]) => l.find((v) => !!v) ?? null;
     const emails = [...new Set(p.emailsBrutos.map(chaveEmail).filter((v): v is string => !!v))].sort();
     const telefones = [...new Set(p.telefonesBrutos.map(digitos).filter((v) => v.length >= 8))].sort();
-    const ig = p.instagrams.map(chaveInstagram).find((v) => !!v) ?? null;
+    const igs = [...new Set(p.instagrams.map(chaveInstagram).filter((v): v is string => !!v))];
+    const ig = igs[0] ?? null;
     const emailExibir = primeiro(p.emailsBrutos.map((e) => (chaveEmail(e) ? String(e).trim().toLowerCase() : null)));
     return {
       chave: p.chave,
@@ -290,10 +338,11 @@ export function agruparPessoas(f: FontesPessoas): Pessoa[] {
       partnerIds: [...p.partnerIds].sort(),
       crmIds: [...p.crmIds].sort(),
       dados: {
-        nome: primeiro(p.nomes) ?? emailExibir ?? "Sem nome",
+        nome: primeiro(p.nomes) ?? emailExibir ?? (ig ? `@${ig}` : "Sem nome"),
         profissao: primeiro(p.profissoes),
         escritorio: primeiro(p.escritorios),
         instagram: ig,
+        instagrams: igs.slice(1).sort(),
         whatsapp: primeiro(p.telefonesBrutos.map((t) => (digitos(t).length >= 8 ? String(t).trim() : null))),
         email: emailExibir,
         emails,

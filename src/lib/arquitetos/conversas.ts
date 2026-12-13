@@ -115,7 +115,7 @@ export function eventoDoComentario(arquitetoId: string, c: Comentario): Evento {
   };
 }
 
-type FichaChaves = { id: string; whatsapp?: string | null; telefones?: string[] | null; instagram?: string | null };
+type FichaChaves = { id: string; whatsapp?: string | null; telefones?: string[] | null; instagram?: string | null; instagrams?: string[] | null };
 
 /**
  * Chave → ficha. Uma chave que está em duas fichas não decide de quem é a
@@ -130,9 +130,13 @@ function unicos(pares: [string | null, string][]): Map<string, string> {
 export function fichasPorTelefone(fichas: FichaChaves[]): Map<string, string> {
   return unicos(fichas.flatMap((f) => [f.whatsapp, ...(f.telefones ?? [])].map((t) => [chaveTelefone(t), f.id] as [string | null, string])));
 }
-/** @ do Instagram, sem arroba e em minúsculas. */
+/** Todos os @ de uma ficha (o principal e os outros), sem arroba e em minúsculas. */
+export function arrobasDaFicha(f: Pick<FichaChaves, "instagram" | "instagrams">): string[] {
+  return [...new Set([f.instagram, ...(f.instagrams ?? [])].map(chaveInstagram).filter((v): v is string => !!v))];
+}
+/** @ do Instagram → ficha; vale o principal e os outros (o pessoal da Bianca cai na ficha dela). */
 export function fichasPorInstagram(fichas: FichaChaves[]): Map<string, string> {
-  return unicos(fichas.map((f) => [chaveInstagram(f.instagram), f.id]));
+  return unicos(fichas.flatMap((f) => arrobasDaFicha(f).map((k) => [k, f.id] as [string, string])));
 }
 
 /** O lote da VM → eventos a gravar e o que ficou sem ficha (a VM reenvia na próxima rodada). */

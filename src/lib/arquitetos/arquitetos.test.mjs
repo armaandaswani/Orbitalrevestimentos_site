@@ -424,3 +424,79 @@ test("planilha: cabeçalho, situação e nada de fórmula vinda dos dados", () =
   assert.ok(t[1].includes("45"));
   assert.ok(t[1].includes("Sem contato há 45 dias"));
 });
+
+// ── @ que a planilha não guarda (migração 098, dono 13/12/2026) ──────────────
+test("@ pessoal entra na ficha da planilha pela ref; o principal continua o da planilha", () => {
+  const f = fontesVazias();
+  f.aniversarios.push(ani("a1", { ref: "P023", nome: "Bianca", instagram: "@iunaarquitetura" }));
+  f.arrobas = [{ instagram: "@BiancaMachado.arq", ref: "p023" }];
+  const ps = agruparPessoas(f);
+  assert.equal(ps.length, 1);
+  assert.equal(ps[0].dados.instagram, "iunaarquitetura", "o Story de aniversário marca o da planilha");
+  assert.deepEqual(ps[0].dados.instagrams, ["biancamachado.arq"]);
+  assert.deepEqual(ps[0].membros, ["ani:a1", "ig:biancamachado.arq"]);
+  assert.equal(ps[0].dados.nome, "Bianca");
+});
+
+test("@ ligado pelo registro da ficha (parceiro sem @) junta; sem ligação vira ficha sem aniversário nem e-mail", () => {
+  const f = fontesVazias();
+  f.parceiros.push(par("p1", { name: "Jessica Yumi" }));
+  f.arrobas = [
+    { instagram: "zumearquitetura", ref: "P498", membro: "par:p1", nome: "Jessica Yumi (Zumê)", escritorio: "Zumê Arquitetura" },
+    { instagram: "espacoemme.arq", ref: "P705", nome: "Mariah Teixeira", profissao: "Arquiteto(a)", escritorio: "Espaço Emme" },
+    { instagram: "so.o.arroba" },
+    { instagram: "@" },
+  ];
+  const ps = agruparPessoas(f);
+  assert.equal(ps.length, 3);
+  const jessica = ps.find((p) => p.chave === "par:p1");
+  assert.equal(jessica.dados.nome, "Jessica Yumi", "o nome do parceiro vem antes");
+  assert.equal(jessica.dados.instagram, "zumearquitetura");
+  assert.equal(jessica.dados.escritorio, "Zumê Arquitetura");
+  assert.equal(jessica.dados.ref, "P498");
+  const mariah = ps.find((p) => p.chave === "ig:espacoemme.arq");
+  assert.equal(mariah.dados.nome, "Mariah Teixeira");
+  assert.equal(mariah.dados.ref, "P705");
+  assert.equal(mariah.dados.aniversario_dia, null);
+  assert.equal(mariah.dados.email, null);
+  assert.deepEqual(mariah.dados.emails, []);
+  assert.equal(ps.find((p) => p.chave === "ig:so.o.arroba").dados.nome, "@so.o.arroba");
+});
+
+test("@ das duas sócias do escritório não vira ficha nem junta a ninguém", () => {
+  const f = fontesVazias();
+  f.aniversarios.push(ani("a1", { ref: "P187", instagram: "quest.arc" }), ani("a2", { ref: "P192", instagram: "quest.arc" }));
+  f.arrobas = [{ instagram: "quest.arc" }];
+  const ps = agruparPessoas(f);
+  assert.equal(ps.length, 2);
+  assert.ok(ps.every((p) => !p.membros.some((m) => m.startsWith("ig:"))));
+});
+
+test("ficha só pelo @: fica ativa, a segunda rodada não grava nada e, quando a pessoa entra na planilha, a ficha é a mesma", () => {
+  const f = fontesVazias();
+  f.arrobas = [{ instagram: "eng.pabloarchangelo", ref: "P706", nome: "Pablo Archangelo", profissao: "Engenheiro(a) Civil" }];
+  const est = estadoNovo();
+  assert.equal(rodar(est, f).contagem.novas, 1);
+  const [pablo] = [...est.arquitetos.values()];
+  assert.equal(pablo.chave, "ig:eng.pabloarchangelo");
+  assert.equal(pablo.ativo, true);
+  assert.deepEqual(pablo.instagrams, []);
+  assert.equal(vazio(rodar(est, f)), 0);
+  // Depois ele entra na planilha com aniversário e o mesmo @: a ficha (e o que estiver nela) continua.
+  f.aniversarios.push(ani("a9", { ref: "P706", nome: "Pablo Archangelo", instagram: "eng.pabloarchangelo", dia: 3, mes: 4 }));
+  const p = rodar(est, f);
+  assert.equal(p.contagem.novas, 0);
+  assert.equal(est.arquitetos.size, 1);
+  const depois = est.arquitetos.get(pablo.id);
+  assert.equal(depois.chave, "ani:a9");
+  assert.equal(depois.aniversario_dia, 3);
+  assert.equal(vazio(rodar(est, f)), 0);
+});
+
+test("o 2º @ aparece na busca e na planilha do dono", () => {
+  const a = { id: "x", nome: "Bianca", instagram: "iunaarquitetura", instagrams: ["biancamachado.arq"], ultimo_contato_em: diasAtras(2) };
+  const filtro = { situacao: "todos", dias: 30, escritorio: "", responsavel: "todos", busca: "@biancamachado", meuId: null };
+  assert.equal(passaFiltro({ ...a, situacao: situacao(a, AGORA) }, filtro, AGORA), true);
+  const [, linha] = linhasPlanilha([a], new Map(), AGORA);
+  assert.equal(linha[4], "'@iunaarquitetura / @biancamachado.arq");
+});

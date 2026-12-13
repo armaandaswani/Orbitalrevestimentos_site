@@ -45,7 +45,7 @@ export function linhasPlanilha(lista: LinhaPlanilha[], reps: Map<string, string>
   const linhas = ordenar(lista, agora, dias).map((a) => {
     const s = a.situacao ?? situacao(a, agora, dias);
     return [
-      a.ref ?? "", a.nome, a.profissao ?? "", a.escritorio ?? "", a.instagram ? `@${a.instagram}` : "", a.whatsapp ?? "", a.email ?? "",
+      a.ref ?? "", a.nome, a.profissao ?? "", a.escritorio ?? "", [a.instagram, ...(a.instagrams ?? [])].filter(Boolean).map((h) => `@${h}`).join(" / "), a.whatsapp ?? "", a.email ?? "",
       a.aniversario_dia && a.aniversario_mes ? `${String(a.aniversario_dia).padStart(2, "0")}/${String(a.aniversario_mes).padStart(2, "0")}` : "",
       a.cupom ?? "", a.sales_rep_id ? reps.get(a.sales_rep_id) ?? "" : "",
       data(a.ultimo_contato_em), s.diasSemContato === null ? "" : String(s.diasSemContato),

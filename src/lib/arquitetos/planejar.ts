@@ -17,7 +17,7 @@ import { agruparPessoas, type FontesPessoas, type Pessoa } from "./identidade.ts
 import { eventosDerivados, resumoDosEventos, FONTE_CONSOLIDACAO, type Evento, type FontesEventos, type Resumo } from "./eventos.ts";
 
 export const CAMPOS_FICHA = [
-  "chave", "fontes", "nome", "profissao", "escritorio", "instagram", "whatsapp", "email", "emails", "telefones",
+  "chave", "fontes", "nome", "profissao", "escritorio", "instagram", "instagrams", "whatsapp", "email", "emails", "telefones",
   "aniversario_dia", "aniversario_mes", "aniversario_ano", "ref", "aniversario_id", "partner_ids", "crm_ids", "cupom", "ativo",
   "ultimo_contato_em", "ultimo_contato_tipo", "ultimo_contato_resumo", "ultimo_sinal_em", "ultimo_sinal_resumo", "proxima_reuniao_em",
 ] as const;
@@ -144,7 +144,7 @@ export function planejar(e: EntradaPlano): Plano {
     const d = pessoa.dados;
     const linha: LinhaFicha = {
       id, updated_at: agoraIso, chave: pessoa.chave, fontes: pessoa.membros,
-      nome: d.nome, profissao: d.profissao, escritorio: d.escritorio, instagram: d.instagram, whatsapp: d.whatsapp,
+      nome: d.nome, profissao: d.profissao, escritorio: d.escritorio, instagram: d.instagram, instagrams: d.instagrams, whatsapp: d.whatsapp,
       email: d.email, emails: d.emails, telefones: d.telefones,
       aniversario_dia: d.aniversario_dia, aniversario_mes: d.aniversario_mes, aniversario_ano: d.aniversario_ano,
       ref: d.ref, aniversario_id: pessoa.aniversarioId, partner_ids: pessoa.partnerIds, crm_ids: pessoa.crmIds, cupom: d.cupom,
@@ -155,7 +155,7 @@ export function planejar(e: EntradaPlano): Plano {
   for (const r of e.existentes) {
     if (usadas.has(r.id)) continue;
     const linha = { ...Object.fromEntries(CAMPOS_FICHA.map((k) => [k, r[k] ?? null])), id: r.id, updated_at: agoraIso, chave: r.chave, ativo: false, ...resumoDe(r.id) } as LinhaFicha;
-    for (const k of ["fontes", "emails", "telefones", "partner_ids", "crm_ids"] as const) linha[k] = (r[k] as unknown[] | null) ?? [];
+    for (const k of ["fontes", "instagrams", "emails", "telefones", "partner_ids", "crm_ids"] as const) linha[k] = (r[k] as unknown[] | null) ?? [];
     if (mudou(r, linha)) { linhas.push(linha); if (r.ativo) desativadas++; }
   }
 

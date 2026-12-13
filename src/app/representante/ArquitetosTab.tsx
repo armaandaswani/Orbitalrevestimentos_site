@@ -464,7 +464,7 @@ function FichaArquiteto({ id, modo, onVoltar, onMudou, dias }: { id: string; mod
           {([
             ["WhatsApp", a.whatsapp],
             ["E-mail", a.email],
-            ["Instagram", a.instagram ? `@${a.instagram}` : null],
+            ["Instagram", a.instagram ? [`@${a.instagram}`, ...(a.instagrams?.length ? [`também ${a.instagrams.map((h) => `@${h}`).join(", ")}`] : [])].join(" · ") : null],
             ["Aniversário", niver],
             ["Parceiro", f.parceiros.length ? f.parceiros.map((p) => `${p.coupon_code ? `cupom ${p.coupon_code}` : p.name}`).join(", ") : null],
             ["E-mails", f.emails.recebidos || f.emails.abertos ? `recebeu ${f.emails.recebidos} · abriu ${f.emails.abertos} · clicou ${f.emails.clicados}` : null],

@@ -3,7 +3,7 @@
 // comentários nos posts. Dados inventados.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventoDoComentario, eventoDoDia, eventosDoLote, fichasPorInstagram, fichasPorTelefone, lerComentario, lerDia } from "./conversas.ts";
+import { arrobasDaFicha, eventoDoComentario, eventoDoDia, eventosDoLote, fichasPorInstagram, fichasPorTelefone, lerComentario, lerDia } from "./conversas.ts";
 import { eventosDerivados, resumoDosEventos } from "./eventos.ts";
 import { planejar } from "./planejar.ts";
 import { situacao } from "./atencao.ts";
@@ -142,4 +142,30 @@ test("@ em duas fichas não decide; lote mistura WhatsApp, Direct e comentário"
   assert.deepEqual(r.eventos.map((e) => e.origem).sort(), ["ig:ana.arq:2026-12-11", "igc:c1", "wa:91112222:2026-12-11"]);
   assert.equal(r.semFicha, 2);
   assert.equal(r.invalidos, 0);
+});
+
+test("Direct pelo @ pessoal cai na ficha que guarda o 2º @; o @ só da outra ficha continua dela", () => {
+  const fichas = [
+    { id: "bianca", whatsapp: null, telefones: null, instagram: "iunaarquitetura", instagrams: ["biancamachado.arq"] },
+    { id: "outra", whatsapp: null, telefones: null, instagram: "outra.arq", instagrams: [] },
+    { id: "sem-campo", whatsapp: null, telefones: null, instagram: "antiga.arq" },
+  ];
+  assert.deepEqual(arrobasDaFicha(fichas[0]), ["iunaarquitetura", "biancamachado.arq"]);
+  const porIg = fichasPorInstagram(fichas);
+  assert.equal(porIg.get("biancamachado.arq"), "bianca");
+  assert.equal(porIg.get("iunaarquitetura"), "bianca");
+  assert.equal(porIg.get("antiga.arq"), "sem-campo");
+  const r = eventosDoLote([direct({ instagram: "@BiancaMachado.arq", cliente: 2, ste: 1 })], new Map(), porIg,
+    [{ instagram: "biancamachado.arq", id: "c9", em: diasAtras(1), tipo: "praise" }]);
+  assert.deepEqual(r.eventos.map((e) => [e.origem, e.arquiteto_id]).sort(), [["ig:biancamachado.arq:2026-12-11", "bianca"], ["igc:c9", "bianca"]]);
+  assert.equal(r.semFicha, 0);
+});
+
+test("2º @ igual ao principal de outra ficha não decide de quem é a conversa", () => {
+  const porIg = fichasPorInstagram([
+    { id: "a", instagram: "a.arq", instagrams: ["escritorio.arq"] },
+    { id: "b", instagram: "escritorio.arq", instagrams: [] },
+  ]);
+  assert.equal(porIg.has("escritorio.arq"), false);
+  assert.equal(porIg.get("a.arq"), "a");
 });
