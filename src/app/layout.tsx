@@ -14,7 +14,6 @@ import IntroOrbita from "@/components/movimento/IntroOrbita";
 import TransicaoPagina from "@/components/movimento/TransicaoPagina";
 import RolagemPaginas from "@/components/movimento/RolagemPaginas";
 import { SCRIPT_ESPERA_URL } from "@/lib/projetos-tipos";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { Analytics } from "@vercel/analytics/next";
 
 const inter = Inter({
@@ -316,7 +315,6 @@ export default function RootLayout({
           <CapturaCupom />
           <ParceiroSheet />
         </SiteChrome>
-        <SpeedInsights />
         <Analytics />
       </body>
     </html>
