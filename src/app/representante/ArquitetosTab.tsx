@@ -33,7 +33,7 @@ interface Ficha {
 const NAVY = "#0B1F45";
 const POR_PAGINA = 40;
 const ICONE: Record<string, string> = {
-  whatsapp: "💬", whatsapp_sem_resposta: "📩", mensagem: "💬", mensagem_automatica: "🤖", ligacao: "📞", anotacao: "📝", followup: "🔁", reuniao: "🤝", encontro: "🤝",
+  whatsapp: "💬", whatsapp_sem_resposta: "📩", direct_sem_resposta: "📩", comentario: "🗨️", mensagem: "💬", mensagem_automatica: "🤖", ligacao: "📞", anotacao: "📝", followup: "🔁", reuniao: "🤝", encontro: "🤝",
   reuniao_agendada: "📅", reuniao_marcada: "📅", reuniao_pendente: "⏳", reuniao_cancelada: "✖️", pre_contato: "🌐", projeto_enviado: "📐",
   primeiro_contato: "👋", resposta: "↩️", direct: "📸", email_resposta: "✉️", email_aberto: "📬", email_clicado: "👆", venda: "🧾",
   virou_parceiro: "⭐", mostruario_enviado: "📦", mostruario_recebido: "📦", especificou: "✅", projeto_adicionado: "📐", responsavel: "👤", sistema: "⚙️",

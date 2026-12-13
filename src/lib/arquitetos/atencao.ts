@@ -89,9 +89,10 @@ export function situacao(a: ArquitetoLista, agora: Date, dias = DIAS_PADRAO): Si
 
   if (sinal !== null && diasDoSinal !== null && diasDoSinal <= SINAL_RECENTE_DIAS && (contato === null || sinal > contato) && !temReuniao) {
     const oque = a.ultimo_sinal_resumo?.trim() || "Abriu um e-mail da Orbital";
-    // Etapa 2: o arquiteto escreveu no WhatsApp da Ste e ninguém respondeu.
+    // Etapas 2 e 3: o arquiteto escreveu no WhatsApp ou no Direct e ninguém respondeu.
     if (oque.startsWith("Mandou ")) {
-      return { ...base, nivel: "interesse", tom: "alerta", titulo: "Mensagem sem resposta 📩", sugestao: `${oque.replace(/ no dia$/, "")} ${haQuanto(diasDoSinal)}. Responda no WhatsApp 💬` };
+      const onde = oque.includes("no Direct") ? "Responda no Direct 📸" : "Responda no WhatsApp 💬";
+      return { ...base, nivel: "interesse", tom: "alerta", titulo: "Mensagem sem resposta 📩", sugestao: `${oque.replace(/ no dia$/, "")} ${haQuanto(diasDoSinal)}. ${onde}` };
     }
     return { ...base, nivel: "interesse", tom: "quente", titulo: "Mostrou interesse 👀", sugestao: `${oque} ${haQuanto(diasDoSinal)}. Bom momento para puxar conversa 💬` };
   }

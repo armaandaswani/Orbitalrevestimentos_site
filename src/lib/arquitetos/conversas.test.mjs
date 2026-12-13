@@ -1,8 +1,9 @@
-// Etapa 2 da aba Arquitetos no portal dos representantes (dono, 13/12/2026):
-// conversas de WhatsApp da Ste com arquitetos, um registro por dia. Dados inventados.
+// Etapas 2 e 3 da aba Arquitetos no portal dos representantes (dono, 13/12/2026):
+// conversas da Ste com arquitetos no WhatsApp e no Direct, um registro por dia, e
+// comentários nos posts. Dados inventados.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventoDoDia, eventosDoLote, fichasPorTelefone, lerDia } from "./whatsapp.ts";
+import { eventoDoComentario, eventoDoDia, eventosDoLote, fichasPorInstagram, fichasPorTelefone, lerComentario, lerDia } from "./conversas.ts";
 import { eventosDerivados, resumoDosEventos } from "./eventos.ts";
 import { planejar } from "./planejar.ts";
 import { situacao } from "./atencao.ts";
@@ -89,4 +90,56 @@ test("mensagem sem resposta aparece como alerta para responder", () => {
   assert.equal(s.titulo, "Mensagem sem resposta 📩");
   assert.equal(s.tom, "alerta");
   assert.equal(s.sugestao, "Mandou 2 mensagens no WhatsApp e ninguém respondeu ontem. Responda no WhatsApp 💬");
+});
+
+// ── Etapa 3: Instagram ──────────────────────────────────────────────────────
+const direct = (o = {}) => dia({ canal: "instagram", telefone: undefined, instagram: "@Ana.Arq", ...o });
+
+test("Direct: mesmas regras do WhatsApp, chave pelo @ e alerta pedindo resposta no Direct", () => {
+  const c = eventoDoDia("arq-1", lerDia(direct({ cliente: 2, equipe: 1 })));
+  assert.equal(c.origem, "ig:ana.arq:2026-12-11");
+  assert.equal(c.tipo, "direct");
+  assert.equal(c.canal, "instagram");
+  assert.equal(c.conta_contato, true);
+  assert.equal(c.resumo, "Conversa no Direct: 2 mensagens do(a) arquiteto(a) e 1 da equipe");
+  const s = eventoDoDia("arq-1", lerDia(direct({ cliente: 1 })));
+  assert.equal(s.tipo, "direct_sem_resposta");
+  assert.equal(s.interesse, true);
+  assert.equal(s.resumo, "Mandou 1 mensagem no Direct e ninguém respondeu no dia");
+  assert.equal(eventoDoDia("arq-1", lerDia(direct({ ste: 1 }))).tipo, "mensagem_automatica");
+  assert.equal(lerDia(direct({ cliente: 1, instagram: "" })), null);
+  const alerta = situacao({ id: "1", nome: "Ana", ultimo_contato_em: diasAtras(20), ultimo_sinal_em: diasAtras(1), ultimo_sinal_resumo: s.resumo }, AGORA);
+  assert.equal(alerta.sugestao, "Mandou 1 mensagem no Direct e ninguém respondeu ontem. Responda no Direct 📸");
+});
+
+test("comentário: sinal de interesse pelo tipo, spam fica fora, nunca conta como contato", () => {
+  const c = lerComentario({ instagram: "ana.arq", id: "18012345678901234", em: diasAtras(1), tipo: "praise" });
+  const e = eventoDoComentario("arq-1", c);
+  assert.equal(e.origem, "igc:18012345678901234");
+  assert.equal(e.tipo, "comentario");
+  assert.equal(e.resumo, "Elogiou um post do Instagram");
+  assert.equal(e.conta_contato, false);
+  assert.equal(e.interesse, true);
+  assert.equal(eventoDoComentario("arq-1", lerComentario({ instagram: "ana.arq", id: "1", em: diasAtras(1), tipo: "tag_friend" })).resumo, "Comentou num post do Instagram");
+  assert.equal(lerComentario({ instagram: "ana.arq", id: "2", em: diasAtras(1), tipo: "spam" }), null);
+  assert.equal(lerComentario({ instagram: "ana.arq", id: "x y", em: diasAtras(1), tipo: "praise" }), null);
+});
+
+test("@ em duas fichas não decide; lote mistura WhatsApp, Direct e comentário", () => {
+  const fichas = [
+    { id: "arq-1", whatsapp: "92991112222", telefones: [], instagram: "@ana.arq" },
+    { id: "arq-2", whatsapp: null, telefones: null, instagram: "https://instagram.com/Duplo.Arq/" },
+    { id: "arq-3", whatsapp: null, telefones: null, instagram: "duplo.arq" },
+  ];
+  const porIg = fichasPorInstagram(fichas);
+  assert.equal(porIg.get("ana.arq"), "arq-1");
+  assert.equal(porIg.has("duplo.arq"), false);
+  const r = eventosDoLote(
+    [dia({ cliente: 1, equipe: 1 }), direct({ cliente: 1, ste: 1 }), direct({ instagram: "duplo.arq", cliente: 1 })],
+    fichasPorTelefone(fichas), porIg,
+    [{ instagram: "ana.arq", id: "c1", em: diasAtras(3), tipo: "question" }, { instagram: "ninguem", id: "c2", em: diasAtras(3), tipo: "praise" }],
+  );
+  assert.deepEqual(r.eventos.map((e) => e.origem).sort(), ["ig:ana.arq:2026-12-11", "igc:c1", "wa:91112222:2026-12-11"]);
+  assert.equal(r.semFicha, 2);
+  assert.equal(r.invalidos, 0);
 });
