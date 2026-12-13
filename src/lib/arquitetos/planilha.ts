@@ -14,7 +14,7 @@ export type LinhaPlanilha = ArquitetoLista & {
 };
 
 export const TIPO_ROTULO: Record<string, string> = {
-  whatsapp: "WhatsApp", mensagem: "Mensagem", mensagem_automatica: "Mensagem automática", ligacao: "Ligação",
+  whatsapp: "WhatsApp", whatsapp_sem_resposta: "WhatsApp sem resposta", mensagem: "Mensagem", mensagem_automatica: "Mensagem automática", ligacao: "Ligação",
   anotacao: "Anotação", followup: "Follow-up", reuniao: "Reunião", reuniao_agendada: "Reunião combinada",
   reuniao_marcada: "Reunião marcada", reuniao_pendente: "Reunião (falta confirmar)", reuniao_cancelada: "Reunião cancelada",
   pre_contato: "Pré-contato pelo site", projeto_enviado: "Projeto pelo portal", primeiro_contato: "Primeiro contato",

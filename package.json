@@ -19,7 +19,8 @@
     "test:direct": "node --test \"src/lib/instagram-direct.test.mjs\"",
     "test:rotas": "node --test \"src/lib/rotas-produtos.test.mjs\" \"src/lib/nome-luxury.test.mjs\"",
     "test:emails-arq": "node --test \"src/lib/emails-arquitetos/*.test.mjs\"",
-    "test:ste-diario": "node --test src/lib/ste-diario.test.mjs"
+    "test:ste-diario": "node --test src/lib/ste-diario.test.mjs",
+    "test:arquitetos": "node --test \"src/lib/arquitetos/*.test.mjs\""
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",

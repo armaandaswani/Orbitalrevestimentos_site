@@ -124,7 +124,14 @@ const CAMPOS_CRM: { campo: keyof CrmRow; tipo: string; canal: string; contato: b
 
 const STATUS_VENDA: Record<string, string> = { em_orcamento: "em orçamento", concluido: "concluído" };
 
-export function eventosDerivados(pessoas: PessoaComId[], f: FontesEventos, agora: Date): Evento[] {
+/**
+ * externos: contatos gravados por outra fonte (o WhatsApp da Ste, etapa 2). Entram só
+ * na regra das 12 h, para a data de contato do CRM da mesma conversa não virar outro evento.
+ */
+export function eventosDerivados(
+  pessoas: PessoaComId[], f: FontesEventos, agora: Date,
+  externos: Pick<Evento, "arquiteto_id" | "ocorrido_em" | "conta_contato">[] = [],
+): Evento[] {
   const fim = agora.getTime();
   const porCrm = new Map<string, string>();
   const porParceiro = new Map<string, string>();
@@ -172,6 +179,7 @@ export function eventosDerivados(pessoas: PessoaComId[], f: FontesEventos, agora
   // 3. Datas do CRM. As de contato só entram se não houver outro contato a menos de 12 h
   //    (a nota da Ste e o first_contact_at da mesma conversa viram um evento só).
   const contatos = new Map<string, number[]>();
+  for (const e of externos) if (e.conta_contato) contatos.set(e.arquiteto_id, [...(contatos.get(e.arquiteto_id) ?? []), Date.parse(e.ocorrido_em)]);
   // Marcas que não são conversa: o follow-up automático e a falta na reunião também gravam
   // last_followup_at no CRM, no mesmo minuto. Essa data não vira contato.
   const naoConversa = new Map<string, number[]>();

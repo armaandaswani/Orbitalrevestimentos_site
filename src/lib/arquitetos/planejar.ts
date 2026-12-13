@@ -108,13 +108,14 @@ export function planejar(e: EntradaPlano): Plano {
   const destino = new Map(fusoes.map((f) => [f.de, f.para]));
 
   // 2. Linha do tempo derivada das fontes.
+  const remapeado = e.eventosExistentes.map((x) => (destino.has(x.arquiteto_id) ? { ...x, arquiteto_id: destino.get(x.arquiteto_id)! } : x));
   const derivados = eventosDerivados(
     comId.map(({ id, pessoa }) => ({ id, partnerIds: pessoa.partnerIds, crmIds: pessoa.crmIds, emails: pessoa.dados.emails, cupom: pessoa.dados.cupom })),
     { ...e.eventos, crm: e.pessoas.crm, parceiros: e.pessoas.parceiros },
     e.agora,
+    remapeado.filter((x) => x.fonte !== FONTE_CONSOLIDACAO),
   );
   const novosPorOrigem = new Map(derivados.map((x) => [x.origem, x]));
-  const remapeado = e.eventosExistentes.map((x) => (destino.has(x.arquiteto_id) ? { ...x, arquiteto_id: destino.get(x.arquiteto_id)! } : x));
   const gravar: Evento[] = [];
   const apagar: string[] = [];
   const doBancoPorOrigem = new Map(remapeado.map((x) => [x.origem, x]));
