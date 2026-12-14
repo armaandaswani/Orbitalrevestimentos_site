@@ -23,7 +23,8 @@ interface Evento { id: string; tipo: string; canal: string | null; ocorrido_em: 
 interface Ficha {
   arquiteto: Arq & { aniversario_ano?: number | null; responsavel_nome: string | null; responsavel_desde?: string | null; ativo?: boolean };
   eventos: Evento[];
-  emails: { recebidos: number; abertos: number; clicados: number };
+  emails: { recebidos: number; abertos: number; clicados: number; lista?: { assunto: string; enviado_em: string | null; abriu: boolean; clicou: boolean }[] };
+  planilha?: { refs: string[]; prioridade: string | null; proximas_acoes: string[]; observacoes: string[]; fontes: string[]; pontuou_metropolitano: boolean } | null;
   parceiros: { id: string; name: string; coupon_code: string | null; status: string }[];
   crm: { stage: string; rep: string; meu: boolean }[];
   reps: Rep[];
@@ -37,6 +38,7 @@ const ICONE: Record<string, string> = {
   reuniao_agendada: "📅", reuniao_marcada: "📅", reuniao_pendente: "⏳", reuniao_cancelada: "✖️", pre_contato: "🌐", projeto_enviado: "📐",
   primeiro_contato: "👋", resposta: "↩️", direct: "📸", email_resposta: "✉️", email_aberto: "📬", email_clicado: "👆", venda: "🧾",
   virou_parceiro: "⭐", mostruario_enviado: "📦", mostruario_recebido: "📦", especificou: "✅", projeto_adicionado: "📐", responsavel: "👤", sistema: "⚙️",
+  saiu_da_lista: "🚪", email_mensal: "🗓️", email_ficou: "📨", email_spam: "⚠️", email_devolvido: "📭", email_util: "👍", email_nao_util: "👎",
 };
 const ESTAGIO: Record<string, string> = {
   novo_contato: "Novo contato", reuniao_agendada: "Reunião agendada", reuniao_realizada: "Reunião realizada",
@@ -52,8 +54,10 @@ const SITUACOES: { id: FiltroSituacao; rotulo: string }[] = [
   { id: "atencao", rotulo: "Precisam de atenção" },
   { id: "sem_contato", rotulo: "Sem contato" },
   { id: "nunca", rotulo: "Nunca contatados" },
-  { id: "sinal", rotulo: "Abriram e-mail" },
+  { id: "sinal", rotulo: "Sinal nos e-mails" },
+  { id: "prioridade", rotulo: "Prioridade" },
 ];
+const ehPrioridade = (s: string | null | undefined) => /^prioridade/i.test(s?.trim() ?? "");
 const REGISTRO: { id: string; rotulo: string }[] = [
   { id: "mensagem", rotulo: "💬 Mensagem" },
   { id: "ligacao", rotulo: "📞 Ligação" },
@@ -121,7 +125,7 @@ export default function ArquitetosTab({ modo = "rep" }: { modo?: "rep" | "admin"
   const ordenados = useMemo(() => (lista ? ordenar(lista.arquitetos, agora, dias) : []), [lista, agora, dias]);
   const filtros = { dias, escritorio, responsavel, busca, meuId: lista?.eu.repId ?? null };
   const contagem = useMemo(() => {
-    const c: Record<FiltroSituacao, number> = { todos: 0, atencao: 0, sem_contato: 0, nunca: 0, sinal: 0 };
+    const c: Record<FiltroSituacao, number> = { todos: 0, atencao: 0, sem_contato: 0, nunca: 0, sinal: 0, prioridade: 0 };
     for (const s of SITUACOES) c[s.id] = ordenados.filter((a) => passaFiltro(a, { ...filtros, situacao: s.id }, agora)).length;
     return c;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,7 +265,10 @@ export default function ArquitetosTab({ modo = "rep" }: { modo?: "rep" | "admin"
                       style={{ borderLeftColor: tom.borda }}>
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-[#0B1F45] text-[15px] font-semibold leading-snug min-w-0 break-words">{a.nome}</p>
-                        {a.eh_parceiro && <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 bg-[#eef2f8] text-[#0B1F45]">Parceiro</span>}
+                        <span className="shrink-0 flex gap-1">
+                          {ehPrioridade(a.prioridade) && <span className="text-[10px] font-bold px-2 py-0.5 bg-[#fffaf2] text-[#8a5a12]">⭐ {a.prioridade}</span>}
+                          {a.eh_parceiro && <span className="text-[10px] font-bold px-2 py-0.5 bg-[#eef2f8] text-[#0B1F45]">Parceiro</span>}
+                        </span>
                       </div>
                       {(a.escritorio || a.instagram) && (
                         <p className="text-[#74777f] text-xs mt-0.5 truncate">{[a.escritorio, a.instagram ? `@${a.instagram}` : null].filter(Boolean).join(" · ")}</p>
@@ -416,6 +423,33 @@ function FichaArquiteto({ id, modo, onVoltar, onMudou, dias }: { id: string; mod
         )}
       </section>
 
+      {f.planilha && (f.planilha.prioridade || f.planilha.proximas_acoes.length > 0 || f.planilha.observacoes.length > 0) && (
+        <section className="bg-white border border-[#e2e2e2] px-4 py-3" data-teste="planilha">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <p className="text-[#74777f] text-[10px] tracking-[0.15em] uppercase font-bold">Na planilha</p>
+            {f.planilha.prioridade && (
+              <span className={`text-[10px] font-bold px-2 py-0.5 ${ehPrioridade(f.planilha.prioridade) ? "bg-[#fffaf2] text-[#8a5a12]" : "bg-[#f3f4f6] text-[#43474e]"}`}>
+                {ehPrioridade(f.planilha.prioridade) ? "⭐ " : ""}{f.planilha.prioridade}
+              </span>
+            )}
+          </div>
+          {f.planilha.proximas_acoes.map((p, i) => (
+            <p key={i} className="text-sm text-[#0B1F45] leading-relaxed"><span className="font-bold">Próxima ação:</span> {p}</p>
+          ))}
+          {f.planilha.observacoes.length > 0 && (
+            <ul className="mt-1.5 space-y-1">
+              {f.planilha.observacoes.map((o, i) => <li key={i} className="text-xs text-[#43474e] leading-relaxed break-words">📝 {o}</li>)}
+            </ul>
+          )}
+          {(f.planilha.fontes.length > 0 || f.planilha.pontuou_metropolitano) && (
+            <p className="text-[11px] text-[#74777f] mt-1.5">
+              {[f.planilha.fontes.length ? `Veio de: ${f.planilha.fontes.join(", ")}` : null, f.planilha.pontuou_metropolitano ? "pontuou no Metropolitano" : null].filter(Boolean).join(" · ")}
+              {f.planilha.refs.length ? ` · ${f.planilha.refs.join(", ")}` : ""}
+            </p>
+          )}
+        </section>
+      )}
+
       <section className="bg-white border border-[#e2e2e2] px-4 py-3">
         <p className="text-[#74777f] text-[10px] tracking-[0.15em] uppercase font-bold mb-1">Quem cuida</p>
         {modo === "admin" && f.eu.admin ? (
@@ -478,6 +512,24 @@ function FichaArquiteto({ id, modo, onVoltar, onMudou, dias }: { id: string; mod
           ))}
         </dl>
       </section>
+
+      {!!f.emails.lista?.length && (
+        <section className="bg-white border border-[#e2e2e2] px-4 py-3" data-teste="emails">
+          <p className="text-[#74777f] text-[10px] tracking-[0.15em] uppercase font-bold mb-2">E-mails da Orbital</p>
+          <ol className="space-y-2">
+            {f.emails.lista.map((m, i) => (
+              <li key={i} className="flex items-baseline justify-between gap-3 text-[13px]">
+                <span className="text-[#0B1F45] min-w-0 break-words">{m.assunto}</span>
+                <span className="shrink-0 text-[11px] text-[#74777f]">
+                  {m.enviado_em ? fmtData(m.enviado_em).slice(0, 5) : ""}
+                  {" · "}
+                  <span className={m.clicou ? "font-bold text-[#1F7A44]" : m.abriu ? "text-[#8a5a12]" : ""}>{m.clicou ? "clicou 👆" : m.abriu ? "abriu" : "não abriu"}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
       <section className="bg-white border border-[#e2e2e2] px-4 py-3" data-teste="linha-do-tempo">
         <p className="text-[#74777f] text-[10px] tracking-[0.15em] uppercase font-bold mb-2">Linha do tempo</p>

@@ -19,7 +19,9 @@ export const TIPO_ROTULO: Record<string, string> = {
   reuniao_marcada: "Reunião marcada", reuniao_pendente: "Reunião (falta confirmar)", reuniao_cancelada: "Reunião cancelada",
   pre_contato: "Pré-contato pelo site", projeto_enviado: "Projeto pelo portal", primeiro_contato: "Primeiro contato",
   resposta: "Resposta", direct: "Direct", email_resposta: "Resposta de e-mail",
-  email_aberto: "Abriu e-mail", email_clicado: "Clicou no e-mail", venda: "Projeto com cupom", virou_parceiro: "Virou parceiro(a)",
+  email_aberto: "Abriu e-mail", email_clicado: "Clicou no e-mail",
+  saiu_da_lista: "Saiu da lista", email_mensal: "Pediu 1 e-mail por mês", email_ficou: "Ficou na lista", email_spam: "Marcou como spam",
+  email_devolvido: "E-mail não chega", email_util: "Achou o e-mail útil", email_nao_util: "E-mail não foi útil", venda: "Projeto com cupom", virou_parceiro: "Virou parceiro(a)",
   mostruario_enviado: "Mostruário enviado", mostruario_recebido: "Mostruário recebido", especificou: "Especificou",
   projeto_adicionado: "Projeto adicionado", encontro: "Encontro", responsavel: "Responsável", sistema: "Sistema",
 };

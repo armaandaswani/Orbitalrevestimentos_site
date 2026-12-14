@@ -34,6 +34,8 @@ export interface ArquitetoLista {
   ultimo_sinal_em?: string | null;
   ultimo_sinal_resumo?: string | null;
   proxima_reuniao_em?: string | null;
+  /** Status da planilha mestre ("Prioridade 1"…), etapa 4 */
+  prioridade?: string | null;
 }
 
 export type Nivel = "interesse" | "aniversario" | "esfriando" | "nunca" | "em_dia";
@@ -145,7 +147,7 @@ export function ordenar<T extends ArquitetoLista>(lista: T[], agora: Date, dias 
   });
 }
 
-export type FiltroSituacao = "todos" | "atencao" | "sem_contato" | "nunca" | "sinal";
+export type FiltroSituacao = "todos" | "atencao" | "sem_contato" | "nunca" | "sinal" | "prioridade";
 export interface Filtros {
   situacao: FiltroSituacao;
   dias: number;
@@ -163,6 +165,7 @@ export function passaFiltro(a: ArquitetoLista & { situacao: Situacao }, f: Filtr
   if (f.situacao === "atencao" && !["interesse", "aniversario", "esfriando"].includes(s.nivel)) return false;
   if (f.situacao === "sem_contato" && !(s.diasSemContato !== null && s.diasSemContato >= f.dias)) return false;
   if (f.situacao === "nunca" && s.diasSemContato !== null) return false;
+  if (f.situacao === "prioridade" && !/^prioridade/i.test(a.prioridade?.trim() ?? "")) return false;
   if (f.situacao === "sinal") {
     const t = tempo(a.ultimo_sinal_em);
     if (t === null || agora.getTime() - t > SINAL_RECENTE_DIAS * DIA) return false;

@@ -14,6 +14,7 @@
  */
 import { chaveEmail } from "./identidade.ts";
 import type { CrmRow, ParceiroRow } from "./identidade.ts";
+import { CONHECIA, VIU_PAINEL, RESULTADO, INTERESSE, INTERESSE_SIM, MOTIVOS, MOTIVO_OUTRO, canalDe, type RespostasSaida } from "../emails-arquitetos/saida.ts";
 
 export const FONTE_CONSOLIDACAO = "consolidacao";
 
@@ -35,6 +36,11 @@ export interface NotaRow { id: string; crm_id: string; kind: string | null; body
 export interface ReuniaoRow { id: string; crm_id: string | null; partner_id: string | null; title: string | null; scheduled_at: string | null; status: string | null; location: string | null }
 export interface EnvioRow { fila_id: string; email: string; aberto_em: string | null; clicou_em: string | null }
 export interface CupomRow { id: string; coupon_code: string | null; space: string | null; product_name: string | null; sale_status: string | null; created_at: string | null }
+/** Etapa 4: o que a pessoa fez com os e-mails (tabelas arq_email_*). */
+export type SaidaRow = Partial<RespostasSaida> & { email: string; escolha: string | null; criado_em: string | null; atualizado_em: string | null };
+export interface DescadastroRow { email: string; origem: string | null; created_at: string | null }
+export interface DevolvidoRow { email: string; motivo: string | null; ref: string | null; trocado_por: string | null; created_at: string | null }
+export interface VotoRow { fila_id: string; email: string; util: boolean | null; created_at: string | null }
 
 export interface FontesEventos {
   notas: NotaRow[];
@@ -45,6 +51,12 @@ export interface FontesEventos {
   cupons: CupomRow[];
   crm: CrmRow[];
   parceiros: ParceiroRow[];
+  saidas?: SaidaRow[];
+  descadastros?: DescadastroRow[];
+  /** arq_email_mensais: quem pediu 1 e-mail por mês e continua assim */
+  mensais?: { email: string }[];
+  devolvidos?: DevolvidoRow[];
+  votos?: VotoRow[];
 }
 
 /** O que a consolidação precisa saber de cada pessoa já com o id da ficha. */
@@ -54,6 +66,28 @@ export interface PessoaComId {
   crmIds: string[];
   emails: string[];
   cupom: string | null;
+  /** Ref da planilha (P123): o e-mail devolvido guarda a ref de quem era. */
+  ref?: string | null;
+}
+
+const curto = (lista: readonly { value: string; curto: string }[], v: string | null | undefined) => (v ? lista.find((o) => o.value === v)?.curto ?? null : null);
+const umaLinha = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** Respostas da /sair em palavras curtas, na ordem das telas. Recado vai por último, entre aspas. */
+export function respostasDaSaida(s: SaidaRow): string[] {
+  const r: string[] = [];
+  const add = (x: string | null | undefined) => { if (x) r.push(x); };
+  add(curto(CONHECIA, s.conhecia));
+  add(canalDe(s, 60) || null);
+  add(curto(VIU_PAINEL, s.viu_painel));
+  add(curto(RESULTADO, s.resultado));
+  add(curto(INTERESSE, s.interesse));
+  for (const m of s.motivos ?? []) {
+    const c = curto(MOTIVOS, m);
+    add(m === MOTIVO_OUTRO && s.motivo_outro?.trim() ? `${c}: ${umaLinha(s.motivo_outro)}` : c);
+  }
+  if (s.recado?.trim()) r.push(`recado: “${umaLinha(s.recado)}”`);
+  return r;
 }
 
 const HORA = 3_600_000;
@@ -227,6 +261,57 @@ export function eventosDerivados(
       tipo: cl !== null ? "email_clicado" : "email_aberto", canal: "email", conta_contato: false,
       resumo: cl !== null ? `Clicou no e-mail${oque}` : `Abriu o e-mail${oque}`, link: null, autor: null,
     }, true));
+  }
+
+  // 4b. Etapa 4 (dono, 14/12/2026): o que a pessoa fez com os e-mails. Nada disso é conversa.
+  const daFicha = (email: string | null | undefined) => {
+    const k = chaveEmail(email);
+    return k ? { k, arq: porEmail.get(k) } : { k: null, arq: undefined };
+  };
+  const porRef = new Map(pessoas.filter((p) => p.ref).map((p) => [String(p.ref).trim().toUpperCase(), p.id]));
+  const email4 = (arq: string, origem: string, t: number, tipo: string, resumo: string, interesse = false) =>
+    por(ev(arq, origem, t, { tipo, canal: "email", conta_contato: false, resumo: corta(resumo, 220), link: null, autor: null }, interesse));
+
+  const fora = new Map<string, DescadastroRow>();
+  for (const d of f.descadastros ?? []) { const k = chaveEmail(d.email); if (k) fora.set(k, d); }
+  const mensais = new Set((f.mensais ?? []).map((m) => chaveEmail(m.email)).filter(Boolean));
+  const respondeu = new Set<string>();
+  for (const s of f.saidas ?? []) {
+    const { k, arq } = daFicha(s.email);
+    const t = quando(s.atualizado_em) ?? quando(s.criado_em);
+    if (!k || !arq || t === null || t > fim || !s.escolha) continue;
+    const d = fora.get(k);
+    const saiu = s.escolha === "saiu" && !!d && d.origem !== "reclamacao";
+    const mensal = s.escolha === "mensal" && mensais.has(k);
+    const [tipo, abre] = saiu ? ["saiu_da_lista", "Saiu da lista dos e-mails"]
+      : mensal ? ["email_mensal", "Pediu 1 e-mail por mês"]
+      : ["email_ficou", "Abriu a página de sair e ficou na lista"];
+    respondeu.add(k);
+    email4(arq, `saida:${k}`, t, tipo, [abre, ...respostasDaSaida(s)].join(" · "), s.interesse === INTERESSE_SIM);
+  }
+  for (const [k, d] of fora) {
+    const arq = porEmail.get(k);
+    const t = quando(d.created_at);
+    if (!arq || t === null || t > fim) continue;
+    if (d.origem === "reclamacao") email4(arq, `spam:${k}`, t, "email_spam", "Marcou o e-mail da Orbital como spam");
+    else if (!respondeu.has(k)) email4(arq, `saida:${k}`, t, "saiu_da_lista", `Saiu da lista dos e-mails${d.origem === "botao_do_provedor" ? " pelo botão do provedor" : ""}`);
+  }
+  for (const d of f.devolvidos ?? []) {
+    const { k, arq } = daFicha(d.email);
+    const dono = arq ?? (d.ref?.trim() ? porRef.get(d.ref.trim().toUpperCase()) : undefined);
+    const t = quando(d.created_at);
+    if (!k || !dono || t === null || t > fim) continue;
+    const novo = chaveEmail(d.trocado_por);
+    email4(dono, `devolvido:${k}`, t, "email_devolvido",
+      `O e-mail ${k} não chega${d.motivo?.trim() ? ` (${umaLinha(d.motivo)})` : ""}${novo ? `; trocado por ${novo}` : ""}`);
+  }
+  for (const v of f.votos ?? []) {
+    const { k, arq } = daFicha(v.email);
+    const t = quando(v.created_at);
+    if (!k || !arq || t === null || t > fim || v.util === null) continue;
+    const assunto = f.assuntos[v.fila_id];
+    if (v.util) email4(arq, `voto:${v.fila_id}:${k}`, t, "email_util", `Achou útil o e-mail${assunto ? ` “${corta(assunto, 90)}”` : ""}`, true);
+    else email4(arq, `voto:${v.fila_id}:${k}`, t, "email_nao_util", "Disse que o e-mail não foi útil");
   }
 
   // 5. Projetos com o cupom do parceiro.

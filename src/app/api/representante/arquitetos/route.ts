@@ -7,7 +7,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { quemPede, repsAtivos } from "@/lib/arquitetos/acesso";
-import { lerFichasAtivas, ultimaConsolidacao, MigracaoPendente, COLUNAS_LISTA } from "@/lib/arquitetos/servidor.ts";
+import { lerFichasAtivas, lerTudo, ultimaConsolidacao, MigracaoPendente, COLUNAS_LISTA } from "@/lib/arquitetos/servidor.ts";
+import { indicePorFicha, type LinhaMestre } from "@/lib/arquitetos/planilha-mestre.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +21,18 @@ export async function GET(req: NextRequest) {
   if (!quem) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const reps = await repsAtivos(db);
   try {
-    const [linhas, atualizado_em] = await Promise.all([lerFichasAtivas<Linha>(db), ultimaConsolidacao(db)]);
+    const [linhas, atualizado_em, mestre] = await Promise.all([
+      lerFichasAtivas<Linha>(db), ultimaConsolidacao(db),
+      // Etapa 4: Status da planilha mestre (migração 099). Sem a tabela, a lista sai sem ele.
+      lerTudo<LinhaMestre>(db, "arquiteto_planilha", "ref, email, status, proxima_acao, observacoes, fonte, pontuou", ["ref"], (q) => q.not("status", "is", null)),
+    ]);
+    const statusDe = indicePorFicha(mestre.error ? [] : mestre.data);
     // Só os campos da lista, um por um (nada interno da consolidação sai daqui).
     const arquitetos = linhas.map((a) => ({
       ...Object.fromEntries(CAMPOS_LISTA.map((k) => [k, a[k] ?? null])),
       eh_parceiro: (a.partner_ids?.length ?? 0) > 0,
       no_crm: (a.crm_ids?.length ?? 0) > 0,
+      prioridade: statusDe({ ref: a.ref as string | null, email: a.email as string | null, emails: a.emails as string[] | null }),
     }));
     return NextResponse.json({ pronto: true, atualizado_em, arquitetos, reps, eu: { admin: quem.admin, repId: quem.repId } }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {

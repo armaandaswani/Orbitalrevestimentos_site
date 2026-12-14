@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/db-compat";
 import { quemPede, repsAtivos, UUID } from "@/lib/arquitetos/acesso";
+import { daFicha, type LinhaMestre } from "@/lib/arquitetos/planilha-mestre.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -34,12 +35,30 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const [eventos, envios, parceiros, crm, reps] = await Promise.all([
     db.from("arquiteto_eventos").select("id, tipo, canal, ocorrido_em, resumo, link, autor, fonte, conta_contato, interesse")
       .eq("arquiteto_id", id).order("ocorrido_em", { ascending: false }).limit(300),
-    emails.length ? db.from("arq_email_envios").select("status, aberto_em, clicou_em").in("email", emails.slice(0, 20)) : Promise.resolve({ data: [] }),
+    emails.length ? db.from("arq_email_envios").select("fila_id, status, enviado_em, aberto_em, clicou_em").in("email", emails.slice(0, 20)) : Promise.resolve({ data: [] }),
     partnerIds.length ? db.from("partners").select("id, name, coupon_code, status").in("id", partnerIds.slice(0, 20)) : Promise.resolve({ data: [] }),
     crmIds.length ? db.from("rep_partner_crm").select("id, sales_rep_id, stage").in("id", crmIds.slice(0, 20)) : Promise.resolve({ data: [] }),
     repsAtivos(db),
   ]);
-  const listaEnvios = ((envios as { data: unknown[] | null }).data ?? []) as { status: string; aberto_em: string | null; clicou_em: string | null }[];
+  const listaEnvios = ((envios as { data: unknown[] | null }).data ?? []) as { fila_id: string; status: string; enviado_em: string | null; aberto_em: string | null; clicou_em: string | null }[];
+  // Etapa 4: um item por e-mail da Orbital que chegou (o mesmo e-mail em dois endereços conta uma vez).
+  const enviados = listaEnvios.filter((e) => e.status === "enviado");
+  const filaIds = [...new Set(enviados.map((e) => e.fila_id))];
+  const { data: filas } = filaIds.length ? await db.from("arq_email_fila").select("id, assunto").in("id", filaIds) : { data: [] };
+  const assunto = new Map(((filas ?? []) as { id: string; assunto: string }[]).map((x) => [x.id, x.assunto]));
+  const porEmail = new Map<string, { assunto: string; enviado_em: string | null; abriu: boolean; clicou: boolean }>();
+  for (const e of enviados) {
+    const ja = porEmail.get(e.fila_id);
+    const item = { assunto: assunto.get(e.fila_id) ?? "E-mail da Orbital", enviado_em: e.enviado_em, abriu: !!(e.aberto_em || e.clicou_em), clicou: !!e.clicou_em };
+    porEmail.set(e.fila_id, ja ? { ...ja, enviado_em: [ja.enviado_em, item.enviado_em].filter(Boolean).sort()[0] ?? null, abriu: ja.abriu || item.abriu, clicou: ja.clicou || item.clicou } : item);
+  }
+  const listaEmails = [...porEmail.values()].sort((x, y) => String(x.enviado_em ?? "").localeCompare(String(y.enviado_em ?? "")));
+  // Etapa 4: o que só a planilha mestre sabe (migração 099; sem ela, fica de fora).
+  const filtroPlanilha = [a.ref ? `ref.eq.${String(a.ref).toUpperCase()}` : null, emails.length ? `email.in.(${emails.slice(0, 20).map((e) => `"${e}"`).join(",")})` : null].filter(Boolean).join(",");
+  const linhasPlanilha = filtroPlanilha
+    ? await db.from("arquiteto_planilha").select("ref, email, status, proxima_acao, observacoes, fonte, pontuou").or(filtroPlanilha)
+    : { data: [], error: null };
+  const planilha = linhasPlanilha.error ? null : daFicha((linhasPlanilha.data ?? []) as LinhaMestre[], { ref: a.ref, emails });
   const nomeRep = new Map(reps.map((r) => [r.id, r.name]));
   // Campos internos da consolidação ficam no servidor.
   const { fontes: _f, telefones: _t, aniversario_id: _ai, partner_ids: _p, crm_ids: _c, ...ficha } = a; // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -50,7 +69,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       recebidos: listaEnvios.filter((e) => e.status === "enviado").length,
       abertos: listaEnvios.filter((e) => e.aberto_em || e.clicou_em).length,
       clicados: listaEnvios.filter((e) => e.clicou_em).length,
+      lista: listaEmails,
     },
+    planilha,
     parceiros: ((parceiros as { data: unknown[] | null }).data ?? []) as { id: string; name: string; coupon_code: string | null; status: string }[],
     crm: (((crm as { data: unknown[] | null }).data ?? []) as { id: string; sales_rep_id: string; stage: string }[])
       .map((c) => ({ stage: c.stage, rep: nomeRep.get(c.sales_rep_id) ?? "Representante inativo", meu: c.sales_rep_id === quem.repId })),

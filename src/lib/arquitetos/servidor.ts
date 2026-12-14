@@ -9,7 +9,7 @@ import { isMissingColumn, isMissingTable } from "../db-compat.ts";
 import { planejar, type FichaExistente, type Plano } from "./planejar.ts";
 import { resumoDosEventos, type Evento } from "./eventos.ts";
 import type { AniRow, ArrobaRow, ContatoEmailRow, CrmRow, ParceiroRow } from "./identidade.ts";
-import type { CupomRow, EnvioRow, NotaRow, ReuniaoRow } from "./eventos.ts";
+import type { CupomRow, DescadastroRow, DevolvidoRow, EnvioRow, NotaRow, ReuniaoRow, SaidaRow, VotoRow } from "./eventos.ts";
 
 /** A migração 097 ainda não rodou neste banco. */
 export class MigracaoPendente extends Error {
@@ -83,9 +83,17 @@ export async function lerFontes(db: SupabaseClient) {
       (q) => q.not("coupon_code", "is", null)), "coupon_uses"),
     obrigatoria(lerTudo<{ id: string; status: string | null }>(db, "sales_reps", "id, status", ["id"]), "sales_reps"),
   ]);
+  // Etapa 4 (dono, 14/12/2026): o que a pessoa fez com os e-mails.
+  const [saidas, descadastros, mensais, devolvidos, votos] = await Promise.all([
+    opcional(lerTudo<SaidaRow>(db, "arq_email_saidas", "email, conhecia, como_conheceu, como_detalhe, viu_painel, resultado, resultado_detalhe, interesse, motivos, motivo_outro, recado, escolha, criado_em, atualizado_em", ["email"]), "arq_email_saidas"),
+    opcional(lerTudo<DescadastroRow>(db, "arq_email_descadastros", "email, origem, created_at", ["email"]), "arq_email_descadastros"),
+    opcional(lerTudo<{ email: string }>(db, "arq_email_mensais", "email", ["email"]), "arq_email_mensais"),
+    opcional(lerTudo<DevolvidoRow>(db, "arq_email_devolvidos", "email, motivo, ref, trocado_por, created_at", ["email"]), "arq_email_devolvidos"),
+    opcional(lerTudo<VotoRow>(db, "arq_email_votos", "fila_id, email, util, created_at", ["fila_id", "email"]), "arq_email_votos"),
+  ]);
   return {
     pessoas: { aniversarios, parceiros: await obrigatoria(Promise.resolve(parceiros), "partners"), crm, contatosEmail, arrobas },
-    eventos: { notas, reunioes, envios, cupons, assuntos: Object.fromEntries(filas.map((f) => [f.id, f.assunto])) },
+    eventos: { notas, reunioes, envios, cupons, assuntos: Object.fromEntries(filas.map((f) => [f.id, f.assunto])), saidas, descadastros, mensais, devolvidos, votos },
     existentes: existentes.data,
     eventosExistentes: eventosExistentes.data,
     repsAtivos: new Set(reps.filter((r) => r.status === "active").map((r) => r.id)),
