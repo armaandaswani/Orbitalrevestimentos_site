@@ -95,7 +95,7 @@ export default function CatalogoTechStone({ inicial }: { inicial: FiltroCatalogo
           <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:gap-x-4">
             {lista.map((m, i) => (
               <li key={m.slug} className="min-w-0 row-span-4 grid grid-rows-subgrid gap-y-0">
-                <span className="relative block aspect-[1/2] overflow-hidden bg-[#D9D1C4]">
+                <span className="relative block aspect-[1/2] overflow-hidden bg-[#D9D1C4] select-none [-webkit-touch-callout:none]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={texturaMiniatura(m)} alt={`Textura TechStone ${m.nome}`} loading={i < 6 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async"
                     className="absolute inset-0 w-full h-full object-cover" />

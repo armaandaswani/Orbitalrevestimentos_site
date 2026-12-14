@@ -62,7 +62,7 @@ export default function CatalogoCarbon() {
           {MODELOS_CARBON.map((m, i) => (
             <li key={m.slug} id={m.slug} className="min-w-0 scroll-mt-28">
               <button type="button" onClick={() => setAberto(i)} aria-haspopup="dialog" aria-label={`${m.nome}: ver os detalhes`}
-                className="relative block w-full aspect-[3/7] overflow-hidden bg-[#1F1D1B] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#B08D57]">
+                className="relative block w-full aspect-[3/7] overflow-hidden bg-[#1F1D1B] cursor-pointer select-none [-webkit-touch-callout:none] focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#B08D57]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={textura(m)} alt={`Textura do PFB Luxury no modelo ${m.nome}`} loading={i < 3 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async"
                   className="absolute inset-0 w-full h-full object-cover" />

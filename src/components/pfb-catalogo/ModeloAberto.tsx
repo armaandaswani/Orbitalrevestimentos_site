@@ -345,7 +345,7 @@ export default function ModeloAberto({
           style={{ transform: `translate3d(calc(${-foto * 100}% + ${arrasto}px), 0, 0)` }}
         >
           {fotos.map((url, i) => (
-            <div key={url} className="relative h-full w-full flex-none" aria-hidden={i !== foto}>
+            <div key={url} className="relative h-full w-full flex-none [-webkit-touch-callout:none]" aria-hidden={i !== foto}>
               {Math.abs(i - foto) <= 1 && (
                 <Image
                   src={url}
