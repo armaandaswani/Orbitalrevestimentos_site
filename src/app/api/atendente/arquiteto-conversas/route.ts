@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
-import { isMissingTable } from "@/lib/db-compat";
-import { lerTudo, atualizarResumo } from "@/lib/arquitetos/servidor";
-import { chaveTelefone } from "@/lib/arquitetos/identidade";
-import { arrobasDaFicha, eventosDoLote, fichasPorInstagram, fichasPorTelefone } from "@/lib/arquitetos/conversas";
-import type { Evento } from "@/lib/arquitetos/eventos";
+import { conhecidos, gravarDias, lerFichasChaves, registrarSemFicha } from "@/lib/arquitetos/sem-ficha";
 
 /**
  * Etapas 2 e 3 da aba Arquitetos no portal dos representantes (dono, 13/12/2026):
@@ -13,18 +9,20 @@ import type { Evento } from "@/lib/arquitetos/eventos";
  * conversa com um arquiteto no WhatsApp e no Direct do Instagram, e os
  * comentários dele nos posts. Só contagens, horas e o tipo do comentário;
  * nenhum texto sai da VM.
+ * Desde 14/12/2026: o dia de quem não está em ficha nenhuma fica guardado em
+ * arquiteto_sem_ficha (migração 100) e aparece no topo da aba para alguém
+ * ligar a uma ficha, criar a ficha ou marcar "Não é arquiteto".
  *
  * Auth: Authorization: Bearer <ATENDENTE_API_TOKEN> (o mesmo de /api/atendente/lead).
  *   GET  → { telefones: ["91234567", …], instagrams: ["fulana.arq", …] }  das fichas ativas, todos os @ de cada uma (a VM filtra por eles)
  *   POST { dias: [{ canal?: "whatsapp" | "instagram", telefone | instagram, dia: "AAAA-MM-DD", ultima_em, cliente, ste, equipe, link? }],
  *          comentarios?: [{ instagram, id, em, tipo }] }
- *        → { recebidos, gravados, sem_ficha, invalidos, fichas }
+ *        → { recebidos, gravados, sem_ficha, invalidos, fichas, aguardando }
  * Idempotente: um dia é um registro só (origem wa:<tel8>:<dia> ou ig:<@>:<dia>; comentário igc:<id>).
  */
 
 export const dynamic = "force-dynamic";
 const MAX_DIAS = 5000;
-const COLUNAS = "arquiteto_id, origem, tipo, canal, ocorrido_em, resumo, link, autor, fonte, conta_contato, interesse";
 
 function authorized(req: NextRequest): boolean {
   const token = process.env.ATENDENTE_API_TOKEN;
@@ -33,31 +31,13 @@ function authorized(req: NextRequest): boolean {
   return crypto.timingSafeEqual(Buffer.from(token), Buffer.from(given));
 }
 
-type Ficha = { id: string; whatsapp: string | null; telefones: string[] | null; instagram: string | null; instagrams: string[] | null };
-
-async function fichas() {
-  const db = supabaseAdmin();
-  const r = await lerTudo<Ficha>(db, "arquitetos", "id, whatsapp, telefones, instagram, instagrams", ["id"], (q) => q.eq("ativo", true));
-  if (r.error && isMissingTable(r.error)) return { db, erro: "Rode a migração 097 (arquitetos) no Supabase.", lista: [] as Ficha[] };
-  if (r.error) return { db, erro: r.error.message, lista: [] as Ficha[] };
-  return { db, erro: null, lista: r.data };
-}
-
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { erro, lista } = await fichas();
+  const { erro, lista } = await lerFichasChaves(supabaseAdmin());
   if (erro) return NextResponse.json({ error: erro }, { status: 500 });
-  const tel = new Set<string>(), ig = new Set<string>();
-  for (const f of lista) {
-    for (const t of [f.whatsapp, ...(f.telefones ?? [])]) { const k = chaveTelefone(t); if (k) tel.add(k); }
-    for (const h of arrobasDaFicha(f)) ig.add(h);
-  }
-  return NextResponse.json({ telefones: [...tel].sort(), instagrams: [...ig].sort() });
+  const { telefones, instagrams } = conhecidos(lista);
+  return NextResponse.json({ telefones: [...telefones].sort(), instagrams: [...instagrams].sort() });
 }
-
-const igual = (a: Evento, b: Evento) =>
-  (["arquiteto_id", "tipo", "canal", "resumo", "link", "autor", "fonte", "conta_contato", "interesse"] as const).every((k) => (a[k] ?? null) === (b[k] ?? null)) &&
-  Date.parse(a.ocorrido_em) === Date.parse(b.ocorrido_em);
 
 export async function POST(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -66,25 +46,14 @@ export async function POST(req: NextRequest) {
   if (!body || !Array.isArray(body.dias)) return NextResponse.json({ error: "Envie { dias: [...] }." }, { status: 400 });
   if (body.dias.length + comentarios.length > MAX_DIAS) return NextResponse.json({ error: `No máximo ${MAX_DIAS} itens por envio.` }, { status: 413 });
 
-  const { db, erro, lista } = await fichas();
+  const db = supabaseAdmin();
+  const { erro, lista } = await lerFichasChaves(db);
   if (erro) return NextResponse.json({ error: erro }, { status: 500 });
-  const { eventos, invalidos, semFicha } = eventosDoLote(body.dias, fichasPorTelefone(lista), fichasPorInstagram(lista), comentarios);
-
-  // Só grava o que mudou desde o último envio.
-  const ja = new Map<string, Evento>();
-  for (let i = 0; i < eventos.length; i += 100) {
-    const origens = eventos.slice(i, i + 100).map((e) => e.origem);
-    const { data, error } = await db.from("arquiteto_eventos").select(COLUNAS).in("origem", origens);
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    for (const e of (data ?? []) as Evento[]) ja.set(e.origem, e);
+  try {
+    const r = await gravarDias(db, lista, body.dias, comentarios);
+    const aguardando = await registrarSemFicha(db, body.dias, lista);
+    return NextResponse.json({ recebidos: body.dias.length + comentarios.length, gravados: r.gravados, sem_ficha: r.semFicha, invalidos: r.invalidos, fichas: r.fichas, aguardando });
+  } catch (e) {
+    return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 500 });
   }
-  const mudou = eventos.filter((e) => { const x = ja.get(e.origem); return !x || !igual(x, e); });
-  for (let i = 0; i < mudou.length; i += 500) {
-    const { error } = await db.from("arquiteto_eventos").upsert(mudou.slice(i, i + 500), { onConflict: "origem" });
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  }
-  const tocadas = [...new Set(mudou.map((e) => e.arquiteto_id))];
-  for (const id of tocadas) await atualizarResumo(db, id);
-
-  return NextResponse.json({ recebidos: body.dias.length + comentarios.length, gravados: mudou.length, sem_ficha: semFicha, invalidos, fichas: tocadas.length });
 }

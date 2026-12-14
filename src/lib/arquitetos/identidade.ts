@@ -85,11 +85,26 @@ export interface ArrobaRow {
   escritorio?: string | null;
 }
 
+/**
+ * O mesmo para um WhatsApp (tabela arquiteto_telefones, migração 100, dono
+ * 14/12/2026): número que a Ste marcou como arquiteto e alguém do portal ligou
+ * a uma ficha ou transformou em ficha. Só o número; nunca aniversário nem e-mail.
+ */
+export interface TelefoneRow {
+  telefone: string;
+  ref?: string | null;
+  membro?: string | null;
+  nome?: string | null;
+  profissao?: string | null;
+  escritorio?: string | null;
+}
+
 export interface FontesPessoas {
   aniversarios: AniRow[];
   parceiros: ParceiroRow[];
   crm: CrmRow[];
   contatosEmail: ContatoEmailRow[];
+  telefonesExtras?: TelefoneRow[];
   arrobas?: ArrobaRow[];
 }
 
@@ -299,30 +314,53 @@ export function agruparPessoas(f: FontesPessoas): Pessoa[] {
     indexar(i, chaves);
   }
 
-  // 5. @ que a planilha não guarda: pela ref, pelo registro indicado, pelo próprio @; senão, ficha nova.
+  // 5. @ e WhatsApp que a planilha não guarda (migrações 098 e 100): pela ref, pelo registro
+  //    indicado, pelo próprio contato; senão, ficha nova ('ig:<@>' ou 'tel:<8 dígitos>').
   const porMembro = new Map<string, number>();
   pessoas.forEach((p, i) => { for (const m of p.membros) porMembro.set(m, i); });
-  const arrobas = [...(f.arrobas ?? [])]
-    .map((x) => ({ ...x, ig: chaveInstagram(x.instagram) }))
-    .sort((a, b) => ((a.ig ?? "") < (b.ig ?? "") ? -1 : (a.ig ?? "") > (b.ig ?? "") ? 1 : 0));
-  for (const x of arrobas) {
-    const ig = x.ig;
-    if (!ig || porMembro.has(`ig:${ig}`)) continue;
-    let i: number | null = x.ref?.trim() ? porRef.get(x.ref.trim().toUpperCase()) ?? null : null;
-    if (i === null && x.membro?.trim()) i = porMembro.get(x.membro.trim()) ?? null;
+  type Extra = { tipo: "ig" | "tel"; k: string; bruto: string; ref?: string | null; membro?: string | null; nome?: string | null; profissao?: string | null; escritorio?: string | null };
+  const extras: Extra[] = [
+    ...(f.arrobas ?? []).map((x) => ({ ...x, tipo: "ig" as const, k: chaveInstagram(x.instagram) ?? "", bruto: String(x.instagram ?? "") })),
+    ...(f.telefonesExtras ?? []).map((x) => ({ ...x, tipo: "tel" as const, k: chaveTelefone(x.telefone) ?? "", bruto: digitos(x.telefone) })),
+  ].filter((x) => x.k);
+  const membroDe = (x: Extra) => `${x.tipo}:${x.k}`;
+  extras.sort((a, b) => (membroDe(a) < membroDe(b) ? -1 : membroDe(a) > membroDe(b) ? 1 : 0));
+  const chaveDe = (x: Extra) => (x.tipo === "ig" ? `i:${x.k}` : `t:${x.k}`);
+  const ligada = (x: Extra): number | null => {
+    const r = x.ref?.trim() ? porRef.get(x.ref.trim().toUpperCase()) ?? null : null;
+    return r ?? (x.membro?.trim() ? porMembro.get(x.membro.trim()) ?? null : null);
+  };
+  const aplicar = (x: Extra, alvo: number | null) => {
+    let i = alvo;
     if (i === null) {
-      const ja = indice.get(`i:${ig}`);
-      if (ja && ja.size > 1) continue; // @ de duas fichas (sócias do mesmo escritório): não decide de quem é
-      i = ja ? [...ja][0] : nova(`ig:${ig}`);
+      const ja = indice.get(chaveDe(x));
+      if (ja && ja.size > 1) return; // contato de duas fichas (sócias do mesmo escritório): não decide de quem é
+      i = ja ? [...ja][0] : nova(membroDe(x));
     }
     const p = pessoas[i];
-    p.membros.push(`ig:${ig}`);
-    porMembro.set(`ig:${ig}`, i);
+    p.membros.push(membroDe(x));
+    porMembro.set(membroDe(x), i);
     p.nomes.push(limpo(x.nome)); p.profissoes.push(limpo(x.profissao)); p.escritorios.push(limpo(x.escritorio));
-    p.instagrams.push(ig); p.telefonesBrutos.push(null); p.emailsBrutos.push(null);
+    p.instagrams.push(x.tipo === "ig" ? x.k : null); p.telefonesBrutos.push(x.tipo === "tel" ? x.bruto : null); p.emailsBrutos.push(null);
     if (!p.ref && limpo(x.ref)) { p.ref = String(x.ref).trim().toUpperCase(); porRef.set(p.ref, i); }
-    indexar(i, [`i:${ig}`]);
+    indexar(i, [chaveDe(x)]);
+  };
+  // A ligação pode apontar para uma ficha que outra linha desta lista cria (ex.: um WhatsApp ligado
+  // à ficha que nasceu de um @): roda até ninguém mais se ligar; o que sobra casa pelo contato.
+  let fila = extras;
+  for (let andou = true; andou && fila.length;) {
+    andou = false;
+    const resto: Extra[] = [];
+    for (const x of fila) {
+      if (porMembro.has(membroDe(x))) continue;
+      const i = ligada(x);
+      if (i === null && (x.ref?.trim() || x.membro?.trim())) { resto.push(x); continue; }
+      aplicar(x, i);
+      andou = true;
+    }
+    fila = resto;
   }
+  for (const x of fila) if (!porMembro.has(membroDe(x))) aplicar(x, null);
 
   return pessoas.map((p) => {
     const primeiro = (l: (string | null)[]) => l.find((v) => !!v) ?? null;

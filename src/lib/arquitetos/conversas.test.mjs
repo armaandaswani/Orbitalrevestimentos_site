@@ -3,7 +3,7 @@
 // comentários nos posts. Dados inventados.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arrobasDaFicha, eventoDoComentario, eventoDoDia, eventosDoLote, fichasPorInstagram, fichasPorTelefone, lerComentario, lerDia } from "./conversas.ts";
+import { arrobasDaFicha, eventoDoComentario, eventoDoDia, eventosDoLote, fichasPorInstagram, juntarDias, membroEstavel, resumoSemFicha, semFichaDoLote, fichasPorTelefone, lerComentario, lerDia } from "./conversas.ts";
 import { eventosDerivados, resumoDosEventos } from "./eventos.ts";
 import { planejar } from "./planejar.ts";
 import { situacao } from "./atencao.ts";
@@ -168,4 +168,41 @@ test("2º @ igual ao principal de outra ficha não decide de quem é a conversa"
   ]);
   assert.equal(porIg.has("escritorio.arq"), false);
   assert.equal(porIg.get("a.arq"), "a");
+});
+
+// ── Quem conversou e ainda não tem ficha (migração 100, dono 14/12/2026) ─────
+test("sem ficha: só quem não está em ficha nenhuma, por contato, com o número inteiro", () => {
+  const conhecidos = { telefones: new Set(["91112222"]), instagrams: new Set(["ana.arq", "quest.arc"]) };
+  const itens = semFichaDoLote([
+    dia({ cliente: 1, equipe: 1 }),                                   // número da Ana: tem ficha
+    direct({ instagram: "quest.arc", cliente: 1 }),                   // @ de duas fichas: não é "sem ficha"
+    direct({ instagram: "@Nova.Arq", cliente: 2, dia: "2026-12-10" }),
+    direct({ instagram: "nova.arq", cliente: 1, ste: 1, dia: "2026-12-11" }),
+    dia({ telefone: "+55 (92) 98888-7777", cliente: 3 }),
+    { lixo: true },
+  ], conhecidos);
+  assert.deepEqual(itens.map((x) => [x.chave, x.canal, x.contato, x.dias.length]).sort(), [
+    ["ig:nova.arq", "instagram", "nova.arq", 2],
+    ["wa:88887777", "whatsapp", "5592988887777", 1],
+  ]);
+  const wa = itens.find((x) => x.canal === "whatsapp").dias[0];
+  assert.equal(wa.telefone, "5592988887777");
+  assert.equal(Object.keys(wa).some((k) => /texto|mensagem|body/.test(k)), false, "só contagens e horas");
+  // Os dias guardados voltam a ser lidos como os da VM quando alguém liga o contato a uma ficha.
+  const r = eventosDoLote(itens.flatMap((x) => x.dias), fichasPorTelefone([{ id: "f-wa", whatsapp: "92988887777" }]), fichasPorInstagram([{ id: "f-ig", instagram: "nova.arq" }]));
+  assert.equal(r.eventos.length, 3);
+  assert.equal(r.semFicha, 0);
+});
+
+test("sem ficha: dias guardados juntam com os novos sem repetir o dia; resumo e registro estável", () => {
+  const d = (dia, h, o = {}) => ({ canal: "instagram", instagram: "nova.arq", dia, ultima_em: `${dia}T${h}:00:00.000Z`, cliente: 1, ste: 0, equipe: 0, link: null, ...o });
+  const juntos = juntarDias([d("2026-12-01", "10"), d("2026-12-03", "10")], [d("2026-12-03", "15", { equipe: 2 }), d("2026-12-02", "09")]);
+  assert.deepEqual(juntos.map((x) => x.dia), ["2026-12-01", "2026-12-02", "2026-12-03"]);
+  assert.equal(juntos[2].equipe, 2, "o mesmo dia fica com a versão mais nova");
+  assert.equal(juntarDias([d("2026-12-03", "15", { equipe: 2 })], [d("2026-12-03", "10")])[0].equipe, 2, "versão velha não volta");
+  assert.deepEqual(resumoSemFicha(juntos), { dias: 3, mensagens: 3, ultima_em: "2026-12-03T15:00:00.000Z", respondido: true });
+  assert.equal(resumoSemFicha([d("2026-12-01", "10")]).respondido, false);
+  assert.equal(membroEstavel("ig:espacoemme.arq", ["ig:espacoemme.arq"]), "ig:espacoemme.arq");
+  assert.equal(membroEstavel("mail:x@y.com", ["mail:x@y.com", "par:p1", "ig:x.arq"]), "par:p1");
+  assert.equal(membroEstavel("ani:a1", ["ani:a1", "par:p1"]), "ani:a1");
 });

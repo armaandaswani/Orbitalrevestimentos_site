@@ -163,3 +163,76 @@ export function eventosDoLote(
   }
   return { eventos: [...eventos.values()], invalidos, semFicha };
 }
+
+// ── Quem conversou e ainda não tem ficha (dono, 14/12/2026) ─────────────────
+// A VM manda o dia de toda conversa que a Ste marcou como arquiteto. Quando o
+// número ou o @ não está em ficha nenhuma, o dia fica guardado (só contagens e
+// horas, como veio) em arquiteto_sem_ficha e aparece no topo da aba com os
+// botões Ligar a uma ficha, Criar ficha e Não é arquiteto. Ao resolver, os dias
+// guardados entram na linha do tempo, mesmo os que já saíram da janela da VM.
+
+/** Um dia como a VM manda (o formato que eventosDoLote lê). */
+export type DiaVm = { canal: Canal; instagram?: string; telefone?: string; dia: string; ultima_em: string; cliente: number; ste: number; equipe: number; link?: string | null };
+
+export interface SemFicha {
+  /** 'ig:<@>' ou 'wa:<8 últimos dígitos>'. */
+  chave: string;
+  canal: Canal;
+  /** O @ sem arroba, ou o número como veio (só dígitos). */
+  contato: string;
+  dias: DiaVm[];
+}
+
+const MAX_DIAS_GUARDADOS = 400;
+
+/**
+ * Dias do lote cuja conversa não é de ficha nenhuma, por contato. `conhecidos`
+ * tem as chaves de todas as fichas ativas, também as que estão em duas fichas
+ * (essas não são "sem ficha": são de um escritório e não decidem sozinhas).
+ */
+export function semFichaDoLote(dias: unknown[], conhecidos: { telefones: Set<string>; instagrams: Set<string> }): SemFicha[] {
+  const por = new Map<string, SemFicha>();
+  for (const x of dias) {
+    const d = lerDia(x);
+    if (!d) continue;
+    const ig = d.canal === "instagram";
+    if ((ig ? conhecidos.instagrams : conhecidos.telefones).has(d.chave)) continue;
+    const chave = `${ig ? "ig" : "wa"}:${d.chave}`;
+    const contato = ig ? d.chave : String((x as Record<string, unknown>).telefone ?? "").replace(/\D/g, "");
+    const item = por.get(chave) ?? { chave, canal: d.canal, contato, dias: [] };
+    item.dias.push({
+      canal: d.canal, ...(ig ? { instagram: d.chave } : { telefone: contato }), dia: d.dia, ultima_em: d.ultima_em,
+      cliente: d.cliente, ste: d.ste, equipe: d.equipe, link: d.link ?? null,
+    });
+    por.set(chave, item);
+  }
+  return [...por.values()];
+}
+
+/** Junta os dias guardados com os novos: o mesmo dia fica com a versão mais nova; ordem por dia. */
+export function juntarDias(antigos: DiaVm[], novos: DiaVm[]): DiaVm[] {
+  const m = new Map<string, DiaVm>();
+  for (const d of [...antigos, ...novos]) {
+    const ja = m.get(d.dia);
+    if (!ja || Date.parse(d.ultima_em) >= Date.parse(ja.ultima_em)) m.set(d.dia, d);
+  }
+  return [...m.values()].sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0)).slice(-MAX_DIAS_GUARDADOS);
+}
+
+/** O que a aba mostra de cada contato sem ficha. */
+export function resumoSemFicha(dias: DiaVm[]) {
+  const ultima = dias.reduce((m, d) => (d.ultima_em > m ? d.ultima_em : m), "");
+  return {
+    dias: dias.length,
+    mensagens: dias.reduce((s, d) => s + d.cliente, 0),
+    ultima_em: ultima || null,
+    respondido: dias.some((d) => d.equipe > 0 || (d.cliente > 0 && d.ste > 0)),
+  };
+}
+
+/** Membro estável da ficha para guardar a ligação: planilha, parceiro, CRM ou e-mail antes do @/número. */
+export function membroEstavel(chave: string, fontes: string[] | null | undefined): string {
+  const l = [chave, ...(fontes ?? [])];
+  for (const p of ["ani:", "par:", "crm:", "mail:"]) { const m = l.find((x) => x.startsWith(p)); if (m) return m; }
+  return chave;
+}

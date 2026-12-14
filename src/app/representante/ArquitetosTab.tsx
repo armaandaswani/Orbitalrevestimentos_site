@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ordenar, passaFiltro, DIAS_PADRAO, situacao, haQuanto, type ArquitetoLista, type FiltroSituacao, type Situacao } from "@/lib/arquitetos/atencao.ts";
 import { TIPO_ROTULO } from "@/lib/arquitetos/planilha.ts";
+import ArquitetosSemFicha from "./ArquitetosSemFicha";
 
 type Arq = ArquitetoLista & {
   whatsapp?: string | null;
@@ -189,6 +190,8 @@ export default function ArquitetosTab({ modo = "rep" }: { modo?: "rep" | "admin"
       </div>
 
       {modo === "admin" && <LinkPlanilha />}
+
+      {lista.pronto && <ArquitetosSemFicha arquitetos={lista.arquitetos} versao={versao} onResolvido={(m) => { setAviso(m); carregar(); }} />}
 
       {aviso && (
         <div role="status" className="flex items-start justify-between gap-3 border border-[#dbe2ec] bg-white px-4 py-3 text-sm text-[#0B1F45]">

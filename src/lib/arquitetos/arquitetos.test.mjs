@@ -500,3 +500,40 @@ test("o 2º @ aparece na busca e na planilha do dono", () => {
   const [, linha] = linhasPlanilha([a], new Map(), AGORA);
   assert.equal(linha[4], "'@iunaarquitetura / @biancamachado.arq");
 });
+
+test("WhatsApp ligado à ficha de parceiro; número só vira ficha com nome; ligação em cadeia com a ficha de um @", () => {
+  const f = fontesVazias();
+  f.parceiros.push(par("p1", { name: "Caio", phone: null }));
+  f.telefonesExtras = [
+    { telefone: "5592988887777", membro: "par:p1" },
+    { telefone: "5592977776666", nome: "Lia Souza", escritorio: "Lia Arquitetura" },
+  ];
+  // O @ aponta para a ficha que nasce do número da Lia (ordem: 'ig:' vem antes de 'tel:').
+  f.arrobas = [{ instagram: "lia.arq", membro: "tel:77776666" }];
+  const ps = agruparPessoas(f);
+  assert.equal(ps.length, 2);
+  const caio = ps.find((p) => p.chave === "par:p1");
+  assert.deepEqual(caio.dados.telefones, ["5592988887777"]);
+  assert.equal(caio.dados.whatsapp, "5592988887777");
+  const lia = ps.find((p) => p.chave === "tel:77776666");
+  assert.equal(lia.dados.nome, "Lia Souza");
+  assert.equal(lia.dados.escritorio, "Lia Arquitetura");
+  assert.equal(lia.dados.instagram, "lia.arq");
+  assert.equal(lia.dados.aniversario_dia, null);
+  assert.deepEqual(lia.dados.emails, []);
+  assert.deepEqual(lia.membros, ["tel:77776666", "ig:lia.arq"]);
+  // Duas rodadas: a segunda não grava nada.
+  const est = estadoNovo();
+  rodar(est, f);
+  assert.equal(vazio(rodar(est, f)), 0);
+});
+
+test("número que já está numa ficha casa sozinho; número de duas fichas não decide", () => {
+  const f = fontesVazias();
+  f.aniversarios.push(ani("a1", { whatsapp: "92 99111-2222" }), ani("a2", { whatsapp: "92 99333-4444" }), ani("a3", { whatsapp: "92 99333-4444" }));
+  f.telefonesExtras = [{ telefone: "5592991112222" }, { telefone: "5592993334444" }];
+  const ps = agruparPessoas(f);
+  assert.equal(ps.length, 3);
+  assert.ok(ps.find((p) => p.chave === "ani:a1").membros.includes("tel:91112222"));
+  assert.ok(!ps.some((p) => p.membros.includes("tel:93334444")));
+});
