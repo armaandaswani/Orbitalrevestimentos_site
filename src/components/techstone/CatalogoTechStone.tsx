@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import Lupa from "@/components/movimento/Lupa";
 import ListaEsperaSheet from "@/components/ListaEsperaSheet";
 import BaixarTextura from "@/components/textura/BaixarTextura";
+import { ROTULO_SKETCHUP, sketchupTechStone } from "@/lib/sketchup-3d";
 import {
   CATALOGO_ESPERA, DO_TAMANHO, ESPESSURA_MM, FORMATOS, MODELOS_TECHSTONE, USO_TAMANHO,
   catalogoTechStone, texturaDownload, texturaMiniatura, type FormatoTechStone,
@@ -112,6 +113,12 @@ export default function CatalogoTechStone({ inicial }: { inicial: FiltroCatalogo
                     className="min-h-10 inline-flex items-center text-legenda text-[#22201C] underline underline-offset-4 decoration-[#22201C]/30 hover:decoration-[#22201C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22201C]">
                     Baixar textura
                   </BaixarTextura>
+                  {sketchupTechStone(m.slug) && (
+                    <a href={sketchupTechStone(m.slug)!} target="_blank" rel="noopener" data-teste="abrir-sketchup"
+                      className="min-h-10 inline-flex items-center text-legenda text-[#22201C] underline underline-offset-4 decoration-[#22201C]/30 hover:decoration-[#22201C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22201C]">
+                      {ROTULO_SKETCHUP}
+                    </a>
+                  )}
                   <button type="button" onClick={() => abrirEspera([m.nome])}
                     className="min-h-10 inline-flex items-center text-legenda font-semibold text-[#1F7A44] hover:text-[#22201C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22201C]">
                     Tenho interesse

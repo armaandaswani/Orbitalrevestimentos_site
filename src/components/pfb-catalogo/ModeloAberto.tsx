@@ -8,6 +8,7 @@ import BaixarTextura from "@/components/textura/BaixarTextura";
 import { urlOtimizada } from "@/lib/movimento/lente";
 import type { ProdutoContato } from "@/lib/contato";
 import { productQrUrl, productUrl } from "@/lib/product-link";
+import { ROTULO_SKETCHUP, sketchupPrime } from "@/lib/sketchup-3d";
 
 export interface ModeloCatalogo {
   code: string;
@@ -287,6 +288,7 @@ export default function ModeloAberto({
   // Baixada por fetch (BaixarTextura) para funcionar fora do domínio, onde o
   // atributo `download` é ignorado.
   const texturaUrl = modelo.render_texture_path?.trim() || atual || modelo.image_path;
+  const sketchup = sketchupPrime(modelo.code);
   const texturaNome = apresentacao?.nomeTextura ?? `Orbital_${modelo.code}_${modelo.name}_textura`;
   const ficha = apresentacao?.ficha ?? FICHA;
   const atributos = apresentacao?.atributos ?? ATRIBUTOS;
@@ -596,6 +598,16 @@ export default function ModeloAberto({
             </svg>
             Baixar textura
           </BaixarTextura>
+
+          {sketchup && (
+            <a href={sketchup} target="_blank" rel="noopener" data-teste="abrir-sketchup"
+              className="ds-botao ds-botao-vazado mt-2 w-full min-h-12 gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F45]">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+                <path d="M12 2l9 5v10l-9 5-9-5V7l9-5z" /><path d="M3 7l9 5 9-5M12 12v10" />
+              </svg>
+              {ROTULO_SKETCHUP}
+            </a>
+          )}
 
           <div className="mt-2 flex items-center justify-center gap-2">
             <button type="button" onClick={() => setMostrarQr((v) => !v)} aria-expanded={mostrarQr}

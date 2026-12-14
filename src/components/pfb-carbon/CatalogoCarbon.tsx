@@ -5,6 +5,7 @@ import Link from "next/link";
 import Lupa from "@/components/movimento/Lupa";
 import ListaEsperaSheet from "@/components/ListaEsperaSheet";
 import BaixarTextura from "@/components/textura/BaixarTextura";
+import { ROTULO_SKETCHUP, sketchupLuxury } from "@/lib/sketchup-3d";
 import {
   CATALOGO_ESPERA_CARBON, ESPESSURA, MEDIDA, MODELOS_CARBON, PAGINA_CARBON, TEXTOS, textura, texturaDownload,
 } from "@/lib/pfb-carbon";
@@ -55,6 +56,12 @@ export default function CatalogoCarbon() {
                 <BaixarTextura url={texturaDownload(m)} nome={`pfb-luxury-${m.slug}`} className="cbn-link min-h-10 inline-flex items-center text-legenda">
                   {TEXTOS.catalogo.baixar}
                 </BaixarTextura>
+                {sketchupLuxury(m.slug) && (
+                  <a href={sketchupLuxury(m.slug)!} target="_blank" rel="noopener" data-teste="abrir-sketchup"
+                    className="cbn-link min-h-10 inline-flex items-center text-legenda">
+                    {ROTULO_SKETCHUP}
+                  </a>
+                )}
                 <button type="button" onClick={() => abrirEspera([m.nome])}
                   className="min-h-10 inline-flex items-center text-legenda font-semibold text-[#D9B98A] hover:text-[#F2EEE6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B08D57]">
                   {TEXTOS.catalogo.interesse}
