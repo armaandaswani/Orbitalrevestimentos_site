@@ -1,17 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as PointerReact } from "react";
-import { createPortal } from "react-dom";
 import Link from "next/link";
 import BotaoToque from "@/components/techstone/BotaoToque";
 import { useToque } from "@/components/ds/useToque";
-import ModeloAberto, { type ApresentacaoModelo } from "@/components/pfb-catalogo/ModeloAberto";
+import ModeloLuxury from "@/components/pfb-carbon/ModeloLuxury";
 import { useTravaRolagem } from "@/components/pfb-catalogo/useTravaRolagem";
 import { useVoltarFecha } from "@/components/pfb-catalogo/useVoltarFecha";
-import { SITE_URL } from "@/lib/product-link";
 import {
-  CATALOGO_CARBON, ESPESSURA, MEDIDA, MODELOS_CARBON, PASSO_MADEIRA, TEXTOS,
-  codigoLuxury, linkModelo, madeiraNoCentro, pontoDaMadeira, textura, texturaDownload,
+  CATALOGO_CARBON, MODELOS_CARBON, PASSO_MADEIRA, TEXTOS, madeiraNoCentro, pontoDaMadeira, textura,
 } from "@/lib/pfb-carbon";
 
 /** Duração da seção, em ms: uns 2 s por madeira. */
@@ -21,18 +18,6 @@ const ARRASTO_MIN = 40;
 
 type Vars = CSSProperties & Record<`--${string}`, string | number>;
 
-/** Ícones dos atributos no painel Detalhes, no traço dos do PFB Prime (24 × 24, 1,5). */
-const ICONES_ATRIBUTOS = [
-  <><path d="M12 3 2.5 8 12 13l9.5-5L12 3z" /><path d="m2.5 12 9.5 5 9.5-5" /><path d="m2.5 16 9.5 5 9.5-5" /></>,
-  <><path d="M5 19C5 11 10.5 5 20 5c0 9.5-6 15-14 15" /><path d="M5 19l8-8" /></>,
-  <><path d="M3 11 12 4l9 7" /><path d="M5.5 9.5V20h13V9.5" /></>,
-  <><rect x="3.5" y="5" width="17" height="15.5" rx="1" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>,
-];
-const ATRIBUTOS = TEXTOS.modelos.atributos.map((texto, i) => ({ texto, icone: ICONES_ATRIBUTOS[i] }));
-const FICHA = [
-  { label: "Espessura", value: ESPESSURA },
-  { label: "Dimensão", value: MEDIDA },
-];
 
 /**
  * "Cinco madeiras": as placas em pé, lado a lado, na proporção real
@@ -47,8 +32,8 @@ const FICHA = [
  * touch-action: pan-y e corta o que passa dela (overflow: clip, contain: paint):
  * nada do gesto chega à página como rolagem de lado.
  *
- * Tocar numa madeira foca nela e abre o detalhe do catálogo (ModeloAberto, o
- * mesmo do PFB Prime): consultor, Detalhes, textura, QR Code e compartilhar.
+ * Tocar numa madeira foca nela e abre o detalhe (ModeloLuxury, o ModeloAberto
+ * do PFB Prime): consultor, Detalhes, textura, QR Code e compartilhar.
  *
  * Com movimento reduzido toca igual, só em fusões: em tela estreita a fila não
  * corre, as placas ficam empilhadas no centro e trocam em fusão (--k é a
@@ -153,16 +138,6 @@ export default function Modelos() {
   }, [aberto, ref]);
   useEffect(() => () => window.clearTimeout(retomada.current), []);
 
-  const m = aberto === null ? null : MODELOS_CARBON[aberto];
-  const apresentacao: ApresentacaoModelo | undefined = m ? {
-    rotulo: TEXTOS.modelos.rotulo,
-    ficha: FICHA,
-    atributos: ATRIBUTOS,
-    link: `${SITE_URL}${linkModelo(m)}`,
-    nomeTextura: `pfb-luxury-${m.slug}`,
-    // "Jatobá (PFB Luxury)" no pré-contato e na mensagem: o Luxury é variante, não linha.
-    contato: { code: "PFB Luxury", name: m.nome, image: textura(m) },
-  } : undefined;
 
   return (
     <section ref={ref} aria-labelledby="cbn-modelos-titulo" className="cbn-modelos cbn-toca ts-encaixe-ponto relative min-h-[100svh] bg-[#131211]">
@@ -205,24 +180,7 @@ export default function Modelos() {
       </div>
       <BotaoToque estado={estado} alternar={alternar} nome="as madeiras do PFB Luxury" />
 
-      {/* No body: um ancestral com transform prenderia o position: fixed do modelo. */}
-      {m && aberto !== null && createPortal(
-        <ModeloAberto
-          modelo={{ code: codigoLuxury(m), name: m.nome, linha: "Luxury", description: "", image_path: textura(m), render_texture_path: texturaDownload(m) }}
-          fotos={[textura(m)]}
-          foto={0}
-          setFoto={() => {}}
-          material={`${MEDIDA} × ${ESPESSURA}`}
-          posicao={aberto}
-          total={MODELOS_CARBON.length}
-          anterior={aberto > 0 ? () => trocar(aberto - 1) : undefined}
-          proximo={aberto < MODELOS_CARBON.length - 1 ? () => trocar(aberto + 1) : undefined}
-          fechar={fechar}
-          quebrou={() => {}}
-          apresentacao={apresentacao}
-        />,
-        document.body,
-      )}
+      {aberto !== null && <ModeloLuxury k={aberto} trocar={trocar} fechar={fechar} />}
     </section>
   );
 }

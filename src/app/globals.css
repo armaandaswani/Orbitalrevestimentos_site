@@ -2240,43 +2240,6 @@ html[data-mv-nivel="leve"] .ts-galeria-foto { transform: none !important; }
   .jr .jr-parada-halo { opacity: 0; }
 }
 
-/* ── Lupa de textura (Lupa.tsx) ───────────────────────────────────────────────
-   Lente de joalheiro: um aro fino claro por fora de um fio escuro (lê sobre
-   textura clara e escura), sombra longa e suave, um brilho de vidro no canto e
-   um ponto central minúsculo no lugar do cursor. O contêiner (.mv-lupa) só se
-   move por transform, escrito pelo relógio; a lente só aparece e some por
-   opacity e transform, abrindo devagar e fechando mais rápido. O recorte da
-   textura é background-position numa lente de 160 px (barato de repintar). */
-.mv-lupa { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; will-change: transform; contain: layout style; }
-.mv-lupa-lente {
-  position: relative; width: 100%; height: 100%; border-radius: 50%;
-  background-repeat: no-repeat; background-color: #d9d1c4;
-  box-shadow:
-    0 0 0 1.5px rgb(255 255 255 / 0.92),
-    0 0 0 2.5px rgb(34 32 28 / 0.32),
-    0 18px 34px -10px rgb(34 32 28 / 0.38),
-    inset 0 0 0 1px rgb(34 32 28 / 0.10),
-    inset 0 0 22px rgb(34 32 28 / 0.14);
-  opacity: 0; transform: scale(0.94);
-  transition: opacity 160ms ease-out, transform 160ms ease-out;
-  will-change: opacity, transform;
-}
-.mv-lupa-lente[data-aberta="true"] {
-  opacity: 1; transform: none;
-  transition: opacity 260ms var(--mv-chegada), transform 340ms var(--mv-chegada);
-}
-.mv-lupa-lente::before {
-  content: ""; position: absolute; inset: 0; border-radius: 50%;
-  background: radial-gradient(120% 90% at 28% 18%, rgb(255 255 255 / 0.22), transparent 46%);
-}
-.mv-lupa-lente::after {
-  content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px;
-  border-radius: 50%; background: rgb(255 255 255 / 0.95); box-shadow: 0 0 0 1px rgb(34 32 28 / 0.4);
-}
-@media (prefers-reduced-motion: reduce) {
-  .mv-lupa-lente, .mv-lupa-lente[data-aberta="true"] { transform: none; transition: opacity 120ms linear; }
-}
-
 /* ── Cursor refinado (Cursor.tsx) ─────────────────────────────────────────────
    Só existe sob html.mv-cursor (mouse, nível completo, sem movimento reduzido).
    .mv-cursor-pos é movido por transform pelo relógio; o resto muda por
@@ -2300,8 +2263,6 @@ html.mv-cursor :is(input, textarea, [contenteditable]:not([contenteditable="fals
 }
 .mv-cursor-corpo[data-visivel="1"] { opacity: 1; }
 .mv-cursor-corpo[data-pressionado="1"] { transform: scale(0.85); }
-/* A lupa de textura traz o próprio ponto central: os dois nunca aparecem juntos. */
-html.mv-cursor:has([data-lupa="aberta"]) .mv-cursor-corpo { opacity: 0; }
 
 .mv-cursor-ponto {
   position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%;

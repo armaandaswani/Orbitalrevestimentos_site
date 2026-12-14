@@ -1030,7 +1030,7 @@ export default function ContatoSheet() {
               {passo === "fim" && (
                 <div>
                   <label className="block">
-                    <span className="block text-[14px] text-[#43474e] mb-2">{r.perfil === "arquiteto" ? "Seu nome" : "Como podemos te chamar? (opcional)"}</span>
+                    <span className="block text-[14px] text-[#43474e] mb-2">{r.perfil === "arquiteto" ? "Seu nome" : "Como podemos te chamar?"}</span>
                     <input
                       ref={nomeRef}
                       name="name"

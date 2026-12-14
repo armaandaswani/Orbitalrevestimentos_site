@@ -3,9 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import ContatoCta from "@/components/ContatoCta";
-import Lupa from "@/components/movimento/Lupa";
 import BaixarTextura from "@/components/textura/BaixarTextura";
-import { urlOtimizada } from "@/lib/movimento/lente";
 import type { ProdutoContato } from "@/lib/contato";
 import { productQrUrl, productUrl } from "@/lib/product-link";
 import { ROTULO_SKETCHUP, sketchupPrime } from "@/lib/sketchup-3d";
@@ -63,9 +61,6 @@ const ATRIBUTOS = [
 ];
 
 const FOCAVEIS = 'a[href], button:not([disabled]), input:not([tabindex="-1"]), textarea, select, [tabindex]:not([tabindex="-1"])';
-
-/** Gesto mais longo que isso sem andar é o "segurar" da Lupa, não um deslize. */
-const SEGURAR_MS = 240;
 
 const Seta = ({ lado }: { lado: "esq" | "dir" }) => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -125,7 +120,7 @@ export default function ModeloAberto({
   const [copiado, setCopiado] = useState(false);
   // Deslocamento do dedo, em px, enquanto arrasta a foto.
   const [arrasto, setArrasto] = useState(0);
-  const toque = useRef<{ x: number; y: number; t: number; eixo: null | "x" | "y" | "lupa" } | null>(null);
+  const toque = useRef<{ x: number; y: number; eixo: null | "x" | "y" } | null>(null);
 
   // Outro modelo: o painel fecha e o QR some (ajuste durante o render, sem efeito).
   const [codigoAntes, setCodigoAntes] = useState(modelo.code);
@@ -246,21 +241,18 @@ export default function ModeloAberto({
     tira.scrollTo({ left: Math.max(0, alvo), behavior: reduzido ? "auto" : "smooth" });
   }, [foto, n]);
 
-  // Deslize: só conta um gesto claramente horizontal; parado no começo é a Lupa.
+  // Deslize: só conta um gesto claramente horizontal.
   const aoTocar = (e: TouchEvent) => {
     if (e.touches.length > 1) { toque.current = null; return; }
-    toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), eixo: null };
+    toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, eixo: null };
   };
   const aoMover = (e: TouchEvent) => {
     const t = toque.current;
-    if (!t || t.eixo === "y" || t.eixo === "lupa") return;
+    if (!t || t.eixo === "y") return;
     const dx = e.touches[0].clientX - t.x;
     const dy = e.touches[0].clientY - t.y;
     if (t.eixo === null) {
-      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) {
-        if (Date.now() - t.t > SEGURAR_MS) t.eixo = "lupa";
-        return;
-      }
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
       t.eixo = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y";
     }
     if (t.eixo !== "x") return;
@@ -274,7 +266,7 @@ export default function ModeloAberto({
     const t = toque.current;
     toque.current = null;
     setArrasto(0);
-    if (!t || t.eixo === "y" || t.eixo === "lupa") return;
+    if (!t || t.eixo === "y") return;
     const dx = e.changedTouches[0].clientX - t.x;
     const dy = e.changedTouches[0].clientY - t.y;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) {
@@ -355,24 +347,20 @@ export default function ModeloAberto({
           {fotos.map((url, i) => (
             <div key={url} className="relative h-full w-full flex-none" aria-hidden={i !== foto}>
               {Math.abs(i - foto) <= 1 && (
-                // Lupa: a foto 2,5× maior sob o mouse ou ao segurar o dedo, na versão
-                // de 1920 px do next/image (o original pesa vários MB).
-                <Lupa fonte={urlOtimizada(url)} ajuste={ajuste(url) === "cobrir" ? "cobrir" : "conter"} className="absolute inset-0 block">
-                  <Image
-                    src={url}
-                    alt={i === foto ? `${modelo.name}, foto ${i + 1} de ${n}` : ""}
-                    data-texto-banco
-                    fill
-                    sizes="100vw"
-                    quality={85}
-                    priority={i === foto}
-                    className={`${ajuste(url) === "cobrir" ? "object-cover" : "object-contain"} transition-opacity duration-300 motion-reduce:transition-none ${
-                      ajuste(url) ? "opacity-100" : "opacity-0"
-                    }`}
-                    onLoad={(e) => medir(url, e.currentTarget)}
-                    onError={() => quebrou(url)}
-                  />
-                </Lupa>
+                <Image
+                  src={url}
+                  alt={i === foto ? `${modelo.name}, foto ${i + 1} de ${n}` : ""}
+                  data-texto-banco
+                  fill
+                  sizes="100vw"
+                  quality={85}
+                  priority={i === foto}
+                  className={`${ajuste(url) === "cobrir" ? "object-cover" : "object-contain"} transition-opacity duration-300 motion-reduce:transition-none ${
+                    ajuste(url) ? "opacity-100" : "opacity-0"
+                  }`}
+                  onLoad={(e) => medir(url, e.currentTarget)}
+                  onError={() => quebrou(url)}
+                />
               )}
             </div>
           ))}
