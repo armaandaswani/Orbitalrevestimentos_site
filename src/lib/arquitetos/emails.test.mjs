@@ -63,7 +63,7 @@ test("pediu 1 por mês; quem saiu e voltou fica como 'ficou na lista'; sem escol
   assert.equal(ev2[0].tipo, "email_ficou");
 });
 
-test("spam e saída pelo botão do provedor; e-mail de duas fichas fica de fora", () => {
+test("saída pelo provedor (spam ou descadastro, que chegam iguais) e pelo botão; e-mail de duas fichas fica de fora", () => {
   const ev = eventosDerivados([pessoa, outra], fontes({
     descadastros: [
       { email: "bia@y.com", origem: "reclamacao", created_at: diasAtras(2) },
@@ -72,11 +72,17 @@ test("spam e saída pelo botão do provedor; e-mail de duas fichas fica de fora"
     ],
   }), AGORA);
   const p = porOrigem(ev);
-  assert.equal(p["spam:bia@y.com"].tipo, "email_spam");
-  assert.equal(p["spam:bia@y.com"].resumo, "Marcou o e-mail da Orbital como spam");
-  assert.equal(p["spam:bia@y.com"].arquiteto_id, "arq-2");
+  assert.equal(p["saida:bia@y.com"].tipo, "saiu_da_lista");
+  assert.equal(p["saida:bia@y.com"].resumo, "Saiu da lista dos e-mails pelo provedor de e-mail (descadastro ou denúncia de spam)");
+  assert.equal(p["saida:bia@y.com"].arquiteto_id, "arq-2");
   assert.equal(p["saida:ana@x.com"].resumo, "Saiu da lista dos e-mails pelo botão do provedor");
   assert.equal(p["saida:estudio@x.com"], undefined);
+  // Respondeu a /sair e depois o provedor gravou a saída por cima: continua "saiu", com as respostas.
+  const ev2 = eventosDerivados([pessoa], fontes({
+    descadastros: [{ email: "ana@x.com", origem: "reclamacao", created_at: diasAtras(1) }],
+    saidas: [saida({ escolha: "saiu", motivos: ["demais"] })],
+  }), AGORA);
+  assert.deepEqual(ev2.map((e) => [e.tipo, e.resumo]), [["saiu_da_lista", "Saiu da lista dos e-mails · e-mails demais"]]);
 });
 
 test("e-mail que não chega: casa pelo e-mail ou pela ref, mostra a troca", () => {
@@ -113,5 +119,5 @@ test("voto útil é interesse; não útil não é", () => {
 
 test("sem as tabelas novas a consolidação segue igual, e todo tipo novo tem rótulo", () => {
   assert.deepEqual(eventosDerivados([pessoa], fontes(), AGORA), []);
-  for (const t of ["saiu_da_lista", "email_mensal", "email_ficou", "email_spam", "email_devolvido", "email_util", "email_nao_util"]) assert.ok(TIPO_ROTULO[t], t);
+  for (const t of ["saiu_da_lista", "email_mensal", "email_ficou", "email_devolvido", "email_util", "email_nao_util"]) assert.ok(TIPO_ROTULO[t], t);
 });

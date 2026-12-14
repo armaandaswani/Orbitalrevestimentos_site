@@ -76,7 +76,7 @@ test("lista: índice acha o status pela ref ou pelo e-mail; filtro Prioridade 1"
     { ref: "P325", email: "a@x.com", status: "Prioridade 1", proxima_acao: null, observacoes: null, fonte: null, pontuou: null },
     { ref: "P600", email: "b@y.com", status: "Prioridade 1 (confirmar)", proxima_acao: null, observacoes: null, fonte: null, pontuou: null },
     { ref: "P454", email: "c@z.com", status: "Fora (concorrente)", proxima_acao: null, observacoes: null, fonte: null, pontuou: null },
-  ]);
+  ], [{ id: "1", ref: "P325", email: "a@x.com" }, { id: "2", ref: null, emails: ["b@y.com"] }, { id: "3", ref: "P454" }]);
   assert.equal(st({ ref: "p325" }), "Prioridade 1");
   assert.equal(st({ ref: null, email: null, emails: ["B@y.com"] }), "Prioridade 1 (confirmar)");
   assert.equal(st({ ref: "P999" }), null);
@@ -86,4 +86,25 @@ test("lista: índice acha o status pela ref ou pelo e-mail; filtro Prioridade 1"
   assert.equal(passaFiltro({ id: "1", nome: "A", prioridade: "Prioridade 1", situacao: s }, filtro, agora), true);
   assert.equal(passaFiltro({ id: "2", nome: "B", prioridade: "Fora (concorrente)", situacao: s }, filtro, agora), false);
   assert.equal(passaFiltro({ id: "3", nome: "C", situacao: s }, filtro, agora), false);
+});
+
+test("e-mail de escritório dividido não leva a prioridade nem a nota de um para o outro", async () => {
+  const { outrasFichas, indicePorFicha } = await import("./planilha-mestre.ts");
+  // P141 e P247 usam o mesmo e-mail do estúdio; cada um tem a sua ficha.
+  const linhas = [
+    { ref: "P141", email: "studio@x.com", status: "Prioridade 1", proxima_acao: "Visitar o Leonardo", observacoes: "nota do Leonardo", fonte: null, pontuou: null },
+    { ref: "P247", email: "studio@x.com", status: null, proxima_acao: null, observacoes: "nota da Bia", fonte: null, pontuou: null },
+    { ref: "P650", email: "studio@x.com", status: null, proxima_acao: null, observacoes: "linha solta do estúdio", fonte: null, pontuou: null },
+  ];
+  const fichas = [
+    { id: "leo", ref: "P141", emails: ["leo@x.com", "studio@x.com"] },
+    { id: "bia", ref: "P247", emails: ["studio@x.com"] },
+  ];
+  const bia = daFicha(linhas, { ref: "P247", emails: ["studio@x.com"] }, outrasFichas(fichas, "bia"));
+  assert.deepEqual([bia.refs, bia.prioridade, bia.observacoes], [["P247"], null, ["nota da Bia"]]);
+  const leo = daFicha(linhas, { ref: "P141", emails: ["leo@x.com", "studio@x.com"] }, outrasFichas(fichas, "leo"));
+  assert.deepEqual(leo.refs, ["P141"], "linha solta com e-mail de duas fichas não entra em nenhuma");
+  const st = indicePorFicha(linhas, fichas);
+  assert.equal(st({ ref: "P247", emails: ["studio@x.com"] }), null);
+  assert.equal(st({ ref: "P141" }), "Prioridade 1");
 });

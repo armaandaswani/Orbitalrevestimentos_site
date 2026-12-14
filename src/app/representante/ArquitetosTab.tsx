@@ -38,7 +38,7 @@ const ICONE: Record<string, string> = {
   reuniao_agendada: "📅", reuniao_marcada: "📅", reuniao_pendente: "⏳", reuniao_cancelada: "✖️", pre_contato: "🌐", projeto_enviado: "📐",
   primeiro_contato: "👋", resposta: "↩️", direct: "📸", email_resposta: "✉️", email_aberto: "📬", email_clicado: "👆", venda: "🧾",
   virou_parceiro: "⭐", mostruario_enviado: "📦", mostruario_recebido: "📦", especificou: "✅", projeto_adicionado: "📐", responsavel: "👤", sistema: "⚙️",
-  saiu_da_lista: "🚪", email_mensal: "🗓️", email_ficou: "📨", email_spam: "⚠️", email_devolvido: "📭", email_util: "👍", email_nao_util: "👎",
+  saiu_da_lista: "🚪", email_mensal: "🗓️", email_ficou: "📨", email_devolvido: "📭", email_util: "👍", email_nao_util: "👎",
 };
 const ESTAGIO: Record<string, string> = {
   novo_contato: "Novo contato", reuniao_agendada: "Reunião agendada", reuniao_realizada: "Reunião realizada",
@@ -266,7 +266,7 @@ export default function ArquitetosTab({ modo = "rep" }: { modo?: "rep" | "admin"
                       <div className="flex items-start justify-between gap-3">
                         <p className="text-[#0B1F45] text-[15px] font-semibold leading-snug min-w-0 break-words">{a.nome}</p>
                         <span className="shrink-0 flex gap-1">
-                          {ehPrioridade(a.prioridade) && <span className="text-[10px] font-bold px-2 py-0.5 bg-[#fffaf2] text-[#8a5a12]">⭐ {a.prioridade}</span>}
+                          {ehPrioridade(a.prioridade) && <span title={a.prioridade ?? ""} className="text-[10px] font-bold px-2 py-0.5 bg-[#fffaf2] text-[#8a5a12]">⭐ Prioridade</span>}
                           {a.eh_parceiro && <span className="text-[10px] font-bold px-2 py-0.5 bg-[#eef2f8] text-[#0B1F45]">Parceiro</span>}
                         </span>
                       </div>

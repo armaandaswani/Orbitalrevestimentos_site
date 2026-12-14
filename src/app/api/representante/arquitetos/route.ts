@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
       // Etapa 4: Status da planilha mestre (migração 099). Sem a tabela, a lista sai sem ele.
       lerTudo<LinhaMestre>(db, "arquiteto_planilha", "ref, email, status, proxima_acao, observacoes, fonte, pontuou", ["ref"], (q) => q.not("status", "is", null)),
     ]);
-    const statusDe = indicePorFicha(mestre.error ? [] : mestre.data);
+    const statusDe = indicePorFicha(mestre.error ? [] : mestre.data, linhas.map((a) => ({ id: String(a.id), ref: a.ref as string | null, email: a.email as string | null, emails: a.emails as string[] | null })));
     // Só os campos da lista, um por um (nada interno da consolidação sai daqui).
     const arquitetos = linhas.map((a) => ({
       ...Object.fromEntries(CAMPOS_LISTA.map((k) => [k, a[k] ?? null])),

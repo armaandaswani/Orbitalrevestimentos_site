@@ -281,7 +281,7 @@ export function eventosDerivados(
     const t = quando(s.atualizado_em) ?? quando(s.criado_em);
     if (!k || !arq || t === null || t > fim || !s.escolha) continue;
     const d = fora.get(k);
-    const saiu = s.escolha === "saiu" && !!d && d.origem !== "reclamacao";
+    const saiu = s.escolha === "saiu" && !!d;
     const mensal = s.escolha === "mensal" && mensais.has(k);
     const [tipo, abre] = saiu ? ["saiu_da_lista", "Saiu da lista dos e-mails"]
       : mensal ? ["email_mensal", "Pediu 1 e-mail por mês"]
@@ -293,8 +293,11 @@ export function eventosDerivados(
     const arq = porEmail.get(k);
     const t = quando(d.created_at);
     if (!arq || t === null || t > fim) continue;
-    if (d.origem === "reclamacao") email4(arq, `spam:${k}`, t, "email_spam", "Marcou o e-mail da Orbital como spam");
-    else if (!respondeu.has(k)) email4(arq, `saida:${k}`, t, "saiu_da_lista", `Saiu da lista dos e-mails${d.origem === "botao_do_provedor" ? " pelo botão do provedor" : ""}`);
+    if (respondeu.has(k)) continue;
+    // "reclamacao" = o Brevo avisou spam OU descadastro pelo provedor; os dois chegam iguais aqui.
+    const como = d.origem === "reclamacao" ? " pelo provedor de e-mail (descadastro ou denúncia de spam)"
+      : d.origem === "botao_do_provedor" ? " pelo botão do provedor" : "";
+    email4(arq, `saida:${k}`, t, "saiu_da_lista", `Saiu da lista dos e-mails${como}`);
   }
   for (const d of f.devolvidos ?? []) {
     const { k, arq } = daFicha(d.email);

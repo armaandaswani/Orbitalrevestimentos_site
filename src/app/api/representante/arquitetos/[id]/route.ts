@@ -11,7 +11,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/db-compat";
 import { quemPede, repsAtivos, UUID } from "@/lib/arquitetos/acesso";
-import { daFicha, type LinhaMestre } from "@/lib/arquitetos/planilha-mestre.ts";
+import { daFicha, outrasFichas, type LinhaMestre } from "@/lib/arquitetos/planilha-mestre.ts";
+import { lerTudo } from "@/lib/arquitetos/servidor.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -55,10 +56,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const listaEmails = [...porEmail.values()].sort((x, y) => String(x.enviado_em ?? "").localeCompare(String(y.enviado_em ?? "")));
   // Etapa 4: o que só a planilha mestre sabe (migração 099; sem ela, fica de fora).
   const filtroPlanilha = [a.ref ? `ref.eq.${String(a.ref).toUpperCase()}` : null, emails.length ? `email.in.(${emails.slice(0, 20).map((e) => `"${e}"`).join(",")})` : null].filter(Boolean).join(",");
-  const linhasPlanilha = filtroPlanilha
-    ? await db.from("arquiteto_planilha").select("ref, email, status, proxima_acao, observacoes, fonte, pontuou").or(filtroPlanilha)
-    : { data: [], error: null };
-  const planilha = linhasPlanilha.error ? null : daFicha((linhasPlanilha.data ?? []) as LinhaMestre[], { ref: a.ref, emails });
+  const [linhasPlanilha, todas] = filtroPlanilha
+    ? await Promise.all([
+      db.from("arquiteto_planilha").select("ref, email, status, proxima_acao, observacoes, fonte, pontuou").or(filtroPlanilha),
+      // Para a regra do e-mail de escritório dividido: refs e e-mails das outras fichas.
+      lerTudo<{ id: string; ref: string | null; email: string | null; emails: string[] | null }>(db, "arquitetos", "id, ref, email, emails", ["id"], (q) => q.eq("ativo", true)),
+    ])
+    : [{ data: [], error: null }, { data: [], error: null }];
+  const planilha = linhasPlanilha.error || todas.error ? null
+    : daFicha((linhasPlanilha.data ?? []) as LinhaMestre[], { ref: a.ref, emails }, outrasFichas(todas.data, id));
   const nomeRep = new Map(reps.map((r) => [r.id, r.name]));
   // Campos internos da consolidação ficam no servidor.
   const { fontes: _f, telefones: _t, aniversario_id: _ai, partner_ids: _p, crm_ids: _c, ...ficha } = a; // eslint-disable-line @typescript-eslint/no-unused-vars

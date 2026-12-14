@@ -75,12 +75,30 @@ export interface DaPlanilha {
 
 const unicos = (l: (string | null)[]) => [...new Set(l.filter((x): x is string => !!x))];
 
-/** As linhas da planilha de uma ficha: a da ref primeiro, depois as que casam pelo e-mail (2º e-mail da mesma pessoa). */
-export function daFicha(linhas: LinhaMestre[], ficha: { ref: string | null | undefined; emails: (string | null)[] }): DaPlanilha {
+/** Quem mais existe: refs das outras fichas e e-mails que estão em mais de uma ficha. */
+export interface OutrasFichas { refs: Set<string>; emailsAmbiguos: Set<string> }
+
+export function outrasFichas(fichas: { id: string; ref?: string | null; email?: string | null; emails?: string[] | null }[], exceto?: string): OutrasFichas {
+  const refs = new Set<string>();
+  const conta = new Map<string, number>();
+  for (const f of fichas) {
+    if (f.id !== exceto && f.ref?.trim()) refs.add(f.ref.trim().toUpperCase());
+    for (const e of new Set([f.email, ...(f.emails ?? [])].map(chaveEmail).filter((x): x is string => !!x))) conta.set(e, (conta.get(e) ?? 0) + 1);
+  }
+  return { refs, emailsAmbiguos: new Set([...conta].filter(([, n]) => n > 1).map(([e]) => e)) };
+}
+
+/**
+ * As linhas da planilha de uma ficha: a da ref primeiro, depois as que casam pelo e-mail
+ * (2º e-mail da mesma pessoa). Pelo e-mail só entra linha cuja ref não é de outra ficha e
+ * cujo e-mail não está em duas fichas (e-mail de escritório dividido não decide).
+ */
+export function daFicha(linhas: LinhaMestre[], ficha: { ref: string | null | undefined; emails: (string | null)[] }, outras?: OutrasFichas): DaPlanilha {
   const ref = ficha.ref?.trim().toUpperCase() || null;
   const emails = new Set(ficha.emails.map((e) => chaveEmail(e)).filter(Boolean));
+  const peloEmail = (l: LinhaMestre) => !!l.email && emails.has(l.email) && !outras?.refs.has(l.ref) && !outras?.emailsAmbiguos.has(l.email);
   const minhas = linhas
-    .filter((l) => (ref && l.ref === ref) || (l.email && emails.has(l.email)))
+    .filter((l) => (ref && l.ref === ref) || peloEmail(l))
     .sort((a, b) => (a.ref === ref ? -1 : b.ref === ref ? 1 : a.ref < b.ref ? -1 : 1));
   return {
     refs: minhas.map((l) => l.ref),
@@ -92,11 +110,13 @@ export function daFicha(linhas: LinhaMestre[], ficha: { ref: string | null | und
   };
 }
 
-/** Índice para a lista: ficha → status da planilha, sem ler linha por linha a cada ficha. */
-export function indicePorFicha(linhas: LinhaMestre[]) {
+/** Índice para a lista: ficha → status da planilha, com a mesma regra de daFicha. */
+export function indicePorFicha(linhas: LinhaMestre[], fichas: { id: string; ref?: string | null; email?: string | null; emails?: string[] | null }[]) {
+  const { refs, emailsAmbiguos } = outrasFichas(fichas);
   const porRef = new Map(linhas.map((l) => [l.ref, l]));
   const porEmail = new Map<string, LinhaMestre>();
-  for (const l of linhas) if (l.email && !porEmail.has(l.email)) porEmail.set(l.email, l);
+  // Pelo e-mail, só linha sem ficha própria (ref fora das fichas) e e-mail de uma ficha só.
+  for (const l of linhas) if (l.email && !refs.has(l.ref) && !emailsAmbiguos.has(l.email) && !porEmail.has(l.email)) porEmail.set(l.email, l);
   return (ficha: { ref: string | null | undefined; email?: string | null; emails?: string[] | null }): string | null => {
     const r = ficha.ref ? porRef.get(ficha.ref.trim().toUpperCase()) : undefined;
     if (r?.status) return r.status;
