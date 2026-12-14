@@ -159,7 +159,7 @@ test("noite em ensaio, publicada e recusada", () => {
 
   const pub = resumo(normaliza(soB({ ...noiteBase, mudanca: "Revenda com contato", veredito: veredito1, publicado: true, desfazer: "ssh …" })));
   assert.equal(assunto("ok", pub), "Ste hoje: nota 7,0, o manual mudou");
-  assert.match(veredito("ok", pub)[2].texto, /^O manual da Ste mudou esta noite, 7,3 contra 6,8 do manual no ar: Revenda com contato\. Se não gostar, dá para desfazer\.$/);
+  assert.match(veredito("ok", pub)[2].texto, /^O manual da Ste mudou esta noite, 7,3 contra 6,8 do manual no ar: Revenda com contato\. Se não gostar, toque em Desfazer no painel da Ste\.$/);
   assert.equal(pub.noite.podeDesfazer, true);
 
   const recusa = { publicar: false, motivos: ["média do candidato 6.90 contra 6.80 no ar (precisa de +0.4)", "h-pressa-preco caiu 2.5 pontos"], media_viva: 6.8, media_candidato: 6.9, por_cliente: [] };

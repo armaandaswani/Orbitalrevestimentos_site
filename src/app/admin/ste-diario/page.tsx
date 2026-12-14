@@ -156,7 +156,7 @@ function ANoite({ n }: { n: Noite }) {
           </p>
         )}
         {n.podeDesfazer && (
-          <p className="text-sm text-[#43474e] mt-2">↩️ Não gostou? Peça ao Claude para desfazer a mudança da noite: o manual anterior está guardado.</p>
+          <p className="text-sm text-[#43474e] mt-2">↩️ Não gostou? No painel da Ste, em Hoje, toque em “Desfazer esta mudança”: o manual anterior está guardado.</p>
         )}
       </div>
 

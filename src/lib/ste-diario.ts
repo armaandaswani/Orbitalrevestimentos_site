@@ -335,7 +335,7 @@ function linhaDaNoite(n: Noite): LinhaVeredito {
   const placar = n.portao && n.portao.mediaViva != null && n.portao.mediaCandidato != null
     ? `, ${fmtNota(n.portao.mediaCandidato)} contra ${fmtNota(n.portao.mediaViva)} do manual no ar`
     : "";
-  if (n.publicado === true) return { icone: "🛠️", texto: `O manual da Ste mudou esta noite${placar}: ${ponto(m || "veja na página")} Se não gostar, dá para desfazer.` };
+  if (n.publicado === true) return { icone: "🛠️", texto: `O manual da Ste mudou esta noite${placar}: ${ponto(m || "veja na página")} Se não gostar, toque em Desfazer no painel da Ste.` };
   if (n.publicado === "ensaio" && m) {
     return n.portao?.publicar
       ? { icone: "🧪", texto: `Ensaio, não foi ao ar: ${ponto(m)} O teste aprovaria${placar}.` }
