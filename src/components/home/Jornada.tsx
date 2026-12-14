@@ -15,7 +15,7 @@ import { FRACOES, PARADAS, ROTA, TOTAL_ETAPAS, chegada, distancia } from "./jorn
 const ETAPAS = [
   { titulo: "Pesquisa", texto: "Acompanhamos o que surge de novo em revestimentos no mundo e escolhemos o que resolve um problema real do nosso mercado." },
   { titulo: "Adaptação à Amazônia", texto: "Ajustamos a composição de cada material para a umidade, o calor e o sol da nossa região." },
-  { titulo: "Fabricação Orbital", texto: "Fabricamos com o nosso padrão de qualidade, com matéria-prima certificada e controle de cada lote. Cada produto leva a nossa assinatura." },
+  { titulo: "Fabricação Orbital", texto: "Fabricamos com o nosso padrão de qualidade e controle de fabricação de cada lote. Cada produto leva a nossa assinatura." },
   { titulo: "Importação própria", texto: "Somos nós que importamos e trazemos até Manaus." },
   { titulo: "Estoque em Manaus", texto: "O material fica aqui, em pronta-entrega." },
   { titulo: "Validação e formação", texto: "Testamos na região, com ensaios, relatórios e ART, e formamos os profissionais que aplicam." },
