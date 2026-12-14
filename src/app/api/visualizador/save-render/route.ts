@@ -3,7 +3,8 @@ import { randomUUID } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/lib/supabase";
 import { smclickConfigured, normalizePhone, sendImage, sendText } from "@/lib/smclick";
-import { visualizadorRenderMessage, visualizadorCaption, renderShortLink, type VisualizadorItem } from "@/lib/smclick-messages";
+import { visualizadorRenderMessage, visualizadorCaption, visualizadorCaptionArquiteto, avisoDonoArquitetoVisualizador, renderShortLink, type VisualizadorItem } from "@/lib/smclick-messages";
+import { enviarAoDono } from "@/lib/instagram-aviso";
 import { SITE_URL } from "@/lib/product-link";
 import { isMissingColumn } from "@/lib/db-compat";
 import { perfilLead } from "@/lib/visualizador-lead";
@@ -59,10 +60,10 @@ async function maybeSendRenderWhatsapp(
 
     const { data } = await db
       .from("visualizador_renders")
-      .select("images, summary, name, whatsapp_sent_at")
+      .select("images, summary, name, perfil, whatsapp_sent_at")
       .eq("id", id)
       .maybeSingle();
-    const row = data as { images?: StoredRender[]; summary?: string | null; name?: string | null; whatsapp_sent_at?: string | null } | null;
+    const row = data as { images?: StoredRender[]; summary?: string | null; name?: string | null; perfil?: string | null; whatsapp_sent_at?: string | null } | null;
     if (!row || row.whatsapp_sent_at) return; // missing or already sent
 
     const imgs = Array.isArray(row.images) ? row.images : [];
@@ -76,7 +77,10 @@ async function maybeSendRenderWhatsapp(
       (row.summary && row.summary.trim()) ||
       visualizadorRenderMessage(imgs.map((i) => ({ local: i.local, productName: i.productName, productCode: i.productCode })));
     // Com o nome que o cliente digitou, a saudação usa o nome; a Ste o lê dali para os follow-ups (dono, 08/11/2026).
-    const caption = visualizadorCaption(summary, renderShortLink(id, SITE_URL) ?? url, row.name);
+    const link = renderShortLink(id, SITE_URL) ?? url;
+    // Arquiteto é do dono (11/12/2026): a imagem vai com a boas-vindas fixa dele, não com a pergunta da Ste (dono, 14/12/2026).
+    const arquiteto = row.perfil === "arquiteto";
+    const caption = arquiteto ? visualizadorCaptionArquiteto(summary, link, row.name) : visualizadorCaption(summary, link, row.name);
 
     // Message 1 — the render. Image with caption (link included); fall back to text.
     let r = await sendImage(tel, url, caption);
@@ -86,6 +90,11 @@ async function maybeSendRenderWhatsapp(
       return; // don't stamp/send msg 2 if the render itself didn't go out
     }
     await db.from("visualizador_renders").update({ whatsapp_sent_at: new Date().toISOString() }).eq("id", id);
+    // O dono fica sabendo na hora, no WhatsApp pessoal (como o 🏛️ do arquiteto que vem pelo formulário).
+    if (arquiteto) {
+      const r = await enviarAoDono(avisoDonoArquitetoVisualizador(row.name ?? null, phoneRaw, summary, link), "visualizador-arquiteto");
+      if (!r.ok) console.error("[save-render] aviso ao dono falhou", r.detalhe);
+    }
     // No second "Descubra o Painel…" message any more (owner, 2026-11-06): the client answers what they
     // thought, and Ste asks whether they already know the panels before explaining.
   } catch (e) {

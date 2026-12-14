@@ -58,7 +58,7 @@ export function textoSemana(s: SemanaAviso): string {
  * ambiente dos alertas aponta para outro celular, e de 08 a 10/11/2026 estes avisos foram
  * para lá sem ele ver nenhum.
  */
-async function enviarAoDono(texto: string, origem: string): Promise<{ ok: boolean; detalhe: string }> {
+export async function enviarAoDono(texto: string, origem: string): Promise<{ ok: boolean; detalhe: string }> {
   const para = normalizePhone(OWNER_PERSONAL_WHATSAPP);
   if (!para) return { ok: false, detalhe: "sem número do dono configurado" };
   if (steConfigurada()) {

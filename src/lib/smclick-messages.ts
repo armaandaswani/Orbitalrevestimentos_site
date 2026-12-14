@@ -60,6 +60,42 @@ export function visualizadorCaption(summary: string, link: string, name?: string
   return `${base}\n${link}\n\nO que você achou do resultado?`;
 }
 
+/**
+ * Caption for whoever marked "Sou arquiteto" in the Visualizador (dono, 14/12/2026). Since 11/12/2026 the Ste
+ * doesn't serve architects: the owner does. So instead of the Ste's greeting and question, the render goes with
+ * the owner's fixed welcome (the same one the Ste sends to the architect who comes through the site form). Keeps
+ * "Aqui está a simulação que você gerou no nosso site:", the line the Ste uses to recognize the site's message
+ * (SITE_AUTOMATION in the Ste's visualizer-lead.ts).
+ */
+export function visualizadorCaptionArquiteto(summary: string, link: string, name?: string | null): string {
+  const first = greetingName(name);
+  const corpo = summary
+    .split("\n")
+    .filter((l) => !/\/produtos(\/pfb)?(\?|$)/.test(l.trim()) && !/^Gostou do resultado\?/.test(l.trim()))
+    .slice(1) // sai o "Oi, tudo bem? Aqui é a Ste, da Orbital 😊"
+    .join("\n")
+    .trim();
+  return [
+    `${first ? `Oii ${first}!` : "Oii!"} Que bom lhe ver por aqui ☺️`,
+    "",
+    `${corpo}\n${link}`,
+    "",
+    "Vou pedir para o Armaan, nosso CEO, entrar em contato assim que conseguir. Ele insiste em fazer essas tratativas pessoalmente!",
+    "",
+    "~ Ste",
+  ].join("\n");
+}
+
+/** WhatsApp alert to the owner when an architect generates a simulation in the Visualizador (dono, 14/12/2026). */
+export function avisoDonoArquitetoVisualizador(name: string | null, phone: string | null, summary: string, link: string): string {
+  const modelos = [...summary.matchAll(/\*([^*\n]{2,60})\*/g)].map((m) => m[1].trim());
+  return [
+    `🏛️ Arquiteto(a) no Visualizador: ${name?.trim() || "sem nome"}${phone ? ` (${phone})` : ""}`,
+    `Gerou uma simulação${modelos.length ? ` com ${modelos.join(", ")}` : ""}: ${link}`,
+    "A Ste mandou a imagem com a sua boas-vindas e não vai atender. É seu.",
+  ].join("\n");
+}
+
 /** First name for the greeting, as people write it ("mariana souza" → "Mariana"); null if it doesn't look like a name. */
 export function greetingName(name?: string | null): string | null {
   const words = (name ?? "").replace(/[^\p{L}\s'-]/gu, " ").trim().split(/\s+/);
