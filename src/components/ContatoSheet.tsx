@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ACOMPANHA, CIDADES, CONHECE, ESCRITORIO_MAX, EVENTO_CONTATO, ORIGEM_EMAIL, PERFIS, PRAZOS, PROJETO_ARQ, VALORIZA,
+  ACOMPANHA, CIDADES, CONHECE, ESCRITORIO_MAX, EVENTO_CONTATO, ORIGEM_EMAIL, ORIGEM_INSTAGRAM, PERFIS, PRAZOS, PROJETO_ARQ, TEM_MODELO, VALORIZA,
   VISITA_DIAS, VISITA_DIA_TANTO, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO, visitaRespondida,
   areaTexto, linkWhatsappContato, pendenciasContato, visitaTexto,
   type ProdutoContato, type RespostasContato,
@@ -33,6 +33,10 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  * quando prefere a visita (tudo opcional, começa em "No meu escritório") e o
  * resumo com o nome já preenchido.
  *
+ * Instagram (dono, 14/12/2026): o link /ig abre com a origem marcada. A
+ * primeira tela pergunta "Você já escolheu um modelo?"; só quem diz "Sim" vê
+ * o catálogo, e a mensagem leva "Cheguei pelo: Instagram".
+ *
  * Layout: no celular, tela cheia (100dvh, a área visível, com o branco
  * seguindo por baixo das barras do navegador até 100lvh, para a página de
  * trás nunca aparecer sob a barra translúcida do Safari); no computador,
@@ -43,7 +47,7 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  * prefers-reduced-motion.
  */
 
-type Passo = "modelo" | "conhece" | "explica" | "perfil" | "acompanha" | "projeto" | "visita" | "valoriza" | "prazo" | "medidas" | "cidade" | "fim";
+type Passo = "temModelo" | "modelo" | "conhece" | "explica" | "perfil" | "acompanha" | "projeto" | "visita" | "valoriza" | "prazo" | "medidas" | "cidade" | "fim";
 type Opcao = { readonly value: string; readonly label: string };
 
 interface ModeloCatalogo {
@@ -71,7 +75,7 @@ const LINHAS: { key: string; desc: string }[] = [
 const MAX_MODELOS = 3;
 
 /** Passos de escolha única: tocar na opção já segue para o próximo. */
-const AUTOMATICOS: readonly Passo[] = ["conhece", "perfil", "acompanha", "projeto", "valoriza", "prazo"];
+const AUTOMATICOS: readonly Passo[] = ["temModelo", "conhece", "perfil", "acompanha", "projeto", "valoriza", "prazo"];
 
 // Catálogo do pré-contato: as mesmas rotas públicas (e em cache) do site.
 let catalogoPromise: Promise<Catalogo> | null = null;
@@ -112,6 +116,7 @@ function ehObrigatorioOk(p: Passo, r: RespostasContato, produtos: ProdutoContato
     // Sem fotos (catálogo não carregou), segue sem modelo: o consultor mostra.
     // Arquiteto pode pular: o consultor leva o mostruário.
     case "modelo": return produtos.length > 0 || semCatalogo || r.perfil === "arquiteto";
+    case "temModelo": return !!r.temModelo;
     case "conhece": return !!r.conhece;
     case "perfil": return !!r.perfil;
     case "acompanha": return !!r.acompanha;
@@ -293,7 +298,12 @@ export default function ContatoSheet() {
       doEmail
         ? [...(fixo ? [] : (["modelo"] as Passo[])), "projeto", "visita", "fim"]
         : [
-            ...(fixo ? [] : (["modelo"] as Passo[])),
+            // Instagram: "Já escolheu um modelo?" e o catálogo só para quem disse sim.
+            ...(fixo
+              ? []
+              : r.origem === ORIGEM_INSTAGRAM
+                ? (["temModelo", ...(r.temModelo === "sim" ? ["modelo"] : [])] as Passo[])
+                : (["modelo"] as Passo[])),
             "conhece",
             ...(r.conhece === "nao" ? (["explica"] as Passo[]) : []),
             "perfil",
@@ -301,7 +311,7 @@ export default function ContatoSheet() {
             ...(r.perfil === "arquiteto" ? (["projeto"] as Passo[]) : (["valoriza", "prazo", "medidas"] as Passo[])),
             "cidade", "fim",
           ],
-    [doEmail, fixo, r.conhece, r.perfil],
+    [doEmail, fixo, r.conhece, r.perfil, r.origem, r.temModelo],
   );
   const passo = passos[Math.min(i, passos.length - 1)];
 
@@ -342,6 +352,9 @@ export default function ContatoSheet() {
               })
               .catch(() => {});
           }
+        } else if (q.get("utm_source") === "instagram") {
+          // Link do Instagram (/ig): marca a origem na mensagem e no CRM.
+          setR({ origem: ORIGEM_INSTAGRAM });
         }
         setAberto(true);
       }
@@ -473,8 +486,10 @@ export default function ContatoSheet() {
   }
 
   /** Escolha única: marca e segue sozinha. */
-  function escolher(campo: "conhece" | "perfil" | "acompanha" | "projeto" | "valoriza" | "prazo", v: string) {
+  function escolher(campo: "temModelo" | "conhece" | "perfil" | "acompanha" | "projeto" | "valoriza" | "prazo", v: string) {
     setR((x) => ({ ...x, [campo]: v }));
+    // "Ainda não": o que tinha sido escolhido antes de voltar sai da mensagem.
+    if (campo === "temModelo" && v === "nao") setProdutos([]);
     seguirSozinho();
   }
 
@@ -524,7 +539,9 @@ export default function ContatoSheet() {
         body: JSON.stringify({
           respostas: { ...r, cupom: lerCupom() ?? undefined },
           produtos: produtosVistos,
-          pagina: doEmail ? `${window.location.pathname} (e-mail: ${doEmail.campanha || "arquitetos"})` : window.location.pathname,
+          pagina: doEmail
+            ? `${window.location.pathname} (e-mail: ${doEmail.campanha || "arquitetos"})`
+            : r.origem === ORIGEM_INSTAGRAM ? `${window.location.pathname} (Instagram)` : window.location.pathname,
           website: isca,
           a: doEmail?.a,
           k: doEmail?.k,
@@ -572,6 +589,7 @@ export default function ContatoSheet() {
     modelo: doEmail
       ? { t: "Quais modelos você quer ver?", s: `Escolha até ${MAX_MODELOS}. Se preferir, pode pular: a gente leva o mostruário.` }
       : { t: "Qual revestimento chamou sua atenção?", s: `Escolha até ${MAX_MODELOS}. Toque em ampliar para ver fotos e projetos.` },
+    temModelo: { t: "Você já escolheu um modelo?", s: "Se ainda não, tudo bem: o consultor te ajuda a escolher 😊" },
     conhece: { t: "Você já conhece o Painel Flexível em Fibra de Bambu?" },
     explica: { o: "Painel Flexível em Fibra de Bambu (PFB)", t: "Pensado para o clima de Manaus" },
     perfil: { t: "Para quem é o projeto?" },
@@ -589,7 +607,7 @@ export default function ContatoSheet() {
 
   const resumoTodo: { rotulo: string; valor: string; passo: Passo }[] = [
     ...(produtosVistos.length || !fixo
-      ? [{ rotulo: produtosVistos.length > 1 ? "Revestimentos" : "Revestimento", valor: produtosVistos.length ? produtosVistos.map((p) => (p.name && p.code ? `${p.name} (${p.code})` : p.name || p.code || "")).join("\n") : doEmail ? "Quero ver o mostruário" : "Vou escolher com o consultor", passo: "modelo" as Passo }]
+      ? [{ rotulo: produtosVistos.length > 1 ? "Revestimentos" : "Revestimento", valor: produtosVistos.length ? produtosVistos.map((p) => (p.name && p.code ? `${p.name} (${p.code})` : p.name || p.code || "")).join("\n") : doEmail ? "Quero ver o mostruário" : "Vou escolher com o consultor", passo: (passos.includes("temModelo") ? "temModelo" : "modelo") as Passo }]
       : []),
     { rotulo: "Já conhecia o PFB", valor: r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "", passo: "conhece" },
     { rotulo: "Perfil", valor: rotulo(PERFIS, r.perfil), passo: "perfil" },
@@ -806,6 +824,10 @@ export default function ContatoSheet() {
                     );
                   })}
                 </div>
+              )}
+
+              {passo === "temModelo" && (
+                <Opcoes rotulo={titulos.temModelo.t} opcoes={TEM_MODELO} valor={r.temModelo} onPick={(v) => escolher("temModelo", v)} />
               )}
 
               {passo === "conhece" && (

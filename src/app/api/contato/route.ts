@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/db-compat";
 import { isMissingColumn } from "@/lib/db-compat";
 import {
-  ACOMPANHA, CAMPOS_NOVOS, CIDADES, ESCRITORIO_MAX, ORIGEM_EMAIL, PROJETO_ARQ, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
+  ACOMPANHA, CAMPOS_NOVOS, CIDADES, ESCRITORIO_MAX, ORIGEM_EMAIL, ORIGEM_INSTAGRAM, PROJETO_ARQ, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
   VISITA_DIAS, VISITA_DIA_TANTO, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO,
   areaTexto, detalheEspera, nomeProduto, numero, pendenciasContato, rotuloValoriza, rotulosEspera, visitaLinha,
   type ProdutoContato, type RespostasContato,
@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     acompanha: limpo(raw.acompanha, 20),
     projeto: limpo(raw.projeto, 20),
     escritorio: limpo(raw.escritorio, ESCRITORIO_MAX),
-    origem: limpo(raw.origem, 10) === ORIGEM_EMAIL ? ORIGEM_EMAIL : undefined,
+    origem: [ORIGEM_EMAIL, ORIGEM_INSTAGRAM].find((o) => o === limpo(raw.origem, 10)),
     valoriza: limpo(raw.valoriza, 40),
     espera,
     esperaDetalhe: limpo(raw.esperaDetalhe, ESPERA_DETALHE_MAX),

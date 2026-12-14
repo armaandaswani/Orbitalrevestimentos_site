@@ -63,6 +63,16 @@ export const PROJETO_ARQ = [
 ] as const;
 /** Origem "email": veio do e-mail aos arquitetos (amostras no escritório). */
 export const ORIGEM_EMAIL = "email";
+/**
+ * Origem "instagram": veio do link da bio, dos Stories ou do anúncio (/ig).
+ * Primeiro pergunta se a pessoa já escolheu um modelo, e só mostra o catálogo
+ * a quem disser que sim (dono, 14/12/2026).
+ */
+export const ORIGEM_INSTAGRAM = "instagram";
+export const TEM_MODELO = [
+  { value: "sim", label: "Sim, já escolhi" },
+  { value: "nao", label: "Ainda não" },
+] as const;
 export const ESCRITORIO_MAX = 80;
 
 /**
@@ -190,8 +200,10 @@ export interface RespostasContato {
   projeto?: string;
   /** Arquiteto: nome do escritório. */
   escritorio?: string;
-  /** ORIGEM_EMAIL: veio do botão do e-mail aos arquitetos. */
+  /** ORIGEM_EMAIL: veio do botão do e-mail aos arquitetos; ORIGEM_INSTAGRAM: do link do Instagram. */
   origem?: string;
+  /** Instagram: já escolheu um modelo (TEM_MODELO: "sim" | "nao"). */
+  temModelo?: string;
   /** E-mail de quem clicou no e-mail (lido do link assinado). */
   email?: string;
   /** Visita das amostras (VISITA_LOCAL, VISITA_DIAS, VISITA_PERIODO): só preferência. */
@@ -363,6 +375,8 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
   if (cidade) dados.push(`• Cidade: ${cidade}`);
   const cupom = r.cupom?.trim();
   if (cupom) dados.push(`• Indicação de parceiro: cupom ${cupom}`);
+  // "Vim pelo site" fica na abertura: é por ela que a Ste reconhece o formulário (parseSiteForm).
+  if (r.origem === ORIGEM_INSTAGRAM) dados.push("• Cheguei pelo: Instagram");
 
   if (dados.length) linhas.push("", "*Sobre o projeto*", ...dados);
   return linhas.join("\n");
