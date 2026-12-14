@@ -16,7 +16,7 @@ import { isMissingTable } from "../db-compat.ts";
 import { lerTudo, atualizarResumo, consolidar } from "./servidor.ts";
 import { chaveTelefone } from "./identidade.ts";
 import {
-  arrobasDaFicha, eventosDoLote, fichasPorInstagram, fichasPorTelefone, juntarDias, membroEstavel, resumoSemFicha, semFichaDoLote,
+  arrobasDaFicha, eventosDoLote, fichasPorInstagram, fichasPorTelefone, juntarDias, membroEstavel, mesmosDias, resumoSemFicha, semFichaDoLote,
   type DiaVm, type SemFicha,
 } from "./conversas.ts";
 import type { Evento } from "./eventos.ts";
@@ -81,7 +81,7 @@ export async function registrarSemFicha(db: SupabaseClient, dias: unknown[], lis
       const antes = ja.get(x.chave);
       if (antes?.resolvido === "ignorado") return [];
       const juntos = juntarDias(antes?.dias ?? [], x.dias);
-      if (antes && JSON.stringify(juntos) === JSON.stringify(antes.dias ?? [])) return [];
+      if (antes && mesmosDias(juntos, antes.dias)) return [];
       const r = resumoSemFicha(juntos);
       return [{ chave: x.chave, canal: x.canal, contato: x.contato, dias: juntos, primeiro_em: juntos[0]?.ultima_em ?? null, ultimo_em: r.ultima_em, updated_at: agora }];
     });
@@ -103,6 +103,30 @@ export async function listarSemFicha(db: SupabaseClient): Promise<Pendente[]> {
   return ((data ?? []) as LinhaSemFicha[]).map((r) => ({ chave: r.chave, canal: r.canal, contato: r.contato, ...resumoSemFicha(r.dias ?? []) }));
 }
 
+/**
+ * Quem estava esperando e ganhou ficha por outro caminho (entrou na planilha,
+ * virou parceiro): os dias guardados vão para a ficha e o contato sai do aviso.
+ * Roda a cada envio da VM. Devolve quantos saíram.
+ */
+export async function varrerQuemGanhouFicha(db: SupabaseClient, lista: FichaChave[]): Promise<number> {
+  const { data, error } = await db.from("arquiteto_sem_ficha").select("chave, canal, contato, dias, resolvido").is("resolvido", null).limit(500);
+  if (error) { if (isMissingTable(error)) return 0; throw new Error(error.message); }
+  const porIg = fichasPorInstagram(lista), porTel = fichasPorTelefone(lista);
+  let saiu = 0;
+  for (const r of (data ?? []) as LinhaSemFicha[]) {
+    const id = (r.canal === "instagram" ? porIg : porTel).get(r.chave.slice(3));
+    if (!id) continue;
+    await gravarDias(db, lista, r.dias ?? []);
+    const agora = new Date().toISOString();
+    const { error: e } = await db.from("arquiteto_sem_ficha")
+      .update({ resolvido: "ligado", arquiteto_id: id, resolvido_em: agora, resolvido_por: "sistema (ganhou ficha por outro caminho)", updated_at: agora })
+      .eq("chave", r.chave).is("resolvido", null);
+    if (e) throw new Error(e.message);
+    saiu++;
+  }
+  return saiu;
+}
+
 export type Pedido = { chave?: unknown; acao?: unknown; arquiteto_id?: unknown; nome?: unknown; escritorio?: unknown };
 type Resultado = { ok: true; arquiteto_id: string | null; mensagem: string } | { ok: false; erro: string; status: number };
 
@@ -111,12 +135,20 @@ const texto = (v: unknown, max: number) => String(v ?? "").replace(/\s+/g, " ").
 
 export async function resolverSemFicha(db: SupabaseClient, quem: { nome: string; admin: boolean; repId: string | null }, p: Pedido): Promise<Resultado> {
   const chave = texto(p.chave, 60);
-  const acao = p.acao === "ligar" || p.acao === "criar" || p.acao === "ignorar" ? p.acao : null;
+  const acao = p.acao === "ligar" || p.acao === "criar" || p.acao === "ignorar" || p.acao === "desfazer" ? p.acao : null;
   if (!/^(ig|wa):[a-z0-9._]{2,30}$/.test(chave) || !acao) return { ok: false, erro: "Pedido incompleto.", status: 400 };
   const { data: linha, error } = await db.from("arquiteto_sem_ficha").select("chave, canal, contato, dias, resolvido").eq("chave", chave).maybeSingle();
   if (error) return { ok: false, erro: isMissingTable(error) ? "A lista ainda está sendo preparada. Volte daqui a pouco 🛠️" : error.message, status: 500 };
   const r = linha as LinhaSemFicha | null;
   if (!r) return { ok: false, erro: "Não achei esse contato.", status: 404 };
+  // Desfazer o "Não é arquiteto" (o contato volta para a lista). Ligar e criar não se desfazem por aqui.
+  if (acao === "desfazer") {
+    if (r.resolvido !== "ignorado") return { ok: false, erro: "Só dá para desfazer o Não é arquiteto.", status: 409 };
+    const { error: e } = await db.from("arquiteto_sem_ficha")
+      .update({ resolvido: null, resolvido_em: null, resolvido_por: null, updated_at: new Date().toISOString() }).eq("chave", chave);
+    if (e) return { ok: false, erro: e.message, status: 500 };
+    return { ok: true, arquiteto_id: null, mensagem: "Voltou para a lista 👍" };
+  }
   if (r.resolvido) return { ok: false, erro: "Alguém já resolveu esse contato. Atualize a lista 😉", status: 409 };
   const agora = new Date().toISOString();
   const quemFez = quem.repId ? `${quem.nome} (representante)` : quem.nome;

@@ -236,3 +236,11 @@ export function membroEstavel(chave: string, fontes: string[] | null | undefined
   for (const p of ["ani:", "par:", "crm:", "mail:"]) { const m = l.find((x) => x.startsWith(p)); if (m) return m; }
   return chave;
 }
+
+/** Os mesmos dias, campo a campo (o banco devolve o jsonb com as chaves em outra ordem). */
+export function mesmosDias(a: DiaVm[] | null | undefined, b: DiaVm[] | null | undefined): boolean {
+  const x = a ?? [], y = b ?? [];
+  if (x.length !== y.length) return false;
+  const um = (d: DiaVm) => [d.canal, d.instagram ?? "", d.telefone ?? "", d.dia, Date.parse(d.ultima_em), d.cliente, d.ste, d.equipe, d.link ?? ""].join("|");
+  return x.every((d, i) => um(d) === um(y[i]));
+}

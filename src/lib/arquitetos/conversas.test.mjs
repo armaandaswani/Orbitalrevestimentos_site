@@ -3,7 +3,7 @@
 // comentários nos posts. Dados inventados.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { arrobasDaFicha, eventoDoComentario, eventoDoDia, eventosDoLote, fichasPorInstagram, juntarDias, membroEstavel, resumoSemFicha, semFichaDoLote, fichasPorTelefone, lerComentario, lerDia } from "./conversas.ts";
+import { arrobasDaFicha, eventoDoComentario, eventoDoDia, eventosDoLote, fichasPorInstagram, juntarDias, membroEstavel, mesmosDias, resumoSemFicha, semFichaDoLote, fichasPorTelefone, lerComentario, lerDia } from "./conversas.ts";
 import { eventosDerivados, resumoDosEventos } from "./eventos.ts";
 import { planejar } from "./planejar.ts";
 import { situacao } from "./atencao.ts";
@@ -205,4 +205,13 @@ test("sem ficha: dias guardados juntam com os novos sem repetir o dia; resumo e 
   assert.equal(membroEstavel("ig:espacoemme.arq", ["ig:espacoemme.arq"]), "ig:espacoemme.arq");
   assert.equal(membroEstavel("mail:x@y.com", ["mail:x@y.com", "par:p1", "ig:x.arq"]), "par:p1");
   assert.equal(membroEstavel("ani:a1", ["ani:a1", "par:p1"]), "ani:a1");
+});
+
+test("sem ficha: dias iguais com as chaves em outra ordem (como o banco devolve) não regravam", () => {
+  const d = { canal: "whatsapp", telefone: "5592988887777", dia: "2026-12-12", ultima_em: "2026-12-12T15:00:00.000Z", cliente: 2, ste: 1, equipe: 0, link: null };
+  const doBanco = { equipe: 0, ste: 1, link: null, cliente: 2, canal: "whatsapp", dia: "2026-12-12", telefone: "5592988887777", ultima_em: "2026-12-12T15:00:00+00:00" };
+  assert.equal(mesmosDias([d], [doBanco]), true);
+  assert.equal(mesmosDias([d], [{ ...doBanco, cliente: 3 }]), false);
+  assert.equal(mesmosDias([d], []), false);
+  assert.equal(mesmosDias(null, []), true);
 });

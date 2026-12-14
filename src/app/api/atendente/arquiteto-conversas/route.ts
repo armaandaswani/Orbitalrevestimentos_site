@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { supabaseAdmin } from "@/lib/supabase";
-import { conhecidos, gravarDias, lerFichasChaves, registrarSemFicha } from "@/lib/arquitetos/sem-ficha";
+import { conhecidos, gravarDias, lerFichasChaves, registrarSemFicha, varrerQuemGanhouFicha } from "@/lib/arquitetos/sem-ficha";
 
 /**
  * Etapas 2 e 3 da aba Arquitetos no portal dos representantes (dono, 13/12/2026):
@@ -17,7 +17,7 @@ import { conhecidos, gravarDias, lerFichasChaves, registrarSemFicha } from "@/li
  *   GET  → { telefones: ["91234567", …], instagrams: ["fulana.arq", …] }  das fichas ativas, todos os @ de cada uma (a VM filtra por eles)
  *   POST { dias: [{ canal?: "whatsapp" | "instagram", telefone | instagram, dia: "AAAA-MM-DD", ultima_em, cliente, ste, equipe, link? }],
  *          comentarios?: [{ instagram, id, em, tipo }] }
- *        → { recebidos, gravados, sem_ficha, invalidos, fichas, aguardando }
+ *        → { recebidos, gravados, sem_ficha, invalidos, fichas, aguardando, ganharam_ficha }
  * Idempotente: um dia é um registro só (origem wa:<tel8>:<dia> ou ig:<@>:<dia>; comentário igc:<id>).
  */
 
@@ -51,8 +51,9 @@ export async function POST(req: NextRequest) {
   if (erro) return NextResponse.json({ error: erro }, { status: 500 });
   try {
     const r = await gravarDias(db, lista, body.dias, comentarios);
+    const ganharam = await varrerQuemGanhouFicha(db, lista);
     const aguardando = await registrarSemFicha(db, body.dias, lista);
-    return NextResponse.json({ recebidos: body.dias.length + comentarios.length, gravados: r.gravados, sem_ficha: r.semFicha, invalidos: r.invalidos, fichas: r.fichas, aguardando });
+    return NextResponse.json({ recebidos: body.dias.length + comentarios.length, gravados: r.gravados, sem_ficha: r.semFicha, invalidos: r.invalidos, fichas: r.fichas, aguardando, ganharam_ficha: ganharam });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "erro" }, { status: 500 });
   }

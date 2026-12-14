@@ -51,6 +51,8 @@ export default function ArquitetosSemFicha({ arquitetos, versao, onResolvido }: 
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
+  // "Não é arquiteto" se desfaz com um toque (regra da casa: aplicar e oferecer Desfazer).
+  const [desfazivel, setDesfazivel] = useState<{ chave: string; rotulo: string } | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -64,13 +66,25 @@ export default function ArquitetosSemFicha({ arquitetos, versao, onResolvido }: 
     return arquitetos.filter((a) => q.split(/\s+/).every((p) => semAcento([a.nome, a.escritorio, a.instagram].join(" ")).includes(p))).slice(0, 6);
   }, [busca, arquitetos]);
 
-  if (!pendentes.length) return null;
+  if (!pendentes.length && !desfazivel) return null;
 
   function abrir(chave: string, tipo: "ligar" | "criar" | "ignorar") {
     setModo({ chave, tipo }); setBusca(""); setNome(""); setEscritorio(""); setErro(null);
   }
 
-  async function resolver(p: Pendente, corpo: Record<string, unknown>) {
+  async function desfazer() {
+    if (!desfazivel) return;
+    setOcupado(true);
+    const r = await pedir<{ mensagem: string }>("/api/representante/arquitetos/sem-ficha", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chave: desfazivel.chave, acao: "desfazer" }),
+    });
+    setOcupado(false);
+    if (!r.ok) { setErro(r.erro); return; }
+    setDesfazivel(null); setErro(null);
+    setRecarga((v) => v + 1);
+  }
+
+  async function resolver(p: Pendente, corpo: Record<string, unknown>, rotulo: string) {
     setOcupado(true); setErro(null);
     const r = await pedir<{ mensagem: string }>("/api/representante/arquitetos/sem-ficha", {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chave: p.chave, ...corpo }),
@@ -80,15 +94,24 @@ export default function ArquitetosSemFicha({ arquitetos, versao, onResolvido }: 
     setModo(null);
     setPendentes((l) => l.filter((x) => x.chave !== p.chave));
     setRecarga((v) => v + 1);
+    if (corpo.acao === "ignorar") { setDesfazivel({ chave: p.chave, rotulo }); return; }
+    setDesfazivel(null);
     onResolvido(r.data.mensagem);
   }
 
   const n = pendentes.length;
   return (
     <section className="bg-white border border-l-4 border-[#e2e2e2] px-4 py-3" style={{ borderLeftColor: "#c2410c" }} data-teste="sem-ficha">
-      <p className="text-sm font-bold text-[#0B1F45]">
+      {desfazivel && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 text-sm text-[#0B1F45]" data-teste="sem-ficha-desfazer">
+          <span>{desfazivel.rotulo} saiu da lista 👍</span>
+          <button disabled={ocupado} onClick={() => void desfazer()} className="min-h-11 text-xs font-bold uppercase tracking-wider text-[#0B1F45] underline underline-offset-2 disabled:opacity-50">Desfazer</button>
+          {erro && !modo && <p role="alert" className="w-full text-xs text-[#9a3412]">{erro}</p>}
+        </div>
+      )}
+      {n > 0 && <p className={`text-sm font-bold text-[#0B1F45] ${desfazivel ? "mt-3" : ""}`}>
         📸 {n === 1 ? "1 arquiteto conversou com a Ste e ainda não tem ficha" : `${n} arquitetos conversaram com a Ste e ainda não têm ficha`}
-      </p>
+      </p>}
       <ul className="mt-2 divide-y divide-[#eef0f3]">
         {pendentes.map((p) => {
           const ig = p.canal === "instagram";
@@ -132,14 +155,14 @@ export default function ArquitetosSemFicha({ arquitetos, versao, onResolvido }: 
                 <div className="mt-2 space-y-2">
                   <p className="text-sm text-[#0B1F45]">Ligar {rotulo} à ficha de <b>{aberto.escolhida.nome}</b>? A conversa entra na linha do tempo dela.</p>
                   <div className="flex flex-wrap gap-2">
-                    <button disabled={ocupado} onClick={() => void resolver(p, { acao: "ligar", arquiteto_id: aberto.escolhida!.id })} className={`${btn} text-white`} style={{ background: NAVY, borderColor: NAVY }}>{ocupado ? "Ligando…" : "Ligar"}</button>
+                    <button disabled={ocupado} onClick={() => void resolver(p, { acao: "ligar", arquiteto_id: aberto.escolhida!.id }, rotulo)} className={`${btn} text-white`} style={{ background: NAVY, borderColor: NAVY }}>{ocupado ? "Ligando…" : "Ligar"}</button>
                     <button disabled={ocupado} onClick={() => setModo({ chave: p.chave, tipo: "ligar" })} className={`${btn} border-[#d7dbe3] text-[#43474e]`}>Escolher outra</button>
                   </div>
                 </div>
               )}
 
               {aberto?.tipo === "criar" && (
-                <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void resolver(p, { acao: "criar", nome, escritorio }); }}>
+                <form className="mt-2 space-y-2" onSubmit={(e) => { e.preventDefault(); void resolver(p, { acao: "criar", nome, escritorio }, rotulo); }}>
                   <label className="block text-xs text-[#43474e]" htmlFor={`nome-${p.chave}`}>Nome</label>
                   <input id={`nome-${p.chave}`} autoFocus required minLength={2} maxLength={120} value={nome} onChange={(e) => setNome(e.target.value)}
                     className="w-full min-h-11 border border-[#d7dbe3] px-3 text-sm" />
@@ -157,7 +180,7 @@ export default function ArquitetosSemFicha({ arquitetos, versao, onResolvido }: 
                 <div className="mt-2 space-y-2">
                   <p className="text-sm text-[#0B1F45]">Tirar {rotulo} da lista? Ele não volta a aparecer aqui.</p>
                   <div className="flex flex-wrap gap-2">
-                    <button disabled={ocupado} onClick={() => void resolver(p, { acao: "ignorar" })} className={`${btn} border-[#0B1F45] text-[#0B1F45]`}>{ocupado ? "Tirando…" : "Sim, não é arquiteto"}</button>
+                    <button disabled={ocupado} onClick={() => void resolver(p, { acao: "ignorar" }, rotulo)} className={`${btn} border-[#0B1F45] text-[#0B1F45]`}>{ocupado ? "Tirando…" : "Sim, não é arquiteto"}</button>
                     <button disabled={ocupado} onClick={() => setModo(null)} className={`${btn} border-[#d7dbe3] text-[#43474e]`}>Voltar</button>
                   </div>
                 </div>
