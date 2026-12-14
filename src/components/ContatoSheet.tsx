@@ -72,6 +72,7 @@ const LINHAS: { key: string; desc: string }[] = [
   { key: "Elegance", desc: "Madeira texturizada" },
 ];
 
+/** Amostras do e-mail aos arquitetos: até 3 modelos. Cliente escolhe um só (dono, 14/12/2026). */
 const MAX_MODELOS = 3;
 
 /** Passos de escolha única: tocar na opção já segue para o próximo. */
@@ -274,6 +275,8 @@ export default function ContatoSheet() {
   const [r, setR] = useState<RespostasContato>({});
   // Veio do botão do e-mail aos arquitetos (campanha e o link assinado).
   const [doEmail, setDoEmail] = useState<{ campanha: string; a?: string; k?: string } | null>(null);
+  // Cliente escolhe um modelo só; as amostras do arquiteto seguem até 3.
+  const maxModelos = doEmail ? MAX_MODELOS : 1;
   const [erroNome, setErroNome] = useState(false);
   const nomeRef = useRef<HTMLInputElement | null>(null);
   const [i, setI] = useState(0);
@@ -507,10 +510,13 @@ export default function ContatoSheet() {
   }
 
   function alternarModelo(m: ModeloCatalogo) {
+    const novo = { code: m.code, name: m.name, linha: m.linha, image: m.fotos[0] };
     setProdutos((lista) => {
       if (lista.some((p) => p.code === m.code)) return lista.filter((p) => p.code !== m.code);
-      if (lista.length >= MAX_MODELOS) return lista;
-      return [...lista, { code: m.code, name: m.name, linha: m.linha, image: m.fotos[0] }];
+      // Um modelo só: tocar em outro troca a escolha.
+      if (maxModelos === 1) return [novo];
+      if (lista.length >= maxModelos) return lista;
+      return [...lista, novo];
     });
   }
 
@@ -588,7 +594,7 @@ export default function ContatoSheet() {
   const titulos: Record<Passo, { o?: string; t: string; s?: string }> = {
     modelo: doEmail
       ? { t: "Quais modelos você quer ver?", s: `Escolha até ${MAX_MODELOS}. Se preferir, pode pular: a gente leva o mostruário.` }
-      : { t: "Qual revestimento chamou sua atenção?", s: `Escolha até ${MAX_MODELOS}. Toque em ampliar para ver fotos e projetos.` },
+      : { t: "Qual revestimento chamou sua atenção?", s: "Escolha um. Toque em ampliar para ver fotos e projetos." },
     temModelo: { t: "Você já escolheu um modelo?", s: "Se ainda não, tudo bem: o consultor te ajuda a escolher 😊" },
     conhece: { t: "Você já conhece o Painel Flexível em Fibra de Bambu?" },
     explica: { o: "Painel Flexível em Fibra de Bambu (PFB)", t: "Pensado para o clima de Manaus" },
@@ -627,7 +633,7 @@ export default function ContatoSheet() {
   // Barra de ação só quando tem o que fazer: escolha única segue sozinha.
   const comRodape = !AUTOMATICOS.includes(passo) && (passo !== "cidade" || r.cidade === "outra");
   const contagem =
-    passo === "modelo" && produtos.length ? `${produtos.length} de ${MAX_MODELOS} escolhido${produtos.length > 1 ? "s" : ""}`
+    passo === "modelo" && produtos.length && maxModelos > 1 ? `${produtos.length} de ${maxModelos} escolhido${produtos.length > 1 ? "s" : ""}`
     : "";
 
   return (
@@ -775,7 +781,7 @@ export default function ContatoSheet() {
                           {modelos.map((m) => {
                             const escolhido = produtos.some((p) => p.code === m.code);
                             const nProj = projetosDe(m.code).length;
-                            const cheio = !escolhido && produtos.length >= MAX_MODELOS;
+                            const cheio = !escolhido && maxModelos > 1 && produtos.length >= maxModelos;
                             return (
                               <div key={m.code} className="relative min-w-0">
                                 <button
@@ -1154,7 +1160,7 @@ export default function ContatoSheet() {
             aba={vendo.aba}
             onAba={(aba) => setVendo({ code: modeloVisto.code, aba })}
             escolhido={produtos.some((p) => p.code === modeloVisto.code)}
-            cheio={!produtos.some((p) => p.code === modeloVisto.code) && produtos.length >= MAX_MODELOS}
+            cheio={!produtos.some((p) => p.code === modeloVisto.code) && maxModelos > 1 && produtos.length >= maxModelos}
             onEscolher={() => { alternarModelo(modeloVisto); setVendo(null); }}
             onFechar={() => setVendo(null)}
           />

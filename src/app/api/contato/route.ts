@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { isMissingTable } from "@/lib/db-compat";
 import { isMissingColumn } from "@/lib/db-compat";
 import {
-  ACOMPANHA, CAMPOS_NOVOS, CIDADES, ESCRITORIO_MAX, ORIGEM_EMAIL, ORIGEM_INSTAGRAM, PROJETO_ARQ, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
+  ACOMPANHA_ACEITOS, CAMPOS_NOVOS, CIDADES, ESCRITORIO_MAX, ORIGEM_EMAIL, ORIGEM_INSTAGRAM, PROJETO_ARQ, CONHECE, ESPERA, ESPERA_DETALHE_MAX, MAX_ESPERA, PERFIS, PRAZOS, VALORIZA, VALORIZA_LEGADO,
   VISITA_DIAS, VISITA_DIA_TANTO, VISITA_LOCAL, VISITA_LOCAL_MAX, VISITA_PERIODO,
   areaTexto, detalheEspera, nomeProduto, numero, pendenciasContato, rotuloValoriza, rotulosEspera, visitaLinha,
   type ProdutoContato, type RespostasContato,
@@ -93,7 +93,7 @@ export async function POST(req: NextRequest) {
     (!!r.cidade && !CIDADES.some((o) => o.value === r.cidade)) ||
     (!!r.projeto && !PROJETO_ARQ.some((o) => o.value === r.projeto)) ||
     (!!r.conhece && !CONHECE.some((o) => o.value === r.conhece)) ||
-    (!!r.acompanha && !ACOMPANHA.some((o) => o.value === r.acompanha)) ||
+    (!!r.acompanha && !ACOMPANHA_ACEITOS.some((o) => o.value === r.acompanha)) ||
     espera.length > MAX_ESPERA ||
     espera.some((v) => !ESPERA.some((o) => o.value === v))
   ) {
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
   const detalhe = detalheEspera(r);
   const conhecePfb = r.conhece === "sim" ? true : r.conhece === "nao" ? false : null;
   // Só proprietário responde; arquiteto que trocou de perfil não leva a resposta.
-  const temArquiteto = r.perfil === "proprietario" ? rotulo(ACOMPANHA, r.acompanha) : "";
+  const temArquiteto = r.perfil === "proprietario" ? rotulo(ACOMPANHA_ACEITOS, r.acompanha) : "";
   // Arquiteto: tem projeto agora vai na coluna do quando ("Projeto agora: …").
   const projetoArq = r.perfil === "arquiteto" ? rotulo(PROJETO_ARQ, r.projeto) : "";
   // Veio do e-mail: o e-mail só entra se o link assinado conferir.

@@ -47,9 +47,14 @@ export const PERFIS = [
  */
 export const ACOMPANHA = [
   { value: "sim", label: "Sim, tenho" },
-  { value: "procurando", label: "Ainda não, estou procurando" },
   { value: "nao", label: "Não, vou cuidar da obra por conta própria" },
 ] as const;
+/**
+ * "Ainda não, estou procurando" saiu da tela (dono, 14/12/2026). Fica aqui só
+ * para o envio de uma aba aberta antes da troca não ser recusado nem perder o rótulo.
+ */
+export const ACOMPANHA_LEGADO = [{ value: "procurando", label: "Ainda não, estou procurando" }] as const;
+export const ACOMPANHA_ACEITOS = [...ACOMPANHA, ...ACOMPANHA_LEGADO] as const;
 
 /**
  * Arquiteto (dono, 09/12/2026): o formulário do arquiteto pula o que é de
@@ -355,7 +360,7 @@ export function mensagemContato(produtos: ProdutoContato[], r: RespostasContato)
   if (escritorio) dados.push(`• Escritório: ${escritorio}`);
   const perfil = r.perfil === "arquiteto" ? "Arquiteto(a)" : r.perfil === "proprietario" ? "Proprietário(a)" : "";
   if (perfil) dados.push(`• Perfil: ${perfil}`);
-  const acompanha = r.perfil === "proprietario" ? rotulo(ACOMPANHA, r.acompanha) : "";
+  const acompanha = r.perfil === "proprietario" ? rotulo(ACOMPANHA_ACEITOS, r.acompanha) : "";
   if (acompanha) dados.push(`• Arquiteto ou profissional: ${acompanha}`);
   const conhece = r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "";
   if (conhece) dados.push(`• Já conheço o Painel Flexível em Fibra de Bambu: ${conhece}`);

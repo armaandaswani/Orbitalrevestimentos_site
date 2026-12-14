@@ -7,12 +7,16 @@ import { ACOMPANHA, CAMPOS_NOVOS, mensagemContato, pendenciasContato } from "./c
 
 const base = { conhece: "nao", valoriza: "preco", prazo: "3_meses", cidade: "manaus" };
 
-test("três respostas, na ordem da tela", () => {
+test("duas respostas, na ordem da tela (sem 'Ainda não, estou procurando' desde 14/12)", () => {
   assert.deepEqual(ACOMPANHA.map((o) => o.label), [
     "Sim, tenho",
-    "Ainda não, estou procurando",
     "Não, vou cuidar da obra por conta própria",
   ]);
+});
+
+test("aba aberta antes da troca: 'procurando' ainda vai na mensagem com o rótulo", () => {
+  const msg = mensagemContato([], { ...base, perfil: "proprietario", acompanha: "procurando" });
+  assert.match(msg, /• Arquiteto ou profissional: Ainda não, estou procurando/);
 });
 
 test("proprietário precisa responder; arquiteto não vê a pergunta", () => {
