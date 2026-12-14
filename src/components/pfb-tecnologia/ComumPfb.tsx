@@ -21,9 +21,10 @@ function assinar(aviso: () => void) {
  * A solução PFB (dono, 02/12/2026, 2ª rodada): a tecnologia é a mesma no PFB Prime e no
  * PFB Luxury, então os seis selos (água e umidade, mofo e cupim, chamas, aplicação
  * rápida, fibra renovável, flexível e leve) aparecem aqui, valendo para as duas. Toca
- * sozinha ao chegar: título, selos um a um, especificações e o fecho. Cada item lê o
- * --p da seção (useToque); com movimento reduzido só a opacidade anda. Sem JavaScript o
- * --p não existe, a conta fica inválida e tudo aparece.
+ * sozinha ao chegar: selos um a um, especificações e o fecho; o título já está à vista.
+ * Cada item lê o --p da seção (useToque); com movimento reduzido só a opacidade anda. Sem
+ * JavaScript o --p não existe, a conta fica inválida e tudo aparece. nuncaEmBranco (dono,
+ * 14/12/2026): toca com uma fatia à vista, mesmo rolando, e nunca depende do play.
  */
 function entrada(inicio: number, reduzido: boolean): CSSProperties {
   const v = `clamp(0, calc((var(--p) - ${inicio}) * 6), 1)`;
@@ -31,7 +32,7 @@ function entrada(inicio: number, reduzido: boolean): CSSProperties {
 }
 
 export default function ComumPfb() {
-  const { ref, estado, alternar } = useToque<HTMLElement>(DURACAO);
+  const { ref, estado, alternar } = useToque<HTMLElement>(DURACAO, { nuncaEmBranco: true });
   const reduzido = useSyncExternalStore(assinar, () => matchMedia(REDUZIDO).matches, () => false);
   return (
     <section
@@ -41,7 +42,8 @@ export default function ComumPfb() {
       className="relative flex min-h-[calc(100svh-5rem)] flex-col justify-center bg-[#F6F5F2] py-16 lg:py-24"
     >
       <div className="ds-wrap">
-        <div style={entrada(0, reduzido)}>
+        {/* Título e frase sempre à vista: a seção nunca começa em branco (dono, 14/12/2026). */}
+        <div>
           <h2 id="tec-solucao-titulo" className="font-serif pfb-t1 text-[#0B1F45] max-w-[22ch]">{T.solucao.titulo}</h2>
           <p className="mt-3 pfb-corpo text-[#43474e]">{T.solucao.lead}</p>
         </div>

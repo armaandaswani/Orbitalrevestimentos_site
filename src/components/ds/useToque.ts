@@ -32,6 +32,15 @@ export function useToque<T extends HTMLElement>(
      * essa área, auto centralize e auto play; ninguém vai clicar no play").
      */
     centrar?: string;
+    /**
+     * A seção nunca fica em branco (dono, 14/12/2026, "falha gravíssima" na tecnologia do PFB:
+     * no iPhone a rolagem parou com a seção cobrindo menos de 60% da tela e ela ficou vazia até
+     * ele tocar no play). Com esta opção: toca assim que uma fatia pequena aparece, mesmo
+     * rolando; chegando por baixo (topo bem acima da tela) abre no último quadro; depois de
+     * tocar não volta ao começo ao sair; e uma trava por setTimeout, fora do relógio de quadros,
+     * leva ao último quadro se os quadros não chegarem (Modo Pouca Energia, aparelho ocupado).
+     */
+    nuncaEmBranco?: boolean;
   },
 ) {
   const ref = useRef<T>(null);
@@ -39,6 +48,9 @@ export function useToque<T extends HTMLElement>(
   const [estado, setEstado] = useState<EstadoToque>("parado");
   const limiar = opcoes?.limiar ?? 0.6;
   const centrar = opcoes?.centrar;
+  const nuncaEmBranco = !!opcoes?.nuncaEmBranco;
+  /** Trava do nuncaEmBranco: o efeito a põe aqui para o botão de pausa armar de novo ao continuar. */
+  const vigiarRef = useRef<(() => void) | null>(null);
   const aoAndar = useRef(opcoes?.aoAndar);
   useEffect(() => { aoAndar.current = opcoes?.aoAndar; });
 
@@ -122,14 +134,37 @@ export function useToque<T extends HTMLElement>(
     // Na primeira visita a intro da órbita cobre a página (html[data-intro]):
     // tocar atrás dela esconderia o começo. O fim dela chama de novo.
     // Reserva: passada a trava de segurança da intro, toca mesmo sem o aviso.
+    /** Trava fora do relógio de quadros (nuncaEmBranco): passado o tempo da seção e uma folga, vai ao fim. */
+    let vigia = 0;
+    const vigiar = () => {
+      window.clearTimeout(vigia);
+      if (!nuncaEmBranco || toque.estado !== "tocando") return;
+      vigia = window.setTimeout(() => {
+        if (toque.estado !== "tocando") return;
+        toque.terminar();
+        escrever(toque.p);
+      }, (1 - toque.p) * duracaoMs + 900);
+    };
+    vigiarRef.current = vigiar;
     let esperaIntro = true;
     const fimDaEspera = window.setTimeout(() => { esperaIntro = false; talvezTocar(); }, TRAVA_SEGURANCA + 250);
     const naIntro = () => esperaIntro && document.documentElement.dataset.intro === "1";
     const talvezTocar = () => {
-      if (rolando || naIntro() || toque.estado !== "parado" || (fracao < limiar && cobreTela < 0.6)) return;
+      if (naIntro() || toque.estado !== "parado") return;
+      if (nuncaEmBranco) {
+        // Uma fatia pequena já basta, rolando ou não.
+        if (fracao < 0.12 && cobreTela < 0.12) return;
+        // Chegou por baixo ou no meio (topo da seção bem acima da tela): não há começo para ver.
+        if (el.getBoundingClientRect().top < -window.innerHeight * 0.25) {
+          toque.terminar();
+          escrever(toque.p);
+          return;
+        }
+      } else if (rolando || (fracao < limiar && cobreTela < 0.6)) return;
       toque.tocar();
       escrever(toque.p);
       relogio.acordar();
+      vigiar();
     };
 
     const io = new IntersectionObserver((entradas) => {
@@ -141,13 +176,14 @@ export function useToque<T extends HTMLElement>(
       // isIntersecting falso: seção encostada na borda da tela ainda conta como dentro.
       if (fracao < 0.02) {
         centrado = false;
-        if (toque.estado !== "parado") {
+        // nuncaEmBranco: o que já apareceu fica (voltar ao começo deixaria a seção vazia na volta).
+        if (toque.estado !== "parado" && !nuncaEmBranco) {
           toque.zerar();
           escrever(0);
         }
       }
       talvezTocar();
-    }, { threshold: [0, 0.02, 0.3, 0.45, 0.6, 0.75, 0.9, 1] });
+    }, { threshold: [0, 0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.45, 0.6, 0.75, 0.9, 1] });
     io.observe(el);
 
     const perto = new IntersectionObserver((entradas) => {
@@ -159,6 +195,8 @@ export function useToque<T extends HTMLElement>(
     // A rolagem parou: scrollend onde existe, 180 ms sem scroll como reserva.
     const rolou = () => {
       rolando = true;
+      // nuncaEmBranco: mede na hora, sem esperar o observador (ele só avisa nos limiares).
+      if (nuncaEmBranco && toque.estado === "parado") { medir(); talvezTocar(); }
       window.clearTimeout(parada);
       parada = window.setTimeout(parou, 180);
     };
@@ -194,6 +232,8 @@ export function useToque<T extends HTMLElement>(
       perto.disconnect();
       window.clearTimeout(parada);
       window.clearTimeout(fimDaEspera);
+      window.clearTimeout(vigia);
+      vigiarRef.current = null;
       window.removeEventListener("scroll", rolou);
       window.removeEventListener("scrollend", parou);
       window.removeEventListener("touchstart", pos);
@@ -204,7 +244,7 @@ export function useToque<T extends HTMLElement>(
       delete el.dataset.ativo;
       toqueRef.current = null;
     };
-  }, [duracaoMs, limiar, centrar]);
+  }, [duracaoMs, limiar, centrar, nuncaEmBranco]);
 
   /** Botão de pausa: pausa, continua ou, no fim, toca de novo. */
   const alternar = useCallback(() => {
@@ -217,6 +257,7 @@ export function useToque<T extends HTMLElement>(
     el.dataset.toque = toque.estado;
     setEstado(toque.estado);
     relogio.acordar();
+    vigiarRef.current?.();
   }, []);
 
   /** Vai a um ponto do progresso e pausa ali (marcas do trilho). */
