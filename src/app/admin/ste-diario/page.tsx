@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE, verifySessionToken, verifySteDiarioToken } from "@/lib/admin-auth";
-import { dataLonga, dataValida, fmtNota, hojeEmManaus, normaliza, resumo, veredito, type Braco, type Cenario, type Status } from "@/lib/ste-diario.ts";
+import { dataLonga, dataValida, fmtNota, hojeEmManaus, normaliza, resumo, veredito, type Braco, type Cenario, type Noite, type Status } from "@/lib/ste-diario.ts";
 import { banco, lerDia, lerVotos, listarDias } from "@/lib/ste-diario-servidor";
 import Entrar from "./Entrar";
 import Avaliacao from "./Avaliacao";
@@ -68,7 +68,33 @@ function Falhas({ lista }: { lista: string[] }) {
   );
 }
 
-function CartaoCenario({ c, data, t, voto }: { c: Cenario; data: string; t: string; voto?: { voto: "bom" | "ruim" | null; comentario: string } }) {
+function CartaoCenario({ c, data, t, voto, soNoAr }: { c: Cenario; data: string; t: string; voto?: { voto: "bom" | "ruim" | null; comentario: string }; soNoAr: boolean }) {
+  if (soNoAr) {
+    const b = c.consultiva;
+    return (
+      <article className="bg-white border border-[#e2e2e2] px-4 py-4 sm:px-5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="text-lg text-[#0B1F45] leading-snug" style={serif}>{c.titulo}</h3>
+          <span className={`text-2xl shrink-0 ${corNota(b?.nota ?? null)}`} style={serif}>{fmtNota(b?.nota ?? null)}</span>
+        </div>
+        {c.esperado && <p className="text-sm text-[#43474e] mt-2"><span aria-hidden>🎯 </span>O que você esperaria: {c.esperado}</p>}
+        <div className="mt-3">
+          {b?.porque && <p className="text-sm text-[#43474e] mb-1">{b.porque}</p>}
+          <Falhas lista={b?.falhas ?? []} />
+        </div>
+        <details className="mt-3 group">
+          <summary className="cursor-pointer text-sm font-bold text-[#2347A0] py-2 list-none">
+            <span className="group-open:hidden">💬 Ver a conversa</span>
+            <span className="hidden group-open:inline">💬 Esconder a conversa</span>
+          </summary>
+          <div className="mt-2 bg-[#F6F5F2] p-3">
+            <Conversa titulo="Ste no ar" b={b} />
+          </div>
+        </details>
+        <Avaliacao data={data} t={t} cenario={c.chave} voto={voto?.voto ?? null} comentario={voto?.comentario ?? ""} />
+      </article>
+    );
+  }
   return (
     <article className="bg-white border border-[#e2e2e2] px-4 py-4 sm:px-5">
       <h3 className="text-lg text-[#0B1F45] leading-snug" style={serif}>{c.titulo}</h3>
@@ -104,6 +130,114 @@ function CartaoCenario({ c, data, t, voto }: { c: Cenario; data: string; t: stri
   );
 }
 
+const SELO: Record<string, { texto: string; cor: string }> = {
+  publicado: { texto: "Publicada no ar", cor: "bg-[#E4F3E8] text-[#1e7a3c]" },
+  ensaio: { texto: "Ensaio, não foi ao ar", cor: "bg-[#FFF4D6] text-[#8a5a00]" },
+  recusada: { texto: "Recusada pelo teste", cor: "bg-[#FBE7E6] text-[#b3261e]" },
+};
+
+/** O ciclo noturno: o que mudou no manual (ou por que não), o teste que decidiu, o que o Claude viu nas conversas reais. */
+function ANoite({ n }: { n: Noite }) {
+  const selo = n.publicado === true ? SELO.publicado : n.publicado === "ensaio" ? SELO.ensaio : n.mudanca && n.portao ? SELO.recusada : null;
+  const p = n.portao;
+  const rodou = p && (p.mediaViva != null || p.mediaCandidato != null);
+  return (
+    <section className="bg-white border border-[#e2e2e2] px-5 py-5 flex flex-col gap-4">
+      <div>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg text-[#0B1F45]" style={serif}>O manual esta noite</h2>
+          {selo && <span className={`shrink-0 text-xs font-bold px-2 py-1 ${selo.cor}`}>{selo.texto}</span>}
+        </div>
+        {n.mudanca ? (
+          <p className="text-[15px] leading-6 text-[#1b1f27] mt-2 whitespace-pre-line">{n.mudanca}</p>
+        ) : (
+          <p className="text-sm text-[#43474e] mt-2">
+            {n.publicado === true ? "O manual mudou, mas a descrição ficou só na VM (tinha um dado de cliente)." : "Nenhuma mudança no manual esta noite."}
+          </p>
+        )}
+        {n.podeDesfazer && (
+          <p className="text-sm text-[#43474e] mt-2">↩️ Não gostou? Peça ao Claude para desfazer a mudança da noite: o manual anterior está guardado.</p>
+        )}
+      </div>
+
+      {p && (
+        <div className="bg-[#F6F5F2] px-4 py-3">
+          <p className="text-xs font-bold tracking-[0.08em] uppercase text-[#43474e]">O teste que decidiu</p>
+          {rodou && (
+            <div className="flex gap-5 mt-2 text-sm">
+              <p>Manual novo <span className={`text-2xl ${corNota(p.mediaCandidato)}`} style={serif}>{fmtNota(p.mediaCandidato)}</span></p>
+              <p>Manual no ar <span className={`text-2xl ${corNota(p.mediaViva)}`} style={serif}>{fmtNota(p.mediaViva)}</span></p>
+            </div>
+          )}
+          {p.casosDoDono && <p className="text-sm text-[#43474e] mt-2">Seus casos: {p.casosDoDono.replace(/candidato/g, "manual novo")}</p>}
+          {p.motivos.length > 0 ? (
+            <ul className="flex flex-col gap-1 mt-2">
+              {p.motivos.map((m) => (
+                <li key={m} className="text-sm text-[#1b1f27] flex gap-2"><span aria-hidden>🛑</span><span>{m}</span></li>
+              ))}
+            </ul>
+          ) : (
+            p.publicar && <p className="text-sm text-[#1e7a3c] mt-2">✅ Passou em tudo: nota acima da margem, nenhum cliente caiu, seus casos seguem passando.</p>
+          )}
+          {p.porCliente.length > 0 && (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-sm font-bold text-[#2347A0] py-1">A nota de cada cliente no teste</summary>
+              <ul className="flex flex-col gap-1 mt-1">
+                {p.porCliente.map((c) => (
+                  <li key={c.id} className="text-sm flex justify-between gap-3">
+                    <span className="text-[#1b1f27]">{c.titulo}</span>
+                    <span className="shrink-0 text-[#43474e]">
+                      {fmtNota(c.candidato)} × {fmtNota(c.viva)}
+                      {c.diferenca != null && c.diferenca !== 0 && (
+                        <span className={c.diferenca > 0 ? "text-[#1e7a3c]" : "text-[#b3261e]"}> ({c.diferenca > 0 ? "+" : ""}{fmtNota(c.diferenca)})</span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      )}
+
+      {n.sinaisHoje && (
+        <div>
+          <p className="text-xs font-bold tracking-[0.08em] uppercase text-[#43474e]">Nas conversas reais do dia</p>
+          <p className="text-sm text-[#43474e] mt-1">
+            {n.sinaisHoje.conversas} {n.sinaisHoje.conversas === 1 ? "conversa" : "conversas"}, {n.sinaisHoje.respostas} {n.sinaisHoje.respostas === 1 ? "resposta" : "respostas"} da Ste.
+          </p>
+          {n.sinaisHoje.marcas.length > 0 && (
+            <ul className="flex flex-col gap-1 mt-2">
+              {n.sinaisHoje.marcas.map((m) => {
+                const antes = n.sinaisAntes.map((s) => s.marcas.find((x) => x.texto === m.texto)?.n ?? 0);
+                return (
+                  <li key={m.texto} className="text-sm text-[#1b1f27] flex gap-2">
+                    <span aria-hidden>🔎</span>
+                    <span>
+                      {m.texto}: {m.n}
+                      {antes.length > 0 && <span className="text-xs text-[#74777f]"> (noites anteriores: {antes.join(", ")})</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
+
+      {n.analise && (
+        <details className="group">
+          <summary className="cursor-pointer text-sm font-bold text-[#2347A0] py-1 list-none">
+            <span className="group-open:hidden">📝 Ler o que o Claude viu nas conversas</span>
+            <span className="hidden group-open:inline">📝 Esconder a análise</span>
+          </summary>
+          <p className="text-sm leading-6 text-[#1b1f27] mt-2 whitespace-pre-line">{n.analise}</p>
+        </details>
+      )}
+    </section>
+  );
+}
+
 export default async function SteDiarioPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sessao = (await cookies()).get(ADMIN_COOKIE)?.value;
   const sp = await searchParams;
@@ -122,9 +256,11 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
   const r = rel ? resumo(rel) : null;
   const linhas = dia ? veredito(status, r, dia.motivo) : [];
   const cenarios = rel
-    ? [...rel.cenarios].sort((a, b) => (a.atual?.nota ?? 11) - (b.atual?.nota ?? 11))
+    ? [...rel.cenarios].sort((a, b) => (r?.soNoAr ? (a.consultiva?.nota ?? 11) - (b.consultiva?.nota ?? 11) : (a.atual?.nota ?? 11) - (b.atual?.nota ?? 11)))
     : [];
   const avaliados = cenarios.filter((c) => votos.get(c.chave)?.voto).length;
+  const soNoAr = !!r?.soNoAr;
+  const falhas = r ? (soNoAr ? r.falhasConsultiva : r.falhasAtual) : [];
 
   return (
     <main className="min-h-screen bg-[#F6F5F2] px-4 py-5 sm:py-8">
@@ -133,7 +269,9 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
           <Link href="/admin" className="text-xs text-[#74777f]">← Painel</Link>
           <h1 className="text-[28px] leading-tight text-[#0B1F45] mt-1" style={serif}>Teste da Ste, {dataLonga(data)}</h1>
           <p className="text-sm text-[#43474e] mt-1">
-            A Ste de hoje e a versão consultiva atendem os mesmos clientes simulados toda noite. Nenhum dado de cliente real.
+            {soNoAr
+              ? "Toda noite a Ste no ar atende clientes simulados e o Claude lê as conversas reais do dia, com nome, telefone e @ trocados."
+              : "A Ste de hoje e a versão consultiva atendem os mesmos clientes simulados toda noite. Nenhum dado de cliente real."}
           </p>
           {admin ? (
           <nav className="flex gap-2 mt-3 overflow-x-auto pb-1" aria-label="Outros dias">
@@ -167,16 +305,16 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
         {!dia && (
           <section className="bg-white border border-[#e2e2e2] px-5 py-6">
             <p className="text-[#0B1F45] text-lg" style={serif}>O relatório deste dia ainda não chegou.</p>
-            <p className="text-sm text-[#43474e] mt-1">O teste roda às 2h de Manaus e o e-mail sai às 7h. Escolha outro dia acima.</p>
+            <p className="text-sm text-[#43474e] mt-1">O teste roda à noite (a partir das 18h30 de Manaus) e o e-mail sai às 7h. Escolha outro dia acima.</p>
           </section>
         )}
 
         {dia && r && (
           <section className="bg-white border border-[#e2e2e2] px-5 py-5">
-            <h2 className="text-lg text-[#0B1F45]" style={serif}>O que falhou na Ste de hoje</h2>
-            {r.falhasAtual.length ? (
+            <h2 className="text-lg text-[#0B1F45]" style={serif}>{soNoAr ? "O que falhou na Ste no ar" : "O que falhou na Ste de hoje"}</h2>
+            {falhas.length ? (
               <ul className="flex flex-col gap-3 mt-3">
-                {r.falhasAtual.slice(0, 5).map((f) => (
+                {falhas.slice(0, 5).map((f) => (
                   <li key={f.texto} className="flex gap-3">
                     <span aria-hidden className="text-lg leading-6">⚠️</span>
                     <div>
@@ -194,7 +332,13 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
 
         {dia && (
           <section className="bg-white border border-[#e2e2e2] px-5 py-5">
-            {r && (
+            {r && soNoAr && (
+              <div className="bg-[#EEF2FA] px-4 py-3 mb-3">
+                <p className="text-xs text-[#43474e]">Ste no ar · nota média</p>
+                <p className={`text-[30px] leading-9 ${corNota(r.mediaConsultiva)}`} style={serif}>{fmtNota(r.mediaConsultiva)}</p>
+              </div>
+            )}
+            {r && !soNoAr && (
               <div className="flex gap-3 mb-3">
                 <div className="flex-1 bg-[#EEF2FA] px-4 py-3">
                   <p className="text-xs text-[#43474e]">Consultiva</p>
@@ -214,15 +358,17 @@ export default async function SteDiarioPage({ searchParams }: { searchParams: Pr
           </section>
         )}
 
+        {rel?.noite && <ANoite n={rel.noite} />}
+
         {cenarios.length > 0 && (
           <section className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="text-lg text-[#0B1F45]" style={serif}>Cliente por cliente</h2>
               <p className="text-xs text-[#74777f]">{avaliados} de {cenarios.length} avaliados</p>
             </div>
-            <p className="text-sm text-[#43474e] -mt-2">Do pior da Ste de hoje para o melhor. Um 👍 ou 👎 já ajuda.</p>
+            <p className="text-sm text-[#43474e] -mt-2">{soNoAr ? "Do pior para o melhor." : "Do pior da Ste de hoje para o melhor."} Um 👍 ou 👎 já ajuda.</p>
             {cenarios.map((c) => (
-              <CartaoCenario key={c.chave} c={c} data={data} t={t} voto={votos.get(c.chave)} />
+              <CartaoCenario key={c.chave} c={c} data={data} t={t} voto={votos.get(c.chave)} soNoAr={soNoAr} />
             ))}
           </section>
         )}

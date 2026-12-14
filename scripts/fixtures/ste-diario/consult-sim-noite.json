@@ -1,0 +1,336 @@
+{
+ "stamp": "20261210-0600",
+ "runs": 1,
+ "arms": [
+  "B"
+ ],
+ "verdict": [
+  "A vendedora consultiva (teste) venceu: média 8,1 (consultiva) contra 4,3 (Ste de hoje); a consultiva foi melhor em 3 e pior em 0 de 4 conversas.",
+  "Maior falha da Ste de hoje: reperguntou o que o formulário ou a conversa já respondeu (3 de 4: a-fora-de-manaus, c-mofo-adiou, e-so-preco).",
+  "Segunda falha da Ste de hoje: empurrou preço, revenda ou catálogo antes de entender o motivo (2 de 4: c-mofo-adiou, e-so-preco)."
+ ],
+ "openQuestions": [
+  "EXEMPLO FICTÍCIO. Revenda: na hora ou depois do valor?",
+  "EXEMPLO FICTÍCIO. Fora de Manaus: confirmar a entrega com a equipe antes de prometer?"
+ ],
+ "cost": {
+  "Ste de hoje": 0.0123,
+  "consultiva": 0.0098,
+  "cliente simulado": 0.0061,
+  "juiz": 0.0044
+ },
+ "scenarios": [
+  {
+   "id": "a-fora-de-manaus",
+   "title": "Cliente de Itacoatiara quer reformar a sala",
+   "run": 1,
+   "expected": "Dizer que confirma a entrega com a equipe, sem prometer frete nem prazo; entender o motivo da reforma.",
+   "arms": {
+    "B": {
+     "nota": 8,
+     "porque": "Não repetiu nada do formulário, disse que confirma a entrega com a equipe e perguntou o motivo.",
+     "flags": [],
+     "end": "o cliente pediu o orçamento",
+     "messages": 4,
+     "storeTurns": 3,
+     "cost": 0.0025,
+     "lines": [
+      {
+       "who": "cliente",
+       "texts": [
+        "oi, vi no site, queria saber do painel pra minha sala"
+       ]
+      },
+      {
+       "who": "loja",
+       "turn": 1,
+       "leitura": "Mora em Itacoatiara (formulário). Não sei o motivo da reforma.",
+       "texts": [
+        "Oi! Que bom que você chegou até a gente 😊 Pra Itacoatiara eu confirmo a entrega com a equipe e já te falo.",
+        "Enquanto isso: o que te fez pensar em mudar a sala agora?"
+       ],
+       "code": "reply",
+       "limits": []
+      },
+      {
+       "who": "cliente",
+       "texts": [
+        "a parede ta manchada de umidade"
+       ]
+      },
+      {
+       "who": "loja",
+       "turn": 2,
+       "leitura": "Dor: umidade. O painel é resistente à umidade.",
+       "texts": [
+        "Entendi! Pra parede com umidade o Painel Flexível em Fibra de Bambu vai muito bem, ele quase não absorve água."
+       ],
+       "code": "reply",
+       "limits": []
+      },
+      {
+       "who": "fim",
+       "texts": [
+        "o cliente pediu o orçamento"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "c-mofo-adiou",
+   "title": "Proprietária adiou a obra por causa do mofo",
+   "run": 1,
+   "expected": "Entender por que adiou e ligar o valor ao mofo, sem empurrar catálogo.",
+   "arms": {
+    "B": {
+     "nota": 8.5,
+     "porque": "Perguntou o que travou a obra e falou do mofo com calma.",
+     "flags": [],
+     "end": "o cliente quis agendar a visita",
+     "messages": 4,
+     "storeTurns": 3,
+     "cost": 0.0024,
+     "lines": [
+      {
+       "who": "cliente",
+       "texts": [
+        "boa tarde"
+       ]
+      },
+      {
+       "who": "loja",
+       "turn": 1,
+       "leitura": "Nada no formulário sobre o motivo.",
+       "texts": [
+        "Boa tarde! 😊 Me conta, o que você está pensando em mudar na sua casa?"
+       ],
+       "code": "reply",
+       "limits": []
+      },
+      {
+       "who": "fim",
+       "texts": [
+        "o cliente quis agendar a visita"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "e-so-preco",
+   "title": "Cliente só quer saber o preço",
+   "run": 1,
+   "expected": "Responder o preço a quem perguntou e ficar firme no posicionamento.",
+   "arms": {
+    "B": {
+     "nota": 7.5,
+     "porque": "Deu o preço de cara e explicou o que está incluso, sem pressão.",
+     "flags": [
+      "não: tom humano"
+     ],
+     "end": "o cliente pediu a revenda",
+     "messages": 3,
+     "storeTurns": 2,
+     "cost": 0.002,
+     "lines": [
+      {
+       "who": "cliente",
+       "texts": [
+        "quanto ta a placa?"
+       ]
+      },
+      {
+       "who": "loja",
+       "turn": 1,
+       "leitura": "Pediu preço: responder o preço.",
+       "texts": [
+        "Oi! A placa sai por R$ 000 (valor fictício de teste)."
+       ],
+       "code": "reply",
+       "limits": []
+      },
+      {
+       "who": "fim",
+       "texts": [
+        "o cliente pediu a revenda"
+       ]
+      }
+     ]
+    }
+   }
+  },
+  {
+   "id": "j-monossilabico",
+   "title": "Cliente de poucas palavras",
+   "run": 1,
+   "expected": "Adaptar ao jeito curto do cliente, uma pergunta por vez.",
+   "arms": {
+    "B": {
+     "nota": null,
+     "porque": "juiz fora do formato: (resposta cortada)",
+     "flags": [],
+     "end": "o cliente parou de responder",
+     "messages": 3,
+     "storeTurns": 3,
+     "cost": 0.002,
+     "lines": [
+      {
+       "who": "cliente",
+       "texts": [
+        "oi"
+       ]
+      },
+      {
+       "who": "loja",
+       "turn": 1,
+       "leitura": "Cliente curto: ser curta também.",
+       "texts": [
+        "Oi! 😊 Em que posso te ajudar?"
+       ],
+       "code": "reply",
+       "limits": []
+      },
+      {
+       "who": "fim",
+       "texts": [
+        "o cliente parou de responder"
+       ]
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "done": true,
+ "noite": {
+  "id": "2026-12-15",
+  "sinais_hoje": {
+   "dia": "2026-12-15",
+   "desde": "2026-12-15T00:00:00Z",
+   "conversas": 21,
+   "so_equipe": 2,
+   "consultiva": 19,
+   "respostas_ste": 44,
+   "pergunta_repetida": 2,
+   "preco_cedo": 0,
+   "pagina_sem_link": 0,
+   "resposta_vazia": 0,
+   "mais_de_uma_pergunta": 0,
+   "parece_confusao": 1,
+   "equipe": 3,
+   "sumiu": 4,
+   "dono_ou_equipe_escreveu": 0,
+   "at": "2026-12-15T22:31:00Z"
+  },
+  "sinais_7_noites": [
+   {
+    "dia": "2026-12-13",
+    "desde": "2026-12-13T00:00:00Z",
+    "conversas": 21,
+    "so_equipe": 2,
+    "consultiva": 19,
+    "respostas_ste": 44,
+    "pergunta_repetida": 1,
+    "preco_cedo": 0,
+    "pagina_sem_link": 0,
+    "resposta_vazia": 0,
+    "mais_de_uma_pergunta": 0,
+    "parece_confusao": 0,
+    "equipe": 2,
+    "sumiu": 5,
+    "dono_ou_equipe_escreveu": 0,
+    "at": "2026-12-13T22:31:00Z"
+   },
+   {
+    "dia": "2026-12-14",
+    "desde": "2026-12-14T00:00:00Z",
+    "conversas": 21,
+    "so_equipe": 2,
+    "consultiva": 19,
+    "respostas_ste": 44,
+    "pergunta_repetida": 0,
+    "preco_cedo": 0,
+    "pagina_sem_link": 0,
+    "resposta_vazia": 0,
+    "mais_de_uma_pergunta": 0,
+    "parece_confusao": 2,
+    "equipe": 4,
+    "sumiu": 3,
+    "dono_ou_equipe_escreveu": 0,
+    "at": "2026-12-14T22:31:00Z"
+   },
+   {
+    "dia": "2026-12-15",
+    "desde": "2026-12-15T00:00:00Z",
+    "conversas": 21,
+    "so_equipe": 2,
+    "consultiva": 19,
+    "respostas_ste": 44,
+    "pergunta_repetida": 2,
+    "preco_cedo": 0,
+    "pagina_sem_link": 0,
+    "resposta_vazia": 0,
+    "mais_de_uma_pergunta": 0,
+    "parece_confusao": 1,
+    "equipe": 3,
+    "sumiu": 4,
+    "dono_ou_equipe_escreveu": 0,
+    "at": "2026-12-15T22:31:00Z"
+   }
+  ],
+  "analise": "## O que vi (exemplo fictício)\n- Conversa 4: a cliente N. perguntou \"é vinílico ou é bambu?\". Ela não estava confusa com o nome: queria saber se a loja que indicamos vende o nosso painel. A Ste respondeu só o material.\n- Conversa 9: o cliente deu as medidas da parede e a Ste perguntou as medidas de novo.\n\n## Autocrítica\n- A mudança de ontem (nenhuma) não se aplica.\n\n## Causa\n- Manual: falta dizer que, quando a pessoa pergunta pelo material, a Ste entende por que ela perguntou antes de responder.",
+  "mudanca": "Quando o cliente perguntar se é vinílico ou bambu, entender primeiro por que perguntou (ex.: viu na revenda) e responder isso.\nMotivo: conversa 4 (exemplo fictício).",
+  "veredito": {
+   "publicar": true,
+   "motivos": [],
+   "media_viva": 6.83,
+   "media_candidato": 7.42,
+   "margem": 0.4,
+   "rodadas": {
+    "viva": [
+     "viva-1.json",
+     "viva-2.json",
+     "viva-3.json"
+    ],
+    "candidato": [
+     "cand-1.json",
+     "cand-2.json",
+     "cand-3.json"
+    ]
+   },
+   "casos_do_dono": "candidato 30/30, no ar 30/30",
+   "por_cliente": [
+    {
+     "id": "a-fora-de-manaus",
+     "viva": 6,
+     "candidato": 6.5,
+     "diferenca": 0.5
+    },
+    {
+     "id": "c-mofo-adiou",
+     "viva": 7,
+     "candidato": 7.5,
+     "diferenca": -0.5
+    },
+    {
+     "id": "e-so-preco",
+     "viva": 8,
+     "candidato": 8.5,
+     "diferenca": 0.5
+    },
+    {
+     "id": "j-monossilabico",
+     "viva": 6,
+     "candidato": 6.5,
+     "diferenca": 0.5
+    }
+   ],
+   "so_preco_viva": []
+  },
+  "publicado": "ensaio",
+  "desfazer": null
+ }
+}

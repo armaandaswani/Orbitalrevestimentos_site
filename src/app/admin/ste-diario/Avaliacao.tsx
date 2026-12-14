@@ -71,7 +71,7 @@ export default function Avaliacao({ data, t = "", cenario, voto: v0, comentario:
 
   return (
     <div className="mt-4 pt-4 border-t border-[#eef0f3]">
-      <p className="text-sm text-[#1b1f27] mb-2">A Ste consultiva atendeu bem este cliente?</p>
+      <p className="text-sm text-[#1b1f27] mb-2">A Ste atendeu bem este cliente?</p>
       <div className="flex gap-2">
         {botao("bom", "👍", "Atendeu bem")}
         {botao("ruim", "👎", "Não atendeu")}

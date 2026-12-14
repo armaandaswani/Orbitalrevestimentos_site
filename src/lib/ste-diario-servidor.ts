@@ -31,7 +31,9 @@ export function exemploLigado(erro?: { code?: string | null; message?: string | 
 }
 
 function exemplo(data: string): Dia {
-  const json = JSON.parse(fs.readFileSync(path.join(PASTA_EXEMPLO, "consult-sim-latest.json"), "utf8"));
+  // STE_DIARIO_EXEMPLO=consult-sim-noite.json mostra o formato do ciclo noturno (só a Ste no ar + a noite).
+  const nome = /^[a-z-]+\.json$/.test(process.env.STE_DIARIO_EXEMPLO ?? "") ? process.env.STE_DIARIO_EXEMPLO! : "consult-sim-latest.json";
+  const json = JSON.parse(fs.readFileSync(path.join(PASTA_EXEMPLO, nome), "utf8"));
   return { data, status: "ok", motivo: "", json, enviado_em: null };
 }
 
