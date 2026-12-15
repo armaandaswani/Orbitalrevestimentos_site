@@ -630,6 +630,41 @@ async function fitToBase(sourceDataUrl: string, w: number, h: number): Promise<s
   return c.toDataURL("image/jpeg", 0.92);
 }
 
+// Recorte do render de uma chamada só (dono, 15/12/2026: o gerador cobriu o ripado
+// dos dois lados e o logo, fora da Área 1): do resultado só entra o que está dentro
+// das áreas marcadas; o resto é a foto original, pixel por pixel. Se alguma área
+// não tem onde (só texto), não dá para recortar: o resultado entra inteiro, como antes.
+async function recortarNasAreas(baseDataUrl: string, sourceDataUrl: string, zs: Zone[], w: number, h: number): Promise<string> {
+  const stencils: HTMLCanvasElement[] = [];
+  for (const z of zs) {
+    const s = await buildStencil(z, w, h, false);
+    if (!s) return sourceDataUrl;
+    stencils.push(s);
+  }
+  if (stencils.length === 0) return sourceDataUrl;
+  const [baseImg, sourceImg] = await Promise.all([loadImage(baseDataUrl), loadImage(sourceDataUrl)]);
+  // Mesma borda suave do compositeMaskedRegion: a emenda com a foto não fica serrilhada.
+  const feather = Math.max(1.5, Math.min(w, h) * 0.003);
+  const soft = document.createElement("canvas");
+  soft.width = w; soft.height = h;
+  const softCtx = soft.getContext("2d")!;
+  softCtx.filter = `blur(${feather}px)`;
+  for (const s of stencils) softCtx.drawImage(s, 0, 0);
+  softCtx.filter = "none";
+  const cut = document.createElement("canvas");
+  cut.width = w; cut.height = h;
+  const cutCtx = cut.getContext("2d")!;
+  cutCtx.drawImage(sourceImg, 0, 0, w, h);
+  cutCtx.globalCompositeOperation = "destination-in";
+  cutCtx.drawImage(soft, 0, 0);
+  const out = document.createElement("canvas");
+  out.width = w; out.height = h;
+  const outCtx = out.getContext("2d")!;
+  outCtx.drawImage(baseImg, 0, 0, w, h);
+  outCtx.drawImage(cut, 0, 0);
+  return out.toDataURL("image/jpeg", 0.92);
+}
+
 // Builds a clean white-on-black binary mask (PNG data URL) at w×h from the
 // zone's spatial descriptor, to hand to the render API so Gemini paints only
 // the real surface under the white region — following its true perspective and
@@ -1741,6 +1776,9 @@ export default function VisualizadorWizard() {
             composite = dims ? await fitToBase(finalImage, dims.w, dims.h) : finalImage;
           } catch {
             composite = finalImage;
+          }
+          if (dims) {
+            try { composite = await recortarNasAreas(base, composite, zs, dims.w, dims.h); } catch { /* fica o resultado inteiro */ }
           }
           doneInOneCall = true;
         } else if (!res) {

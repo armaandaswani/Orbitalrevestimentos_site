@@ -85,15 +85,15 @@ async function maybeSendRenderWhatsapp(
     // Message 1 — the render. Image with caption (link included); fall back to text.
     let r = await sendImage(tel, url, caption);
     if (!r.ok) r = await sendText(tel, caption);
-    if (!r.ok) {
-      console.error("[save-render] whatsapp render send failed", r.error);
-      return; // don't stamp/send msg 2 if the render itself didn't go out
-    }
-    await db.from("visualizador_renders").update({ whatsapp_sent_at: new Date().toISOString() }).eq("id", id);
-    // O dono fica sabendo na hora, no WhatsApp pessoal (como o 🏛️ do arquiteto que vem pelo formulário).
+    if (!r.ok) console.error("[save-render] whatsapp render send failed", r.error);
+    else await db.from("visualizador_renders").update({ whatsapp_sent_at: new Date().toISOString() }).eq("id", id);
+    // O dono fica sabendo na hora, no WhatsApp pessoal (como o 🏛️ do arquiteto que vem pelo formulário),
+    // também quando a imagem não saiu pelo SM Click: aí o aviso diz que é ele quem chama (15/12/2026).
     if (arquiteto) {
-      const r = await enviarAoDono(avisoDonoArquitetoVisualizador(row.name ?? null, phoneRaw, summary, link), "visualizador-arquiteto");
-      if (!r.ok) console.error("[save-render] aviso ao dono falhou", r.detalhe);
+      let aviso = avisoDonoArquitetoVisualizador(row.name ?? null, phoneRaw, summary, link);
+      if (!r.ok) aviso += "\n\n⚠️ A imagem NÃO chegou ao cliente pelo WhatsApp (o SM Click falhou). Chame você.";
+      const a = await enviarAoDono(aviso, "visualizador-arquiteto");
+      if (!a.ok) console.error("[save-render] aviso ao dono falhou", a.detalhe);
     }
     // No second "Descubra o Painel…" message any more (owner, 2026-11-06): the client answers what they
     // thought, and Ste asks whether they already know the panels before explaining.
