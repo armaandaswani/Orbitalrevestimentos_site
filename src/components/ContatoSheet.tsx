@@ -17,12 +17,12 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  *
  * Uma pergunta por tela, com barra de progresso: responder vira tocar numa
  * opção, sem a cara de questionário. Dois fluxos, o mesmo formulário:
- *   A. veio de um produto → o revestimento já vem escolhido;
- *   B. veio de qualquer outro lugar → a primeira tela é o catálogo visual
- *      (fotos grandes, ampliar, projetos com aquele modelo).
- * Depois: já conhece o Painel Flexível em Fibra de Bambu? (se não, 3 pontos
- * rápidos) → perfil (proprietário: tem arquiteto?) → o que valoriza → quando →
- * medidas → cidade → enviar. Medidas e nome são opcionais. O WhatsApp do
+ *   A. veio de um produto → o revestimento vai junto na mensagem;
+ *   B. veio de qualquer outro lugar → sem modelo (o consultor ajuda a escolher).
+ * Dono, 15/12/2026: a primeira tela é "já conhece o Painel Flexível em Fibra
+ * de Bambu?" (se não, 3 pontos rápidos) → perfil (proprietário: tem
+ * arquiteto?) → o que valoriza → quando → cidade → enviar. Escolher o modelo e
+ * as medidas saíram (barreira para quem chega do anúncio). Nome é opcional. O WhatsApp do
  * cliente não é pedido: a conversa já traz o número.
  *
  * Arquiteto (dono, 09/12/2026): depois de "Sou arquiteto" vem "Tem um projeto
@@ -33,9 +33,9 @@ import { lerCupom } from "@/lib/cupom-indicacao";
  * quando prefere a visita (tudo opcional, começa em "No meu escritório") e o
  * resumo com o nome já preenchido.
  *
- * Instagram (dono, 14/12/2026): o link /ig abre com a origem marcada. A
- * primeira tela pergunta "Você já escolheu um modelo?"; só quem diz "Sim" vê
- * o catálogo, e a mensagem leva "Cheguei pelo: Instagram".
+ * Instagram (dono, 14/12/2026): o link /ig abre com a origem marcada e a
+ * mensagem leva "Cheguei pelo: Instagram". O "Você já escolheu um modelo?"
+ * saiu em 15/12 com o resto da escolha do modelo.
  *
  * Layout: no celular, tela cheia (100dvh, a área visível, com o branco
  * seguindo por baixo das barras do navegador até 100lvh, para a página de
@@ -301,20 +301,17 @@ export default function ContatoSheet() {
       doEmail
         ? [...(fixo ? [] : (["modelo"] as Passo[])), "projeto", "visita", "fim"]
         : [
-            // Instagram: "Já escolheu um modelo?" e o catálogo só para quem disse sim.
-            ...(fixo
-              ? []
-              : r.origem === ORIGEM_INSTAGRAM
-                ? (["temModelo", ...(r.temModelo === "sim" ? ["modelo"] : [])] as Passo[])
-                : (["modelo"] as Passo[])),
+            // Dono, 15/12/2026: a primeira pergunta é se já conhece o PFB; o
+            // modelo e as medidas saíram (barreira para quem chega do anúncio).
+            // Quem veio de um produto continua com ele na mensagem.
             "conhece",
             ...(r.conhece === "nao" ? (["explica"] as Passo[]) : []),
             "perfil",
             ...(r.perfil === "proprietario" ? (["acompanha"] as Passo[]) : []),
-            ...(r.perfil === "arquiteto" ? (["projeto"] as Passo[]) : (["valoriza", "prazo", "medidas"] as Passo[])),
+            ...(r.perfil === "arquiteto" ? (["projeto"] as Passo[]) : (["valoriza", "prazo"] as Passo[])),
             "cidade", "fim",
           ],
-    [doEmail, fixo, r.conhece, r.perfil, r.origem, r.temModelo],
+    [doEmail, fixo, r.conhece, r.perfil],
   );
   const passo = passos[Math.min(i, passos.length - 1)];
 
@@ -612,7 +609,7 @@ export default function ContatoSheet() {
   };
 
   const resumoTodo: { rotulo: string; valor: string; passo: Passo }[] = [
-    ...(produtosVistos.length || !fixo
+    ...(produtosVistos.length || (doEmail && !fixo)
       ? [{ rotulo: produtosVistos.length > 1 ? "Revestimentos" : "Revestimento", valor: produtosVistos.length ? produtosVistos.map((p) => (p.name && p.code ? `${p.name} (${p.code})` : p.name || p.code || "")).join("\n") : doEmail ? "Quero ver o mostruário" : "Vou escolher com o consultor", passo: (passos.includes("temModelo") ? "temModelo" : "modelo") as Passo }]
       : []),
     { rotulo: "Já conhecia o PFB", valor: r.conhece === "sim" ? "Sim" : r.conhece === "nao" ? "Ainda não" : "", passo: "conhece" },
