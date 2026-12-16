@@ -33,6 +33,18 @@ export interface ApresentacaoModelo {
   nomeTextura?: string;
   /** O modelo como chega ao pré-contato. */
   contato?: ProdutoContato;
+  /**
+   * Botão principal no lugar do "Falar com um consultor" (TechStone, 16/12/2026:
+   * ainda não está à venda, então o botão é "Tenho interesse" e abre a lista de
+   * espera). Sem isto, o consultor pelo pré-contato.
+   */
+  acao?: { rotulo: string; fazer: () => void };
+  /** Link do modelo no 3D Warehouse; sem isto, o do PFB Prime pelo código. */
+  sketchup?: string | null;
+  /** false esconde o QR Code (modelo fora do banco: a rota do QR daria 404). */
+  qr?: boolean;
+  /** Frase abaixo dos atributos; sem isto, "Valores e condições com o nosso consultor." */
+  nota?: string;
 }
 
 const FICHA = [
@@ -280,7 +292,9 @@ export default function ModeloAberto({
   // Baixada por fetch (BaixarTextura) para funcionar fora do domínio, onde o
   // atributo `download` é ignorado.
   const texturaUrl = modelo.render_texture_path?.trim() || atual || modelo.image_path;
-  const sketchup = sketchupPrime(modelo.code);
+  const sketchup = apresentacao && "sketchup" in apresentacao ? apresentacao.sketchup : sketchupPrime(modelo.code);
+  const comQr = apresentacao?.qr !== false;
+  const acao = apresentacao?.acao;
   const texturaNome = apresentacao?.nomeTextura ?? `Orbital_${modelo.code}_${modelo.name}_textura`;
   const ficha = apresentacao?.ficha ?? FICHA;
   const atributos = apresentacao?.atributos ?? ATRIBUTOS;
@@ -428,7 +442,13 @@ export default function ModeloAberto({
             </h2>
             {/* SEM PREÇO no site público (decisão do dono, out/2026): o cliente fala
                 com o consultor pelo WhatsApp já dizendo qual revestimento quer. */}
-            <ContatoCta
+{acao ? (
+              <button type="button" onClick={acao.fazer} data-teste="acao-modelo"
+                className="ds-botao ds-botao-claro min-h-12 px-5 gap-2 grow sm:grow-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                {acao.rotulo}
+              </button>
+            ) : (
+                        <ContatoCta
               origem="catalogo-modelo"
               produtos={[contato]}
               className="ds-botao ds-botao-claro min-h-12 px-5 gap-2 grow sm:grow-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -438,6 +458,7 @@ export default function ModeloAberto({
               </svg>
               Falar com um consultor
             </ContatoCta>
+            )}
             <button ref={detalhesRef} type="button" onClick={abrirDetalhes}
               aria-expanded={detalhes} aria-controls="modelo-detalhes"
               className="ds-botao ds-botao-linha min-h-12 px-5 grow sm:grow-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -465,7 +486,13 @@ export default function ModeloAberto({
                     <path d="M18 15l-6-6-6 6" />
                   </svg>
                 </button>
-                <ContatoCta
+{acao ? (
+                  <button type="button" onClick={acao.fazer}
+                    className="ds-botao ds-botao-claro flex-none min-h-11 !px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                    {acao.rotulo}
+                  </button>
+                ) : (
+                                <ContatoCta
                   origem="catalogo-modelo"
                   produtos={[contato]}
                   className="ds-botao ds-botao-claro flex-none min-h-11 w-11 !px-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
@@ -475,6 +502,7 @@ export default function ModeloAberto({
                   </svg>
                   <span className="sr-only">Falar com um consultor</span>
                 </ContatoCta>
+                )}
                 <button type="button" onClick={abrirDetalhes}
                   aria-expanded={detalhes} aria-controls="modelo-detalhes"
                   className="ds-botao ds-botao-linha flex-none min-h-11 !px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
@@ -566,7 +594,7 @@ export default function ModeloAberto({
             ))}
           </dl>
 
-          <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
+          {atributos.length > 0 && <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
             {atributos.map(({ texto, icone }) => (
               <li key={texto} className="flex items-start gap-2 text-legenda text-[#0B1F45]">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden className="mt-0.5 flex-none">
@@ -575,9 +603,9 @@ export default function ModeloAberto({
                 <span>{texto}</span>
               </li>
             ))}
-          </ul>
+          </ul>}
 
-          <p className="mt-5 text-legenda text-[#43474e]">Valores e condições com o nosso consultor.</p>
+          <p className="mt-5 text-legenda text-[#43474e]">{apresentacao?.nota ?? "Valores e condições com o nosso consultor."}</p>
 
           <BaixarTextura url={texturaUrl} nome={texturaNome} camada="z-[110]"
             className="ds-botao ds-botao-vazado mt-5 w-full min-h-12 gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F45]">
@@ -598,7 +626,7 @@ export default function ModeloAberto({
           )}
 
           <div className="mt-2 flex items-center justify-center gap-2">
-            <button type="button" onClick={() => setMostrarQr((v) => !v)} aria-expanded={mostrarQr}
+            {comQr && <><button type="button" onClick={() => setMostrarQr((v) => !v)} aria-expanded={mostrarQr}
               className="min-h-11 inline-flex items-center gap-1.5 px-2 text-legenda text-[#43474e] hover:text-[#0B1F45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F45]">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
                 <rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" />
@@ -606,7 +634,7 @@ export default function ModeloAberto({
               </svg>
               {mostrarQr ? "Ocultar QR Code" : "Ver QR Code"}
             </button>
-            <span aria-hidden className="text-[#d5d3cd]">|</span>
+            <span aria-hidden className="text-[#d5d3cd]">|</span></>}
             <button type="button" onClick={compartilhar}
               className="min-h-11 inline-flex items-center gap-1.5 px-2 text-legenda text-[#43474e] hover:text-[#0B1F45] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B1F45]">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
@@ -616,7 +644,7 @@ export default function ModeloAberto({
             </button>
           </div>
 
-          {mostrarQr && (
+          {comQr && mostrarQr && (
             <div data-teste="qr-modelo" className="mt-3 flex flex-col items-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img

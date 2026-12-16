@@ -1,15 +1,22 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import ListaEsperaSheet from "@/components/ListaEsperaSheet";
 import BaixarTextura from "@/components/textura/BaixarTextura";
+import ModeloTechStone from "@/components/techstone/ModeloTechStone";
 import { ROTULO_SKETCHUP, sketchupTechStone } from "@/lib/sketchup-3d";
 import {
   CATALOGO_ESPERA, DO_TAMANHO, ESPESSURA_MM, FORMATOS, MODELOS_TECHSTONE, USO_TAMANHO,
-  catalogoTechStone, texturaDownload, texturaMiniatura, type FormatoTechStone,
+  catalogoTechStone, texturaDownload, texturaMiniatura, type FormatoTechStone, type ModeloTechStone as Modelo,
 } from "@/lib/techstone";
+
+/** URL do catálogo com o filtro e, se aberto, o modelo (?modelo=slug). */
+function urlCatalogo(filtro: FiltroCatalogo, slug?: string | null): string {
+  const base = catalogoTechStone(filtro === "todos" ? undefined : filtro);
+  return slug ? `${base}${base.includes("?") ? "&" : "?"}modelo=${slug}` : base;
+}
 
 export type FiltroCatalogo = "todos" | FormatoTechStone;
 
@@ -24,10 +31,14 @@ const ABAS: { value: FiltroCatalogo; rotulo: string; detalhe: string }[] = [
  * uma função a cada visita. Precisa de <Suspense> em volta (useSearchParams).
  */
 export function CatalogoDaUrl() {
-  const pedido = useSearchParams().get("tamanho");
-  const inicial: FiltroCatalogo = FORMATOS.find((f) => f.value === pedido)?.value ?? "todos";
+  const params = useSearchParams();
+  const pedido = params.get("tamanho");
+  const modelo = MODELOS_TECHSTONE.find((m) => m.slug === params.get("modelo")) ?? null;
+  let inicial: FiltroCatalogo = FORMATOS.find((f) => f.value === pedido)?.value ?? "todos";
+  // Link de um modelo de outro tamanho: o filtro abre em Todos para ele aparecer.
+  if (modelo && inicial !== "todos" && modelo.formato !== inicial) inicial = "todos";
   // key: chegar por outro ?tamanho= volta a montar com o filtro novo.
-  return <CatalogoTechStone key={inicial} inicial={inicial} />;
+  return <CatalogoTechStone key={inicial} inicial={inicial} modeloInicial={modelo?.slug ?? null} />;
 }
 
 /**
@@ -35,11 +46,36 @@ export function CatalogoDaUrl() {
  * (?tamanho= na URL, para as ideias abrirem já num deles), a textura para
  * baixar e o "Tenho interesse", que abre a lista de espera com o modelo marcado.
  */
-export default function CatalogoTechStone({ inicial }: { inicial: FiltroCatalogo }) {
+export default function CatalogoTechStone({ inicial, modeloInicial = null }: { inicial: FiltroCatalogo; modeloInicial?: string | null }) {
   const [filtro, setFiltro] = useState<FiltroCatalogo>(inicial);
   const escolher = useCallback((f: FiltroCatalogo) => {
     setFiltro(f);
     window.history.replaceState(window.history.state, "", catalogoTechStone(f === "todos" ? undefined : f));
+  }, []);
+
+  // Modelo aberto (dono, 16/12/2026: tocar no cartão abre o modelo, como no
+  // Prime). Abrir e fechar vão para a URL (?modelo=), para o link compartilhado
+  // abrir no modelo e o "voltar" do navegador fechar o modelo.
+  const [aberto, setAberto] = useState<string | null>(modeloInicial);
+  const abrir = useCallback((slug: string) => {
+    setAberto(slug);
+    window.history.pushState({ modelo: slug }, "", urlCatalogo(filtro, slug));
+  }, [filtro]);
+  const trocar = useCallback((slug: string) => {
+    setAberto(slug);
+    window.history.replaceState({ modelo: slug }, "", urlCatalogo(filtro, slug));
+  }, [filtro]);
+  const fechar = useCallback(() => {
+    setAberto(null);
+    window.history.pushState({ modelo: null }, "", urlCatalogo(filtro));
+  }, [filtro]);
+  useEffect(() => {
+    const onPop = () => {
+      const slug = new URLSearchParams(window.location.search).get("modelo");
+      setAberto(MODELOS_TECHSTONE.some((m) => m.slug === slug) ? slug : null);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const [espera, setEspera] = useState<{ aberto: boolean; modelos: string[] }>({ aberto: false, modelos: [] });
@@ -47,6 +83,9 @@ export default function CatalogoTechStone({ inicial }: { inicial: FiltroCatalogo
   const fecharEspera = useCallback(() => setEspera((e) => ({ ...e, aberto: false })), []);
 
   const lista = filtro === "todos" ? MODELOS_TECHSTONE : DO_TAMANHO[filtro];
+  const kAberto = aberto ? lista.findIndex((m) => m.slug === aberto) : -1;
+  // "Tenho interesse" no modelo aberto: fecha o modelo e abre a lista de espera com ele marcado.
+  const interesse = useCallback((m: Modelo) => { fechar(); abrirEspera([m.nome]); }, [fechar, abrirEspera]);
 
   return (
     <div className="bg-[#EFEBE4] min-h-[100svh] pt-28 sm:pt-32 pb-20">
@@ -95,12 +134,16 @@ export default function CatalogoTechStone({ inicial }: { inicial: FiltroCatalogo
           <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 sm:gap-x-4">
             {lista.map((m, i) => (
               <li key={m.slug} className="min-w-0 row-span-4 grid grid-rows-subgrid gap-y-0">
-                <span className="relative block aspect-[1/2] overflow-hidden bg-[#D9D1C4] select-none [-webkit-touch-callout:none]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={texturaMiniatura(m)} alt={`Textura TechStone ${m.nome}`} loading={i < 6 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async"
-                    className="absolute inset-0 w-full h-full object-cover" />
-                </span>
-                <h2 className="mt-3 font-serif text-[1.0625rem] leading-snug text-[#22201C]">{m.nome}</h2>
+                {/* Foto e nome são um botão só: tocar abre o modelo (padrão de todo catálogo do site). */}
+                <button type="button" onClick={() => abrir(m.slug)} aria-haspopup="dialog" aria-label={`${m.nome}: ver os detalhes`} data-teste="cartao-modelo"
+                  className="row-span-2 grid grid-rows-subgrid text-left cursor-pointer group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#22201C]">
+                  <span className="relative block aspect-[1/2] overflow-hidden bg-[#D9D1C4] select-none [-webkit-touch-callout:none]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={texturaMiniatura(m)} alt="" loading={i < 6 ? "eager" : "lazy"} fetchPriority={i === 0 ? "high" : undefined} decoding="async"
+                      className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] motion-reduce:transition-none" />
+                  </span>
+                  <h2 className="mt-3 font-serif text-[1.0625rem] leading-snug text-[#22201C]">{m.nome}</h2>
+                </button>
                 <p className="mt-0.5 text-legenda text-[#6B6158] tabular-nums">
                   {FORMATOS.find((f) => f.value === m.formato)!.rotulo}, {m.aparencia === "pedra" ? "pedra" : "madeira"}
                 </p>
@@ -126,6 +169,10 @@ export default function CatalogoTechStone({ inicial }: { inicial: FiltroCatalogo
           <p className="mt-10 text-sobre text-[#8C7B63]">A cor real pode variar um pouco em relação à tela.</p>
         </div>
       </div>
+
+      {kAberto >= 0 && (
+        <ModeloTechStone lista={lista} k={kAberto} trocar={(k) => trocar(lista[k].slug)} fechar={fechar} interesse={interesse} />
+      )}
 
       <ListaEsperaSheet
         aberto={espera.aberto}
