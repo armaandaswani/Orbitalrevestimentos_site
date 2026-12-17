@@ -109,7 +109,7 @@ const OBRAS_RESERVA: Projeto[] = [
   { src: "/images/catalogue/lavabo-real.jpeg", t: "Lavabo", c: "ORB-006" },
   { src: "/images/projetos/escritorio-depois.jpeg", t: "Escritório", c: "ORB-014" },
   { src: "/images/projetos/restaurante-depois.jpeg", t: "Restaurante", c: "ORB-003" },
-  { src: "/images/projetos/hall-depois.png", t: "Hall de entrada", c: "ORB-002" },
+  { src: "/images/projetos/escada-luminarias-pfb-2026-10.jpg", t: "Escadaria", c: "ORB-002" },
   { src: "/images/projetos/nautico1-depois.png", t: "Embarcação", c: "ORB-002" },
   { src: "/images/projetos/cozinha-depois.png", t: "Cozinha", c: "ORB-012" },
 ].map((x, i) => ({ id: `reserva-${i}`, slug: "", title: x.t, product_code: x.c, categories: [], image_after: x.src }));

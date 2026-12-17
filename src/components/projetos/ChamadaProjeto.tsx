@@ -9,7 +9,7 @@ import Revelar from "./Revelar";
  */
 const FOTOS = [
   { src: "/images/projetos/lavabo1-depois.png", alt: "Lavabo revestido com PFB" },
-  { src: "/images/projetos/hall-depois.png", alt: "Hall revestido com PFB" },
+  { src: "/images/projetos/escada-luminarias-pfb-2026-10.jpg", alt: "Escadaria revestida com PFB" },
   { src: "/images/projetos/escritorio-depois.jpeg", alt: "Escritório revestido com PFB" },
 ];
 
