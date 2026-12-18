@@ -38,9 +38,10 @@ const PESSOAS: Pessoa[] = [
     rotulo: "Cliente",
     frase: "O cliente tem acesso ao novo.",
     texto: "Materiais que ainda não chegavam à região, com estoque aqui em Manaus.",
-    // Retrato 3:4 numa caixa 4:3 no celular: o recorte desce um pouco para o
-    // roda-pia e a pia ficarem à vista (no computador a caixa é quase do formato da foto).
-    imagem: { src: "/images/projetos/cozinha-roda-pia-orb003.webp", alt: "Cozinha residencial com roda-pia em Painel Flexível em Fibra de Bambu, em obra entregue em Manaus", posicao: "50% 62%" },
+    // Retrato 3:4 numa caixa 4:3 no celular: o recorte fica um pouco acima do meio para os
+    // pendentes e a parede de madeira ficarem à vista (no computador a caixa é quase do formato da foto).
+    // A cozinha saiu em 17/12/2026 (dono: "trocar pelo lavabo").
+    imagem: { src: "/images/projetos/lavabo1-depois.png", alt: "Lavabo com paredes em Painel Flexível em Fibra de Bambu com acabamento de madeira, em obra entregue em Manaus", posicao: "50% 40%" },
   },
 ];
 

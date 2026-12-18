@@ -111,7 +111,7 @@ const OBRAS_RESERVA: Projeto[] = [
   { src: "/images/projetos/restaurante-depois.jpeg", t: "Restaurante", c: "ORB-003" },
   { src: "/images/projetos/escada-luminarias-pfb-2026-10.jpg", t: "Escadaria", c: "ORB-002" },
   { src: "/images/projetos/nautico1-depois.png", t: "Embarcação", c: "ORB-002" },
-  { src: "/images/projetos/cozinha-depois.png", t: "Cozinha", c: "ORB-012" },
+  { src: "/images/projetos/lavabo1-depois.png", t: "Lavabo em madeira", c: "ORB-004" },
 ].map((x, i) => ({ id: `reserva-${i}`, slug: "", title: x.t, product_code: x.c, categories: [], image_after: x.src }));
 
 const PROFISSIONAIS = [
