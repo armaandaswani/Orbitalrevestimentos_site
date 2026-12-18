@@ -1086,6 +1086,8 @@ export default function AdminPage() {
     }
   }, [tab, authed, fetchClients, fetchUses, fetchPedidos]);
 
+  // Comissões precisa dos pedidos para ligar cada linha ao pedido de origem.
+  useEffect(() => { if (tab === "commissions" && authed) fetchPedidos(); }, [tab, authed, fetchPedidos]);
   useEffect(() => { if ((tab === "produtos" || tab === "simulador" || tab === "projetos") && authed) fetchDbProducts(); }, [tab, authed, fetchDbProducts]);
   useEffect(() => { if (tab === "projetos" && authed) fetchProjects(); }, [tab, authed, fetchProjects]);
   useEffect(() => { if (tab === "projetos" && authed) fetchProjCats(); }, [tab, authed]);
@@ -2654,18 +2656,6 @@ export default function AdminPage() {
     }
   }
 
-  async function markCommissionPaid(useId: string, type: "partner" | "rep") {
-    const field = type === "partner" ? "partner_commission_paid_at" : "rep_commission_paid_at";
-    const value = new Date().toISOString();
-    const res = await fetch(`/api/coupons/use/${useId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [field]: value }),
-    });
-    if (res.ok) {
-      setUses((prev) => prev.map((u) => u.id === useId ? { ...u, [field]: value } : u));
-    }
-  }
 
   const pendingPartners = partners.filter((p) => p.status === "pending");
 
@@ -2912,9 +2902,16 @@ export default function AdminPage() {
     repCancelledAt: string | null;
     repCancelReason: string | null;
     repReceivedAt: string | null;
+    /** Pedido de onde a comissão saiu (o da linha, ou o pedido ligado ao cupom). */
+    pedidoId: string | null;
+    /** Valor do material com desconto (cupom) ou total do pedido. */
+    materialValue: number | null;
   }
 
   const commissionRows = useMemo<CommissionRow[]>(() => {
+    // Pedido ligado a cada uso de cupom (pelo pedido ou pelo source_pedido_id do cupom).
+    const pedidoDoCupom = new Map<string, string>();
+    for (const p of pedidos) if (p.coupon_use_id) pedidoDoCupom.set(p.coupon_use_id, p.id);
     // Baixa do pedido = baixa do uso de cupom vinculado a ele.
     const receivedOf = (useId: string | null, who: "partner" | "rep") => {
       const u = useId ? (uses.find((x) => x.id === useId) as { partner_commission_received_at?: string | null; rep_commission_received_at?: string | null } | undefined) : undefined;
@@ -2944,9 +2941,16 @@ export default function AdminPage() {
         repCancelReason: (u as { rep_commission_cancel_reason?: string | null }).rep_commission_cancel_reason ?? null,
         partnerReceivedAt: (u as { partner_commission_received_at?: string | null }).partner_commission_received_at ?? null,
         repReceivedAt: (u as { rep_commission_received_at?: string | null }).rep_commission_received_at ?? null,
+        pedidoId: pedidoDoCupom.get(u.id) ?? u.source_pedido_id ?? null,
+        materialValue: u.material_discounted ?? u.material_total ?? null,
       }));
 
+    // O pedido que nasceu de um cupom já concluído é a MESMA comissão (mesmos valores; o pago
+    // fica no cupom). Sem este filtro, abrir Orçamentos antes de Comissões duplicava a venda
+    // e o "A pagar" (Hospital Samel aparecia duas vezes, 18/12/2026).
+    const cuponsNaLista = new Set(fromCoupons.map((r) => r.id));
     const fromPedidos: CommissionRow[] = pedidos
+      .filter((p) => !(p.coupon_use_id && cuponsNaLista.has(p.coupon_use_id)))
       .filter((p) => p.status === "entregue" && (p.partner_commission_amount || p.sales_rep_commission_amount))
       .map((p) => ({
         id: p.id,
@@ -2967,6 +2971,8 @@ export default function AdminPage() {
         repCancelReason: (p as { sales_rep_commission_cancel_reason?: string | null }).sales_rep_commission_cancel_reason ?? null,
         partnerReceivedAt: receivedOf(p.coupon_use_id ?? null, "partner"),
         repReceivedAt: receivedOf(p.coupon_use_id ?? null, "rep"),
+        pedidoId: p.id,
+        materialValue: p.total ?? null,
       }));
 
     return [...fromCoupons, ...fromPedidos].sort(
@@ -2974,15 +2980,31 @@ export default function AdminPage() {
     );
   }, [uses, pedidos, partners, salesReps]);
 
-  async function markPedidoCommissionPaid(pedidoId: string, type: "partner" | "rep") {
-    const field = type === "partner" ? "partner_commission_paid_at" : "sales_rep_commission_paid_at";
-    const value = new Date().toISOString();
-    const res = await fetch(`/api/admin/pedidos/${pedidoId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ [field]: value }),
-    });
-    if (res.ok) setPedidos((prev) => prev.map((p) => (p.id === pedidoId ? { ...p, [field]: value } : p)));
+
+  // Marcar pago e desfazer, sempre com confirmação: um clique sem querer marcava pago
+  // e não havia volta (dono, 18/12/2026). Desfazer devolve a comissão para A pagar.
+  const [comissaoAberta, setComissaoAberta] = useState<CommissionRow | null>(null);
+  async function alternarPago(r: CommissionRow, who: "partner" | "rep") {
+    const pago = who === "partner" ? r.partnerPaidAt : r.repPaidAt;
+    const valor = who === "partner" ? r.partnerAmount : r.repAmount;
+    const nome = who === "partner" ? r.partnerName : r.repName;
+    const quem = who === "partner" ? "do parceiro" : "do representante";
+    const venda = [r.couponCode, r.clientName].filter(Boolean).join(" · ");
+    const recebido = who === "partner" ? r.partnerReceivedAt : r.repReceivedAt;
+    const pergunta = pago
+      ? `Voltar a comissão ${quem} ${nome} (${fmt(valor)}) para A PAGAR?\n${venda}${recebido ? "\n\nAtenção: ele já confirmou o recebimento no portal." : ""}`
+      : `Marcar como PAGA a comissão ${quem} ${nome} (${fmt(valor)})?\n${venda}`;
+    if (!confirm(pergunta)) return;
+    const value = pago ? null : new Date().toISOString();
+    const field = r.source === "coupon"
+      ? (who === "partner" ? "partner_commission_paid_at" : "rep_commission_paid_at")
+      : (who === "partner" ? "partner_commission_paid_at" : "sales_rep_commission_paid_at");
+    const url = r.source === "coupon" ? `/api/coupons/use/${r.id}` : `/api/admin/pedidos/${r.id}`;
+    const res = await fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [field]: value }) }).catch(() => null);
+    if (!res || !res.ok) { alert("Não foi possível salvar. Tente de novo."); return; }
+    if (r.source === "coupon") setUses((prev) => prev.map((u) => (u.id === r.id ? { ...u, [field]: value } : u)));
+    else setPedidos((prev) => prev.map((p) => (p.id === r.id ? { ...p, [field]: value } : p)));
+    setComissaoAberta((c) => (c && c.id === r.id ? { ...c, [who === "partner" ? "partnerPaidAt" : "repPaidAt"]: value } : c));
   }
 
   function openCancelCommission(r: CommissionRow) {
@@ -5748,7 +5770,7 @@ export default function AdminPage() {
                         {displayRows.length === 0 ? (
                           <tr><td colSpan={9} className="px-5 py-8 text-center text-[#74777f]">Nenhuma comissão encontrada.</td></tr>
                         ) : displayRows.map(r => (
-                          <tr key={`${r.source}:${r.id}`} className="border-b border-[#f0f0f0] hover:bg-[#F6F5F2]">
+                          <tr key={`${r.source}:${r.id}`} onClick={() => setComissaoAberta(r)} title="Ver a venda desta comissão" className="border-b border-[#f0f0f0] hover:bg-[#F6F5F2] cursor-pointer">
                             <td className="px-4 py-3 text-xs text-[#43474e] whitespace-nowrap">{new Date(r.created_at).toLocaleDateString("pt-BR")}</td>
                             <td className="px-4 py-3">
                               {r.source === "pedido" ? (
@@ -5756,7 +5778,7 @@ export default function AdminPage() {
                               ) : (
                                 <span className="bg-[#eef2f8] text-[#0B1F45] px-2 py-0.5 text-xs font-bold tracking-wider">{r.couponCode}</span>
                               )}
-                              {r.source === "pedido" && r.clientName && <p className="text-[10px] text-[#74777f] mt-0.5">{r.clientName}</p>}
+                              {r.clientName && <p className="text-[11px] text-[#43474e] mt-1 max-w-[180px] truncate">{r.clientName}</p>}
                             </td>
                             <td className="px-4 py-3 text-xs text-[#74777f]">{r.repName}</td>
                             <td className="px-4 py-3 text-xs text-[#43474e]">{r.productName || "—"}</td>
@@ -5767,12 +5789,14 @@ export default function AdminPage() {
                                   Cancelada {new Date(r.partnerCancelledAt).toLocaleDateString("pt-BR")}
                                 </span>
                               ) : r.partnerPaidAt ? (
-                                <span className="inline-block bg-green-100 text-green-800 px-2 py-0.5 text-[10px] font-bold tracking-wide">
+                                <button onClick={(e) => { e.stopPropagation(); void alternarPago(r, "partner"); }} title="Clique para voltar a A pagar"
+                                  className="group inline-block text-left bg-green-100 text-green-800 px-2 py-0.5 text-[10px] font-bold tracking-wide hover:bg-green-200 transition-colors cursor-pointer">
                                   ✓ Pago {new Date(r.partnerPaidAt).toLocaleDateString("pt-BR")}
                                   {r.partnerReceivedAt && <span className="block font-normal">recebimento confirmado</span>}
-                                </span>
+                                  <span className="block font-normal underline opacity-70 group-hover:opacity-100">desfazer</span>
+                                </button>
                               ) : r.partnerAmount ? (
-                                <button onClick={() => r.source === "coupon" ? markCommissionPaid(r.id, "partner") : markPedidoCommissionPaid(r.id, "partner")}
+                                <button onClick={(e) => { e.stopPropagation(); void alternarPago(r, "partner"); }}
                                   className="inline-block bg-yellow-100 text-yellow-800 px-2 py-0.5 text-[10px] font-bold tracking-wide hover:bg-yellow-200 transition-colors cursor-pointer">
                                   A pagar — Marcar pago
                                 </button>
@@ -5786,23 +5810,25 @@ export default function AdminPage() {
                                   Cancelada {new Date(r.repCancelledAt).toLocaleDateString("pt-BR")}
                                 </span>
                               ) : r.repPaidAt ? (
-                                <span className="inline-block bg-green-100 text-green-800 px-2 py-0.5 text-[10px] font-bold tracking-wide">
+                                <button onClick={(e) => { e.stopPropagation(); void alternarPago(r, "rep"); }} title="Clique para voltar a A pagar"
+                                  className="group inline-block text-left bg-green-100 text-green-800 px-2 py-0.5 text-[10px] font-bold tracking-wide hover:bg-green-200 transition-colors cursor-pointer">
                                   ✓ Pago {new Date(r.repPaidAt).toLocaleDateString("pt-BR")}
                                   {r.repReceivedAt && <span className="block font-normal">recebimento confirmado</span>}
-                                </span>
+                                  <span className="block font-normal underline opacity-70 group-hover:opacity-100">desfazer</span>
+                                </button>
                               ) : (
-                                <button onClick={() => r.source === "coupon" ? markCommissionPaid(r.id, "rep") : markPedidoCommissionPaid(r.id, "rep")}
+                                <button onClick={(e) => { e.stopPropagation(); void alternarPago(r, "rep"); }}
                                   className="inline-block bg-yellow-100 text-yellow-800 px-2 py-0.5 text-[10px] font-bold tracking-wide hover:bg-yellow-200 transition-colors cursor-pointer">
                                   A pagar — Marcar pago
                                 </button>
                               )}
                             </td>
-                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <td className="px-4 py-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                               {((!!r.partnerAmount && !r.partnerPaidAt && !r.partnerCancelledAt) || (!!r.repAmount && !r.repPaidAt && !r.repCancelledAt)) && (
                                 <button onClick={() => openCancelCommission(r)} className="text-[10px] text-[#cc0000] font-bold hover:underline mr-3">Cancelar comissão</button>
                               )}
-                              {r.source === "pedido" && (
-                                <button onClick={() => { navigateAdmin("pedidos", r.id); }} className="text-[10px] text-[#1F7A44] font-bold hover:underline">Ver pedido →</button>
+                              {r.pedidoId && (
+                                <button onClick={() => { navigateAdmin("pedidos", r.pedidoId!); }} className="text-[10px] text-[#1F7A44] font-bold hover:underline">Ver pedido →</button>
                               )}
                             </td>
                           </tr>
@@ -5815,7 +5841,7 @@ export default function AdminPage() {
                     {displayRows.length === 0 ? (
                       <div className="bg-white border border-[#e2e2e2] px-4 py-6 text-center text-[#74777f] text-sm">Nenhuma comissão encontrada.</div>
                     ) : displayRows.map(r => (
-                      <div key={`${r.source}:${r.id}`} className="bg-white border border-[#e2e2e2] p-4">
+                      <div key={`${r.source}:${r.id}`} onClick={() => setComissaoAberta(r)} className="bg-white border border-[#e2e2e2] p-4 cursor-pointer active:bg-[#F6F5F2]">
                         <div className="flex items-start justify-between gap-2 mb-2.5">
                           <div className="min-w-0">
                             {r.source === "pedido" ? (
@@ -5832,24 +5858,24 @@ export default function AdminPage() {
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs text-[#74777f]">Parceiro: <b className="text-[#0B1F45]">{r.partnerAmount ? fmt(r.partnerAmount) : "—"}</b></span>
                             {r.partnerPaidAt ? (
-                              <span className="inline-block bg-green-100 text-green-800 px-2 py-0.5 text-[10px] font-bold tracking-wide">✓ Pago {new Date(r.partnerPaidAt).toLocaleDateString("pt-BR")}{r.partnerReceivedAt ? " · confirmado" : ""}</span>
+                              <button onClick={(e) => { e.stopPropagation(); void alternarPago(r, "partner"); }} className="inline-block bg-green-100 text-green-800 px-2 py-0.5 text-[10px] font-bold tracking-wide">✓ Pago {new Date(r.partnerPaidAt).toLocaleDateString("pt-BR")}{r.partnerReceivedAt ? " · confirmado" : ""} · <span className="underline font-normal">desfazer</span></button>
                             ) : r.partnerAmount ? (
-                              <button onClick={() => r.source === "coupon" ? markCommissionPaid(r.id, "partner") : markPedidoCommissionPaid(r.id, "partner")} className="inline-block bg-yellow-100 text-yellow-800 px-2 py-0.5 text-[10px] font-bold tracking-wide hover:bg-yellow-200 transition-colors">Marcar pago</button>
+                              <button onClick={(e) => { e.stopPropagation(); void alternarPago(r, "partner"); }} className="inline-block bg-yellow-100 text-yellow-800 px-2 py-0.5 text-[10px] font-bold tracking-wide hover:bg-yellow-200 transition-colors">Marcar pago</button>
                             ) : <span className="text-[#ccc] text-xs">—</span>}
                           </div>
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs text-[#74777f]">Rep.: <b className="text-[#2347A0]">{r.repAmount ? fmt(r.repAmount) : "—"}</b></span>
                             {!r.repAmount ? <span className="text-[#ccc] text-xs">—</span> :
                               r.repPaidAt ? (
-                                <span className="inline-block bg-green-100 text-green-800 px-2 py-0.5 text-[10px] font-bold tracking-wide">✓ Pago {new Date(r.repPaidAt).toLocaleDateString("pt-BR")}{r.repReceivedAt ? " · confirmado" : ""}</span>
+                                <button onClick={(e) => { e.stopPropagation(); void alternarPago(r, "rep"); }} className="inline-block bg-green-100 text-green-800 px-2 py-0.5 text-[10px] font-bold tracking-wide">✓ Pago {new Date(r.repPaidAt).toLocaleDateString("pt-BR")}{r.repReceivedAt ? " · confirmado" : ""} · <span className="underline font-normal">desfazer</span></button>
                               ) : (
-                                <button onClick={() => r.source === "coupon" ? markCommissionPaid(r.id, "rep") : markPedidoCommissionPaid(r.id, "rep")} className="inline-block bg-yellow-100 text-yellow-800 px-2 py-0.5 text-[10px] font-bold tracking-wide hover:bg-yellow-200 transition-colors">Marcar pago</button>
+                                <button onClick={(e) => { e.stopPropagation(); void alternarPago(r, "rep"); }} className="inline-block bg-yellow-100 text-yellow-800 px-2 py-0.5 text-[10px] font-bold tracking-wide hover:bg-yellow-200 transition-colors">Marcar pago</button>
                               )}
                           </div>
                         </div>
-                        {r.source === "pedido" && (
+                        {r.pedidoId && (
                           <div className="flex justify-end pt-2.5 mt-2.5 border-t border-[#f0f0f0]">
-                            <button onClick={() => { navigateAdmin("pedidos", r.id); }} className="text-[10px] text-[#1F7A44] font-bold hover:underline">Ver pedido →</button>
+                            <button onClick={(e) => { e.stopPropagation(); navigateAdmin("pedidos", r.pedidoId!); }} className="text-[10px] text-[#1F7A44] font-bold hover:underline">Ver pedido →</button>
                           </div>
                         )}
                       </div>
@@ -8340,6 +8366,52 @@ export default function AdminPage() {
       </div>
 
       {/* Cancelar comissão A pagar */}
+      {comissaoAberta && (() => {
+        const r = comissaoAberta;
+        const dt = (d: string | null) => (d ? new Date(d).toLocaleDateString("pt-BR") : null);
+        const statusDe = (amount: number, paid: string | null, cancelled: string | null) =>
+          !amount ? "—" : cancelled ? `Cancelada ${dt(cancelled)}` : paid ? `Paga ${dt(paid)}` : "A pagar";
+        return (
+          <div className="fixed inset-0 z-[300] bg-black/60 flex items-center justify-center p-4" onClick={() => setComissaoAberta(null)}>
+            <div className="bg-white w-full max-w-md" onClick={(e) => e.stopPropagation()}>
+              <div className="bg-[#0B1F45] px-5 py-3 flex items-center justify-between">
+                <p className="text-white text-base">Comissão de {dt(r.created_at)}</p>
+                <button onClick={() => setComissaoAberta(null)} className="text-white/80 text-lg leading-none" aria-label="Fechar">×</button>
+              </div>
+              <div className="px-5 py-5 space-y-3 text-sm">
+                <div className="grid grid-cols-[110px_1fr] gap-y-2 gap-x-3">
+                  <span className="text-[#74777f] text-xs">Cliente</span><span className="text-[#0B1F45] font-semibold">{r.clientName || "—"}</span>
+                  <span className="text-[#74777f] text-xs">Origem</span><span className="text-[#43474e]">{r.source === "pedido" ? "Pedido" : `Cupom ${r.couponCode ?? ""}`}</span>
+                  <span className="text-[#74777f] text-xs">Produto</span><span className="text-[#43474e]">{r.productName || "—"}</span>
+                  <span className="text-[#74777f] text-xs">Valor da venda</span><span className="text-[#43474e]">{r.materialValue ? fmt(r.materialValue) : "—"}</span>
+                  <span className="text-[#74777f] text-xs">Parceiro</span><span className="text-[#43474e]">{r.partnerName} · {r.partnerAmount ? fmt(r.partnerAmount) : "—"} · {statusDe(r.partnerAmount, r.partnerPaidAt, r.partnerCancelledAt)}</span>
+                  <span className="text-[#74777f] text-xs">Representante</span><span className="text-[#43474e]">{r.repName} · {r.repAmount ? fmt(r.repAmount) : "—"} · {statusDe(r.repAmount, r.repPaidAt, r.repCancelledAt)}</span>
+                </div>
+                <div className="flex flex-wrap gap-2 pt-2">
+                  {!!r.partnerAmount && !r.partnerCancelledAt && (
+                    <button onClick={() => void alternarPago(r, "partner")} className="border border-[#e2e2e2] text-[#0B1F45] text-[11px] font-bold px-3 py-2 hover:border-[#0B1F45]">
+                      {r.partnerPaidAt ? "Parceiro: voltar a A pagar" : "Parceiro: marcar pago"}
+                    </button>
+                  )}
+                  {!!r.repAmount && !r.repCancelledAt && (
+                    <button onClick={() => void alternarPago(r, "rep")} className="border border-[#e2e2e2] text-[#2347A0] text-[11px] font-bold px-3 py-2 hover:border-[#2347A0]">
+                      {r.repPaidAt ? "Rep.: voltar a A pagar" : "Rep.: marcar pago"}
+                    </button>
+                  )}
+                </div>
+                <div className="flex gap-2 pt-1">
+                  {r.pedidoId ? (
+                    <button onClick={() => { setComissaoAberta(null); navigateAdmin("pedidos", r.pedidoId!); }} className="flex-1 bg-[#0B1F45] text-white text-xs tracking-[0.1em] uppercase font-bold py-2.5 hover:bg-[#2347A0]">Abrir pedido →</button>
+                  ) : (
+                    <button onClick={() => { setComissaoAberta(null); setClientSearch(r.clientName ?? ""); navigateAdmin("orcamentos"); }} className="flex-1 bg-[#0B1F45] text-white text-xs tracking-[0.1em] uppercase font-bold py-2.5 hover:bg-[#2347A0]">Ver o orçamento →</button>
+                  )}
+                </div>
+                {!r.pedidoId && <p className="text-[11px] text-[#74777f]">Esta venda ainda não virou pedido no sistema; o botão abre Orçamentos já filtrado pelo cliente.</p>}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {cancelCommTarget && (
         <div className="fixed inset-0 z-[300] bg-black/60 flex items-center justify-center p-4" onClick={() => { if (!cancelSubmitting) setCancelCommTarget(null); }}>
           <div className="bg-white w-full max-w-md" onClick={(e) => e.stopPropagation()}>
