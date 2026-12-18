@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     { data: partners },
     { data: recentActivity },
   ] = await Promise.all([
-    db.from("coupon_uses").select("material_total, material_discounted, sale_status, product_name, commission_owed, partner_commission_paid_at"),
+    db.from("coupon_uses").select("material_total, material_discounted, sale_status, product_name, commission_owed, partner_commission_paid_at, partner_commission_cancelled_at"),
     db.from("coupon_uses").select("id, material_discounted").gte("created_at", startOfToday),
     db.from("coupon_uses").select("id, material_discounted").gte("created_at", startOfWeek),
     db.from("coupon_uses").select("id, material_discounted, sale_status").gte("created_at", startOfMonth),
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
   const conversionRate = totalOrcamentos > 0 ? Math.round((concluidos / totalOrcamentos) * 100) : 0;
 
   const comissaoPendente = uses
-    .filter((u) => u.sale_status === "concluido" && !u.partner_commission_paid_at)
+    .filter((u) => u.sale_status === "concluido" && !u.partner_commission_paid_at && !u.partner_commission_cancelled_at)
     .reduce((s, u) => s + (u.commission_owed ?? 0), 0);
 
   // Top products

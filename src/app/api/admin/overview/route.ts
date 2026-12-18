@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
     pedidosCommRes,
     partnersPendingRes,
     arrivalsRes,
+    pagamentosRes,
   ] = await Promise.all([
     // Overdue follow-ups: leads with a reminder due now or earlier, still open.
     safe(
@@ -98,7 +99,7 @@ export async function GET(req: NextRequest) {
     safe(
       db
         .from("coupon_uses")
-        .select("id, commission_owed, sales_rep_commission_owed, partner_commission_paid_at, rep_commission_paid_at, sale_status")
+        .select("id, commission_owed, sales_rep_commission_owed, partner_commission_paid_at, rep_commission_paid_at, partner_commission_cancelled_at, rep_commission_cancelled_at, sale_status, source_pedido_id")
         .eq("sale_status", "concluido"),
       { data: [] as Record<string, unknown>[] } as never
     ),
@@ -106,7 +107,7 @@ export async function GET(req: NextRequest) {
     safe(
       db
         .from("pedidos")
-        .select("id, partner_commission_amount, sales_rep_commission_amount, partner_commission_paid_at, sales_rep_commission_paid_at, status")
+        .select("id, coupon_use_id, partner_commission_amount, sales_rep_commission_amount, partner_commission_paid_at, sales_rep_commission_paid_at, partner_commission_cancelled_at, sales_rep_commission_cancelled_at, status, payment_status")
         .eq("status", "entregue"),
       { data: [] as Record<string, unknown>[] } as never
     ),
@@ -119,6 +120,11 @@ export async function GET(req: NextRequest) {
         .in("status", ["ordered", "in_transit"])
         .order("expected_arrival", { ascending: true })
         .limit(20),
+      { data: [] as Record<string, unknown>[] } as never
+    ),
+    // Pagamento do cliente de cada pedido (a comissão só entra quando o pedido está pago).
+    safe(
+      db.from("pedidos").select("id, coupon_use_id, payment_status"),
       { data: [] as Record<string, unknown>[] } as never
     ),
   ]);
@@ -148,14 +154,35 @@ export async function GET(req: NextRequest) {
 
   // Unpaid commissions: coupon side + order side (mirrors the Commissions tab
   // merge — see commissionRows in admin/page.tsx).
+  // A pagar = nem paga nem cancelada, e só de pedido que o cliente já pagou
+  // (payment_status "pago"); o resto fica em "esperando o cliente pagar". O pedido que
+  // nasceu de um cupom concluído é a MESMA comissão do cupom e não entra de novo (o
+  // cartão somava as duas e as canceladas: R$ 17.924, dono 18/12/2026).
   let commissionsUnpaid = 0;
-  for (const u of rows(usesRes)) {
-    if (!u.partner_commission_paid_at) commissionsUnpaid += Number(u.commission_owed) || 0;
-    if (!u.rep_commission_paid_at) commissionsUnpaid += Number(u.sales_rep_commission_owed) || 0;
+  let commissionsAwaitingPayment = 0;
+  const pagamentoPorPedido = new Map<string, string>();
+  const pedidoPorCupom = new Map<string, string>();
+  for (const p of rows(pagamentosRes)) {
+    pagamentoPorPedido.set(p.id as string, (p.payment_status as string) ?? "");
+    if (p.coupon_use_id) pedidoPorCupom.set(p.coupon_use_id as string, p.id as string);
+  }
+  const somar = (valor: number, pago: boolean) => {
+    if (pago) commissionsUnpaid += valor;
+    else commissionsAwaitingPayment += valor;
+  };
+  const usos = rows(usesRes);
+  const cuponsConcluidos = new Set(usos.map((u) => u.id as string));
+  for (const u of usos) {
+    const pedidoId = pedidoPorCupom.get(u.id as string) ?? (u.source_pedido_id as string | null) ?? null;
+    const pago = !!pedidoId && pagamentoPorPedido.get(pedidoId) === "pago";
+    if (!u.partner_commission_paid_at && !u.partner_commission_cancelled_at) somar(Number(u.commission_owed) || 0, pago);
+    if (!u.rep_commission_paid_at && !u.rep_commission_cancelled_at) somar(Number(u.sales_rep_commission_owed) || 0, pago);
   }
   for (const p of rows(pedidosCommRes)) {
-    if (!p.partner_commission_paid_at) commissionsUnpaid += Number(p.partner_commission_amount) || 0;
-    if (!p.sales_rep_commission_paid_at) commissionsUnpaid += Number(p.sales_rep_commission_amount) || 0;
+    if (p.coupon_use_id && cuponsConcluidos.has(p.coupon_use_id as string)) continue;
+    const pago = p.payment_status === "pago";
+    if (!p.partner_commission_paid_at && !p.partner_commission_cancelled_at) somar(Number(p.partner_commission_amount) || 0, pago);
+    if (!p.sales_rep_commission_paid_at && !p.sales_rep_commission_cancelled_at) somar(Number(p.sales_rep_commission_amount) || 0, pago);
   }
 
   return NextResponse.json({
@@ -181,6 +208,7 @@ export async function GET(req: NextRequest) {
     },
     quotesExpiring: { count: quotesExpiring.length, rows: quotesExpiring.slice(0, 5) },
     commissionsUnpaid,
+    commissionsAwaitingPayment,
     partnersPending: rows(partnersPendingRes).length,
     incomingShipments: { count: rows(arrivalsRes).length, rows: rows(arrivalsRes).slice(0, 5) },
   });

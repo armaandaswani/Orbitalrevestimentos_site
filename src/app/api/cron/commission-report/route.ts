@@ -64,8 +64,8 @@ export async function GET(req: NextRequest) {
     .from("coupon_uses")
     .select(`
       id, coupon_code, created_at, product_name,
-      commission_owed, partner_commission_paid_at,
-      sales_rep_referral_code, sales_rep_commission_owed, rep_commission_paid_at,
+      commission_owed, partner_commission_paid_at, partner_commission_cancelled_at,
+      sales_rep_referral_code, sales_rep_commission_owed, rep_commission_paid_at, rep_commission_cancelled_at,
       partners!inner ( name )
     `)
     .eq("sale_status", "concluido")
@@ -82,6 +82,8 @@ export async function GET(req: NextRequest) {
     product_name: string | null;
     commission_owed: number | null;
     partner_commission_paid_at: string | null;
+    partner_commission_cancelled_at: string | null;
+    rep_commission_cancelled_at: string | null;
     sales_rep_referral_code: string | null;
     sales_rep_commission_owed: number | null;
     rep_commission_paid_at: string | null;
@@ -91,8 +93,8 @@ export async function GET(req: NextRequest) {
   const rows = (uses ?? []) as unknown as UseRow[];
 
   // Unpaid commissions
-  const unpaidPartner = rows.filter((u) => !u.partner_commission_paid_at && u.commission_owed);
-  const unpaidRep = rows.filter((u) => u.sales_rep_commission_owed && !u.rep_commission_paid_at);
+  const unpaidPartner = rows.filter((u) => !u.partner_commission_paid_at && !u.partner_commission_cancelled_at && u.commission_owed);
+  const unpaidRep = rows.filter((u) => u.sales_rep_commission_owed && !u.rep_commission_paid_at && !u.rep_commission_cancelled_at);
 
   const totalUnpaidPartner = unpaidPartner.reduce((a, u) => a + (u.commission_owed ?? 0), 0);
   const totalUnpaidRep = unpaidRep.reduce((a, u) => a + (u.sales_rep_commission_owed ?? 0), 0);
@@ -111,7 +113,7 @@ export async function GET(req: NextRequest) {
 
   // Build table rows HTML — only unpaid first, then recently paid
   const tableRows = rows
-    .filter((u) => !u.partner_commission_paid_at || (u.sales_rep_commission_owed && !u.rep_commission_paid_at) || (u.partner_commission_paid_at && u.partner_commission_paid_at > weekAgo) || (u.rep_commission_paid_at && u.rep_commission_paid_at > weekAgo))
+    .filter((u) => (!u.partner_commission_paid_at && !u.partner_commission_cancelled_at) || (u.sales_rep_commission_owed && !u.rep_commission_paid_at && !u.rep_commission_cancelled_at) || (u.partner_commission_paid_at && u.partner_commission_paid_at > weekAgo) || (u.rep_commission_paid_at && u.rep_commission_paid_at > weekAgo))
     .map((u) =>
       row(
         new Date(u.created_at).toLocaleDateString("pt-BR"),
@@ -119,12 +121,14 @@ export async function GET(req: NextRequest) {
         u.sales_rep_referral_code ?? "—",
         u.product_name ?? "—",
         u.commission_owed ? fmt(u.commission_owed) : "—",
-        u.partner_commission_paid_at ? "Pago" : "A pagar",
+        u.partner_commission_paid_at ? "Pago" : u.partner_commission_cancelled_at ? "Cancelada" : "A pagar",
         u.sales_rep_commission_owed ? fmt(u.sales_rep_commission_owed) : "—",
         u.sales_rep_commission_owed
           ? u.rep_commission_paid_at
             ? "Pago"
-            : "A pagar"
+            : u.rep_commission_cancelled_at
+              ? "Cancelada"
+              : "A pagar"
           : "—"
       )
     )

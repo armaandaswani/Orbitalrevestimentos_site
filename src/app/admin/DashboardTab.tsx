@@ -32,6 +32,7 @@ export interface OverviewData {
   ordersInFlight: { count: number; emProducao: number; pronto: number; rows: Array<{ id: string; client_name: string; status: string; total: number | null; expected_delivery_at: string | null }> };
   quotesExpiring: { count: number; rows: Array<{ id: string; client_name: string; quote_valid_until: string | null; total: number | null }> };
   commissionsUnpaid: number;
+  commissionsAwaitingPayment?: number;
   partnersPending: number;
   incomingShipments?: { count: number; rows: Array<{ id: string; reference: string | null; status: string; expected_arrival: string | null }> };
 }
@@ -268,7 +269,9 @@ export default function DashboardTab({ dash, dashLoading, onRefreshDash, overvie
               <KpiCard
                 label="Comissões a pagar"
                 value={fmtBRL(overview.commissionsUnpaid)}
-                hint="cupons + pedidos entregues"
+                hint={(overview.commissionsAwaitingPayment ?? 0) > 0
+                  ? `de pedidos já pagos · ${fmtBRL(overview.commissionsAwaitingPayment ?? 0)} esperando o cliente pagar`
+                  : "de pedidos já pagos pelo cliente"}
                 tone={overview.commissionsUnpaid > 0 ? "warn" : "good"}
                 onClick={() => onNavigate("commissions")}
               />
@@ -347,7 +350,7 @@ export default function DashboardTab({ dash, dashLoading, onRefreshDash, overvie
                 )}
                 <div className="pt-3 border-t border-[#EFEDE8]">
                   <p className="text-[#74777f] text-[10px] uppercase tracking-widest mb-1">Comissões a pagar</p>
-                  <p className="text-[#0B1F45] text-2xl">{fmtBRL(dash.comissaoPendente)}</p>
+                  <p className="text-[#0B1F45] text-2xl">{fmtBRL(overview?.commissionsUnpaid ?? dash.comissaoPendente)}</p>
                 </div>
                 <button onClick={() => onNavigate("commissions")} className={`${btnSecondary} w-full text-center`}>
                   Ver comissões →
