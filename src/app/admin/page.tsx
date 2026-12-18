@@ -261,7 +261,7 @@ export default function AdminPage() {
     setSteFocus(target === "atendimento" && record ? Number(record) : null);
     setNavSearch("");
   }
-  const [commissionFilter, setCommissionFilter] = useState<"a_pagar" | "pago" | "tudo">("a_pagar");
+  const [commissionFilter, setCommissionFilter] = useState<"a_pagar" | "esperando" | "pago" | "tudo">("a_pagar");
   // Cancelamento de comissão A pagar
   const [cancelCommTarget, setCancelCommTarget] = useState<{ id: string; source: "coupon" | "pedido"; partnerName: string; repName: string; partnerAmount: number; repAmount: number; partnerEligible: boolean; repEligible: boolean } | null>(null);
   const [cancelWhich, setCancelWhich] = useState<{ partner: boolean; rep: boolean }>({ partner: false, rep: false });
@@ -471,6 +471,7 @@ export default function AdminPage() {
     total: number | null;
     discount_amount?: number | null;
     freight_amount?: number | null;
+    payment_status?: string | null;
     status: string | null;
     partner_name: string | null;
     created_at: string;
@@ -2913,6 +2914,9 @@ export default function AdminPage() {
     valorBruto: number | null;
     desconto: number;
     frete: number;
+    /** O cliente já pagou o pedido (payment_status "pago"). Só então a comissão vai
+     *  para "A pagar"; antes fica em "Esperando cliente" (dono, 18/12/2026). */
+    clientePagou: boolean;
   }
 
   const commissionRows = useMemo<CommissionRow[]>(() => {
@@ -2928,6 +2932,8 @@ export default function AdminPage() {
       const desconto = Math.max(0, Number(p.discount_amount) || 0);
       return { materialValue: Math.max(0, bruto - desconto), valorBruto: bruto, desconto, frete: Math.max(0, Number(p.freight_amount) || 0) };
     };
+    const clientePagou = (pedidoId: string | null) =>
+      !!pedidoId && pedidos.find((x) => x.id === pedidoId)?.payment_status === "pago";
     const valoresDoCupom = (u: { material_total: number | null; material_discounted: number | null; discount_applied: number | null }) => ({
       materialValue: u.material_discounted ?? u.material_total ?? null,
       valorBruto: u.material_total ?? null,
@@ -2965,6 +2971,7 @@ export default function AdminPage() {
         repReceivedAt: (u as { rep_commission_received_at?: string | null }).rep_commission_received_at ?? null,
         pedidoId: pedidoDoCupom.get(u.id) ?? u.source_pedido_id ?? null,
         ...(valoresDoPedido(pedidoDoCupom.get(u.id) ?? u.source_pedido_id ?? null) ?? valoresDoCupom(u)),
+        clientePagou: clientePagou(pedidoDoCupom.get(u.id) ?? u.source_pedido_id ?? null),
       }));
 
     // O pedido que nasceu de um cupom já concluído é a MESMA comissão (mesmos valores; o pago
@@ -2995,6 +3002,7 @@ export default function AdminPage() {
         repReceivedAt: receivedOf(p.coupon_use_id ?? null, "rep"),
         pedidoId: p.id,
         ...(valoresDoPedido(p.id) ?? { materialValue: null, valorBruto: null, desconto: 0, frete: 0 }),
+        clientePagou: p.payment_status === "pago",
       }));
 
     return [...fromCoupons, ...fromPedidos].sort(
@@ -5735,8 +5743,14 @@ export default function AdminPage() {
         {tab === "commissions" && (
           <div>
             {(() => {
-              const totalUnpaidPartner = commissionRows.filter(r => !r.partnerPaidAt && !r.partnerCancelledAt && r.partnerAmount).reduce((a, r) => a + r.partnerAmount, 0);
-              const totalUnpaidRep = commissionRows.filter(r => r.repAmount && !r.repPaidAt && !r.repCancelledAt).reduce((a, r) => a + r.repAmount, 0);
+              // A pagar = pendente E o cliente já pagou o pedido; pendente de pedido ainda
+              // não pago fica em "Esperando cliente" (igual ao painel Hoje, dono 18/12/2026).
+              const partnerOpen = (r: CommissionRow) => !!r.partnerAmount && !r.partnerPaidAt && !r.partnerCancelledAt;
+              const repOpen = (r: CommissionRow) => !!r.repAmount && !r.repPaidAt && !r.repCancelledAt;
+              const totalUnpaidPartner = commissionRows.filter(r => partnerOpen(r) && r.clientePagou).reduce((a, r) => a + r.partnerAmount, 0);
+              const totalUnpaidRep = commissionRows.filter(r => repOpen(r) && r.clientePagou).reduce((a, r) => a + r.repAmount, 0);
+              const waitingPartner = commissionRows.filter(r => partnerOpen(r) && !r.clientePagou).reduce((a, r) => a + r.partnerAmount, 0);
+              const waitingRep = commissionRows.filter(r => repOpen(r) && !r.clientePagou).reduce((a, r) => a + r.repAmount, 0);
               const thisMonth = new Date();
               const monthStart = new Date(thisMonth.getFullYear(), thisMonth.getMonth(), 1).toISOString();
               const paidThisMonth = commissionRows
@@ -5748,24 +5762,26 @@ export default function AdminPage() {
                   return a + sum;
                 }, 0);
 
-              // "A pagar" = tem alguma comissão pendente (não paga E não cancelada).
-              const partnerPending = (r: CommissionRow) => !!r.partnerAmount && !r.partnerPaidAt && !r.partnerCancelledAt;
-              const repPending = (r: CommissionRow) => !!r.repAmount && !r.repPaidAt && !r.repCancelledAt;
-              const pendingRows = commissionRows.filter(r => partnerPending(r) || repPending(r));
-              const paidRows = commissionRows.filter(r => !partnerPending(r) && !repPending(r));
+              // Pendente = não paga E não cancelada. "A pagar" só com o pedido já pago pelo cliente.
+              const openRows = commissionRows.filter(r => partnerOpen(r) || repOpen(r));
+              const pendingRows = openRows.filter(r => r.clientePagou);
+              const waitingRows = openRows.filter(r => !r.clientePagou);
+              const paidRows = commissionRows.filter(r => !partnerOpen(r) && !repOpen(r));
 
-              const displayRows = commissionFilter === "a_pagar" ? pendingRows : commissionFilter === "pago" ? paidRows : commissionRows;
+              const displayRows = commissionFilter === "a_pagar" ? pendingRows : commissionFilter === "esperando" ? waitingRows : commissionFilter === "pago" ? paidRows : commissionRows;
 
               return (
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                     <div className="bg-white border border-[#e2e2e2] px-6 py-5">
                       <p className="text-[#74777f] text-[10px] tracking-[0.15em] uppercase font-bold mb-1">A pagar — Parceiros</p>
-                      <p className="text-[#0B1F45] text-2xl font-normal">{fmt(totalUnpaidPartner)}</p>
+                      <p className="text-[#0B1F45] text-2xl font-normal" data-teste="a-pagar-parceiros">{fmt(totalUnpaidPartner)}</p>
+                      {waitingPartner > 0 && <p className="text-[#74777f] text-xs mt-1" data-teste="esperando-parceiros">+ {fmt(waitingPartner)} esperando o cliente pagar</p>}
                     </div>
                     <div className="bg-white border border-[#e2e2e2] px-6 py-5">
                       <p className="text-[#74777f] text-[10px] tracking-[0.15em] uppercase font-bold mb-1">A pagar — Representantes</p>
-                      <p className="text-[#2347A0] text-2xl font-normal">{fmt(totalUnpaidRep)}</p>
+                      <p className="text-[#2347A0] text-2xl font-normal" data-teste="a-pagar-reps">{fmt(totalUnpaidRep)}</p>
+                      {waitingRep > 0 && <p className="text-[#74777f] text-xs mt-1" data-teste="esperando-reps">+ {fmt(waitingRep)} esperando o cliente pagar</p>}
                     </div>
                     <div className="bg-white border border-[#e2e2e2] px-6 py-5">
                       <p className="text-[#74777f] text-[10px] tracking-[0.15em] uppercase font-bold mb-1">Pago este mês</p>
@@ -5774,8 +5790,8 @@ export default function AdminPage() {
                   </div>
 
                   {/* Filter */}
-                  <div className="flex gap-2 mb-4">
-                    {([["a_pagar","A pagar"],["pago","Pago"],["tudo","Tudo"]] as const).map(([val, label]) => (
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {([["a_pagar","A pagar"],["esperando",`Esperando cliente${waitingRows.length ? ` (${waitingRows.length})` : ""}`],["pago","Pago"],["tudo","Tudo"]] as const).map(([val, label]) => (
                       <button key={val} onClick={() => setCommissionFilter(val)}
                         className={`text-[10px] tracking-[0.08em] uppercase font-bold px-4 py-2 border transition-colors ${commissionFilter === val ? "bg-[#0B1F45] text-white border-[#0B1F45]" : "text-[#74777f] border-[#e2e2e2] hover:border-[#0B1F45] hover:text-[#0B1F45]"}`}>
                         {label}
