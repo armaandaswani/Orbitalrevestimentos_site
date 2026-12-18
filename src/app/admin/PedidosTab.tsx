@@ -2844,8 +2844,9 @@ export default function PedidosTab({
                         setDraft({
                           ...draft,
                           total,
-                          partner_commission_amount: moneyFromPct(Number(draft.partner_commission_pct) || 0, Number(total) || 0),
-                          sales_rep_commission_amount: moneyFromPct(Number(draft.sales_rep_commission_pct) || 0, Number(total) || 0),
+                          // Comissão sobre o faturado: total − desconto, sem frete (dono, 18/12/2026).
+                          partner_commission_amount: moneyFromPct(Number(draft.partner_commission_pct) || 0, Math.max(0, (Number(total) || 0) - (Number(draft.discount_amount) || 0))),
+                          sales_rep_commission_amount: moneyFromPct(Number(draft.sales_rep_commission_pct) || 0, Math.max(0, (Number(total) || 0) - (Number(draft.discount_amount) || 0))),
                         });
                       }}
                     />

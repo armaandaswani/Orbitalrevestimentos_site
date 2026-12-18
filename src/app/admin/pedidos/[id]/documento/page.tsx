@@ -135,6 +135,10 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
   // True when loaded via the PUBLIC endpoint (a client opening the shared link
   // without an admin session): hide all admin controls, show the document only.
   const [readOnly, setReadOnly] = useState(false);
+  // ?ver=comissoes: o admin abre o pedido de venda só para ler (vindo de Comissões),
+  // sem editor nem envio; editar fica num botão à parte (dono, 18/12/2026).
+  const [soVer, setSoVer] = useState<string | null>(null);
+  const semEdicao = readOnly || !!soVer;
   // Mensagem para colar no WhatsApp junto do documento. A edição do admin vale
   // só para o tipo em que foi feita; trocar o tipo volta ao texto pronto.
   const [mensagemEditada, setMensagemEditada] = useState<{ tipo: DocumentType; texto: string } | null>(null);
@@ -205,6 +209,7 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
     if (["orcamento", "pedido", "nota", "recibo", "termo"].includes(tipo)) setDocType(tipo as DocumentType);
     setIncludeImages(search.get("imagens") === "1");
     setIncludeDescriptions(search.get("descricoes") === "1");
+    setSoVer(search.get("ver"));
   }, []);
 
   useEffect(() => {
@@ -406,7 +411,13 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
           <h1 className="font-serif text-2xl text-[#0B1F45]">{DOC_LABEL[docType]} {docNumber(pedido)}</h1>
         </div>
         <div className="document-toolbar flex flex-wrap gap-2 items-center">
-          {!readOnly && (
+          {!readOnly && soVer && id && (
+            <>
+              <a href="/admin?tab=commissions" data-teste="voltar-comissoes" className="border border-[#d8d5cf] bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-[#0B1F45]">← Comissões</a>
+              <a href={`/admin?tab=pedidos&registro=${id}`} data-teste="editar-pedido" className="border border-[#d8d5cf] bg-white px-4 py-2 text-xs font-bold uppercase tracking-[0.1em] text-[#43474e]">Editar pedido</a>
+            </>
+          )}
+          {!semEdicao && (
             <>
               <select
                 value={docType}
@@ -439,7 +450,7 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
             {gerandoPdf ? "Gerando PDF..." : "Imprimir / PDF"}
           </button>
           )}
-          {!readOnly && documentUrl && (
+          {!semEdicao && documentUrl && (
             <button
               onClick={() => { void navigator.clipboard?.writeText(documentUrl); setSendStatus("Link copiado: é só colar no WhatsApp do cliente."); }}
               className="border border-[#0B1F45] bg-white text-[#0B1F45] px-4 py-2 text-xs font-bold uppercase tracking-[0.1em]"
@@ -447,7 +458,7 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
               Copiar link
             </button>
           )}
-          {!readOnly && docType !== "termo" && (
+          {!semEdicao && docType !== "termo" && (
             <>
               <button
                 onClick={() => sendDocument("email")}
@@ -466,11 +477,11 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
             </>
           )}
         </div>
-        {!readOnly && sendStatus && <p className="basis-full text-[11px] font-bold text-[#74777f]">{sendStatus}</p>}
+        {!semEdicao && sendStatus && <p className="basis-full text-[11px] font-bold text-[#74777f]">{sendStatus}</p>}
       </div>
 
       {/* Mensagem pronta para colar no WhatsApp junto do PDF (só na tela, nunca impressa). */}
-      {!readOnly && mensagem && (
+      {!semEdicao && mensagem && (
       <div className="document-message max-w-[980px] mx-auto mb-4 bg-white border border-[#d8d5cf] p-4">
         <p className="text-[10px] uppercase tracking-[0.18em] font-bold text-[#74777f] mb-2">
           Mensagem para enviar {pedido.partner_name ? `ao arquiteto (${pedido.partner_name})` : "ao cliente"}
@@ -499,7 +510,7 @@ export default function PedidoDocumentoPage({ params }: { params: Promise<{ id: 
           Orçamento this is the ONLY text shown (no legal boilerplate); for
           Pedido/Nota it overrides the default boilerplate once saved.
           Hidden entirely for the client's read-only view. */}
-      {!readOnly && docType !== "termo" && (
+      {!semEdicao && docType !== "termo" && (
       <div className="document-notes-editor max-w-[980px] mx-auto mb-4 bg-white border border-[#d8d5cf] p-4">
         <p className="text-[10px] uppercase tracking-[0.18em] font-bold text-[#74777f] mb-2">
           {docType === "orcamento" ? "Texto adicional (opcional, aparece em Condições)" : "Condições — editar texto"}

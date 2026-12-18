@@ -81,7 +81,9 @@ async function syncPedidoPortalAttribution(db: ReturnType<typeof supabaseAdmin>,
 
   const total = Number(pedido.total) || 0;
   const discount = cleanMoney(pedido.discount_amount);
-  const gross = Math.max(total, total + discount - cleanMoney(pedido.freight_amount));
+  // pedidos.total é a soma bruta dos itens (antes do desconto, sem frete). O faturado,
+  // base da comissão, é total − desconto; o frete fica fora (dono, 18/12/2026).
+  const faturado = Math.max(0, total - discount);
   const partnerCommission = cleanMoney(pedido.partner_commission_amount);
   const repCommission = cleanMoney(pedido.sales_rep_commission_amount);
 
@@ -111,8 +113,8 @@ async function syncPedidoPortalAttribution(db: ReturnType<typeof supabaseAdmin>,
     product_code: null,
     area_m2: pedido.area_m2 ?? null,
     plates: null,
-    material_total: gross,
-    material_discounted: total,
+    material_total: total,
+    material_discounted: faturado,
     discount_applied: discount,
     commission_owed: partner ? partnerCommission : 0,
     architect_name: pedido.client_name ?? "Cliente",

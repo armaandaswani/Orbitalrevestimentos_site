@@ -469,6 +469,8 @@ export default function AdminPage() {
     product_name: string | null;
     area_m2: number | null;
     total: number | null;
+    discount_amount?: number | null;
+    freight_amount?: number | null;
     status: string | null;
     partner_name: string | null;
     created_at: string;
@@ -2904,14 +2906,34 @@ export default function AdminPage() {
     repReceivedAt: string | null;
     /** Pedido de onde a comissão saiu (o da linha, ou o pedido ligado ao cupom). */
     pedidoId: string | null;
-    /** Valor do material com desconto (cupom) ou total do pedido. */
+    /** Valor faturado, base da comissão: total menos o desconto, sem o frete
+     *  (o frete é terceirizado e não entra na empresa; dono, 18/12/2026). */
     materialValue: number | null;
+    /** Total antes do desconto e o desconto, para mostrar a conta. */
+    valorBruto: number | null;
+    desconto: number;
+    frete: number;
   }
 
   const commissionRows = useMemo<CommissionRow[]>(() => {
     // Pedido ligado a cada uso de cupom (pelo pedido ou pelo source_pedido_id do cupom).
     const pedidoDoCupom = new Map<string, string>();
     for (const p of pedidos) if (p.coupon_use_id) pedidoDoCupom.set(p.coupon_use_id, p.id);
+    // Base da comissão = o que foi faturado: total do pedido menos o desconto. O frete
+    // fica fora (é terceirizado). Com pedido, a conta sai dele; sem pedido, do cupom.
+    const valoresDoPedido = (pedidoId: string | null) => {
+      const p = pedidoId ? pedidos.find((x) => x.id === pedidoId) : undefined;
+      if (!p || p.total == null) return null;
+      const bruto = Number(p.total) || 0;
+      const desconto = Math.max(0, Number(p.discount_amount) || 0);
+      return { materialValue: Math.max(0, bruto - desconto), valorBruto: bruto, desconto, frete: Math.max(0, Number(p.freight_amount) || 0) };
+    };
+    const valoresDoCupom = (u: { material_total: number | null; material_discounted: number | null; discount_applied: number | null }) => ({
+      materialValue: u.material_discounted ?? u.material_total ?? null,
+      valorBruto: u.material_total ?? null,
+      desconto: Math.max(0, Number(u.discount_applied) || 0),
+      frete: 0,
+    });
     // Baixa do pedido = baixa do uso de cupom vinculado a ele.
     const receivedOf = (useId: string | null, who: "partner" | "rep") => {
       const u = useId ? (uses.find((x) => x.id === useId) as { partner_commission_received_at?: string | null; rep_commission_received_at?: string | null } | undefined) : undefined;
@@ -2942,7 +2964,7 @@ export default function AdminPage() {
         partnerReceivedAt: (u as { partner_commission_received_at?: string | null }).partner_commission_received_at ?? null,
         repReceivedAt: (u as { rep_commission_received_at?: string | null }).rep_commission_received_at ?? null,
         pedidoId: pedidoDoCupom.get(u.id) ?? u.source_pedido_id ?? null,
-        materialValue: u.material_discounted ?? u.material_total ?? null,
+        ...(valoresDoPedido(pedidoDoCupom.get(u.id) ?? u.source_pedido_id ?? null) ?? valoresDoCupom(u)),
       }));
 
     // O pedido que nasceu de um cupom já concluído é a MESMA comissão (mesmos valores; o pago
@@ -2972,7 +2994,7 @@ export default function AdminPage() {
         partnerReceivedAt: receivedOf(p.coupon_use_id ?? null, "partner"),
         repReceivedAt: receivedOf(p.coupon_use_id ?? null, "rep"),
         pedidoId: p.id,
-        materialValue: p.total ?? null,
+        ...(valoresDoPedido(p.id) ?? { materialValue: null, valorBruto: null, desconto: 0, frete: 0 }),
       }));
 
     return [...fromCoupons, ...fromPedidos].sort(
@@ -2984,6 +3006,11 @@ export default function AdminPage() {
   // Marcar pago e desfazer, sempre com confirmação: um clique sem querer marcava pago
   // e não havia volta (dono, 18/12/2026). Desfazer devolve a comissão para A pagar.
   const [comissaoAberta, setComissaoAberta] = useState<CommissionRow | null>(null);
+  // Ao pagar comissão o dono quer ver o pedido de venda que foi ao cliente, só para
+  // ler, sem cair no editor (dono, 18/12/2026). Editar continua a um toque.
+  function abrirPedidoDeVenda(id: string) {
+    window.location.href = `/admin/pedidos/${id}/documento?tipo=pedido&ver=comissoes`;
+  }
   async function alternarPago(r: CommissionRow, who: "partner" | "rep") {
     const pago = who === "partner" ? r.partnerPaidAt : r.repPaidAt;
     const valor = who === "partner" ? r.partnerAmount : r.repAmount;
@@ -5828,7 +5855,7 @@ export default function AdminPage() {
                                 <button onClick={() => openCancelCommission(r)} className="text-[10px] text-[#cc0000] font-bold hover:underline mr-3">Cancelar comissão</button>
                               )}
                               {r.pedidoId && (
-                                <button onClick={() => { navigateAdmin("pedidos", r.pedidoId!); }} className="text-[10px] text-[#1F7A44] font-bold hover:underline">Ver pedido →</button>
+                                <button onClick={() => abrirPedidoDeVenda(r.pedidoId!)} className="text-[10px] text-[#1F7A44] font-bold hover:underline">Ver pedido →</button>
                               )}
                             </td>
                           </tr>
@@ -5875,7 +5902,7 @@ export default function AdminPage() {
                         </div>
                         {r.pedidoId && (
                           <div className="flex justify-end pt-2.5 mt-2.5 border-t border-[#f0f0f0]">
-                            <button onClick={(e) => { e.stopPropagation(); navigateAdmin("pedidos", r.pedidoId!); }} className="text-[10px] text-[#1F7A44] font-bold hover:underline">Ver pedido →</button>
+                            <button onClick={(e) => { e.stopPropagation(); abrirPedidoDeVenda(r.pedidoId!); }} className="text-[10px] text-[#1F7A44] font-bold hover:underline">Ver pedido →</button>
                           </div>
                         )}
                       </div>
@@ -8383,7 +8410,17 @@ export default function AdminPage() {
                   <span className="text-[#74777f] text-xs">Cliente</span><span className="text-[#0B1F45] font-semibold">{r.clientName || "—"}</span>
                   <span className="text-[#74777f] text-xs">Origem</span><span className="text-[#43474e]">{r.source === "pedido" ? "Pedido" : `Cupom ${r.couponCode ?? ""}`}</span>
                   <span className="text-[#74777f] text-xs">Produto</span><span className="text-[#43474e]">{r.productName || "—"}</span>
-                  <span className="text-[#74777f] text-xs">Valor da venda</span><span className="text-[#43474e]">{r.materialValue ? fmt(r.materialValue) : "—"}</span>
+                  <span className="text-[#74777f] text-xs">Faturado</span>
+                  <span className="text-[#43474e]">
+                    <span className="text-[#0B1F45] font-semibold" data-teste="comissao-faturado">{r.materialValue ? fmt(r.materialValue) : "—"}</span>
+                    {!!r.materialValue && (
+                      <span className="block text-[11px] text-[#74777f] mt-0.5" data-teste="comissao-conta">
+                        {r.desconto > 0 && r.valorBruto ? `${fmt(r.valorBruto)} − desconto ${fmt(r.desconto)}` : "sem desconto"}
+                        {r.frete > 0 ? ` · frete ${fmt(r.frete)} fora` : ""}
+                        {" · base da comissão"}
+                      </span>
+                    )}
+                  </span>
                   <span className="text-[#74777f] text-xs">Parceiro</span><span className="text-[#43474e]">{r.partnerName} · {r.partnerAmount ? fmt(r.partnerAmount) : "—"} · {statusDe(r.partnerAmount, r.partnerPaidAt, r.partnerCancelledAt)}</span>
                   <span className="text-[#74777f] text-xs">Representante</span><span className="text-[#43474e]">{r.repName} · {r.repAmount ? fmt(r.repAmount) : "—"} · {statusDe(r.repAmount, r.repPaidAt, r.repCancelledAt)}</span>
                 </div>
@@ -8401,7 +8438,10 @@ export default function AdminPage() {
                 </div>
                 <div className="flex gap-2 pt-1">
                   {r.pedidoId ? (
-                    <button onClick={() => { setComissaoAberta(null); navigateAdmin("pedidos", r.pedidoId!); }} className="flex-1 bg-[#0B1F45] text-white text-xs tracking-[0.1em] uppercase font-bold py-2.5 hover:bg-[#2347A0]">Abrir pedido →</button>
+                    <>
+                      <button onClick={() => abrirPedidoDeVenda(r.pedidoId!)} data-teste="ver-pedido-venda" className="flex-1 bg-[#0B1F45] text-white text-xs tracking-[0.1em] uppercase font-bold py-2.5 hover:bg-[#2347A0]">Ver pedido de venda →</button>
+                      <button onClick={() => { setComissaoAberta(null); navigateAdmin("pedidos", r.pedidoId!); }} data-teste="editar-pedido" className="border border-[#e2e2e2] text-[#43474e] text-[11px] font-bold px-3 py-2.5 hover:border-[#0B1F45]">Editar</button>
+                    </>
                   ) : (
                     <button onClick={() => { setComissaoAberta(null); setClientSearch(r.clientName ?? ""); navigateAdmin("orcamentos"); }} className="flex-1 bg-[#0B1F45] text-white text-xs tracking-[0.1em] uppercase font-bold py-2.5 hover:bg-[#2347A0]">Ver o orçamento →</button>
                   )}
